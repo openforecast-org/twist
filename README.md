@@ -113,7 +113,23 @@ diagnostics. Run the tests with `pytest -q`; they take about 5 minutes on one co
 
 Install the dependencies with `pip install torch numpy matplotlib pytest`.
 
-## Choosing clocks and terms for the seasonal model
+## TWIST for time series
+
+For a regularly sampled series with fixed calendar cycles, use `SeasonalTwist`. The figure
+shows it on hourly data with three cycles (hour of day, day of week, week of year):
+
+![How the seasonal TWIST model works on hourly data](docs/twist_hourly_explainer.png)
+
+1. **Clocks.** The time index gives each cycle's position, `u_j = ((t + t0_j) mod m_j) / m_j`.
+2. **Hidden layer 1 (warps).** Each position is bent by a learned exponent, `w_j = u_j^d_j`.
+3. **Hidden layer 2 (phases).** Each phase is `g_i = 2 pi * sum_j n_ij * w_j`, with fixed
+   whole numbers `n_ij`. Cross terms use more than one clock in the same phase.
+4. **Head.** `y_hat = c_0 + sum_i (c_1i * sin g_i + c_2i * cos g_i)`, solved by least squares.
+
+In the code, `t0`, `d` and `N` are `t0_j`, `d_j` and `n_ij`, and the head's `a` and `e` are
+`c_1i` and `c_2i`. An editable version of the figure is in `docs/twist_hourly_explainer.svg`.
+
+### Choosing clocks and terms for the seasonal model
 
 > These rules come from reasoning about the design. They have not yet been tested on data.
 
