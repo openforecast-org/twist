@@ -102,12 +102,14 @@ class _TwistBase:
             net.project_()
         if best[1] is not None:
             net.load_state_dict(best[1])
+        before_polish = self._restart_summary(net)       # state after Adam, for diagnostics
         lbfgs_gain = self._polish(net, prep, params) if self.lbfgs and params else 0.0
         with torch.set_grad_enabled(self.alias_penalty > 0):   # the alias term needs dg/dt
             obj, mse, c = self._objective(net, prep)
         return dict(net=net, coef_std=c.detach(), objective=obj.item(), mse_std=mse.item(),
                     loss_path=np.array(path_mse), objective_path=np.array(path_obj),
-                    nonfinite=nonfinite, lbfgs_gain=lbfgs_gain, stage1_steps=n1)
+                    nonfinite=nonfinite, lbfgs_gain=lbfgs_gain, stage1_steps=n1,
+                    before_polish=before_polish)
 
     def _polish(self, net, prep, params):
         """L-BFGS on the same objective; kept only if the objective improved."""
@@ -183,7 +185,8 @@ class _TwistBase:
             "floor_hits_final": final_floor_hits,
             "restarts": [dict(restart=r["restart"], mse=r["mse"], objective=r["objective"],
                               nonfinite=r["nonfinite"], lbfgs_gain=r["lbfgs_gain"],
-                              loss_path=r["loss_path"], **r["summary"]) for r in runs],
+                              loss_path=r["loss_path"], before_polish=r["before_polish"],
+                              **r["summary"]) for r in runs],
         }
         if steps is not None:
             per_unit = steps.detach().abs().max(0).values.numpy()

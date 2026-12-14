@@ -14,6 +14,7 @@ Changes:
 * `SeasonalTwist()` starts the restarts from start shifts spread evenly over each cycle, in an order shuffled independently per clock, instead of random draws; `random_t0` is replaced by `off_grid` (move starts that put a sample exactly on a cycle boundary by half a sampling step; off by default, as it did not prevent shifts sticking at the grid).
 * `Twist(fix_exponents=[1])` holds the exponents of the listed hidden layers at 1.
 * The reference specification states the exponent sharing (individual first layer, one exponent per later layer); the reference comparison covers models with shared layers.
+* `SeasonalTwist()` learns each start shift as a fraction of its period, t0 = m * phi (`shift_units="period"`, the default; `"time"` keeps the shift in time units). With the shift in hours, Adam moved a yearly shift by at most 17 hours, and only the L-BFGS polish moved it further; as a fraction of the period, 11 of 20 restarts recovered a known yearly shift instead of 6, with the same best restart.
 * Verification: an independent NumPy reference with its specification, a gradient check of the training objective, exact identities, and self-recovery experiments (`verification/`).
 
 twist v0.1.0 (Release date: unreleased)

@@ -46,6 +46,10 @@ periodogram whenever it applies.
 * Restart `r` of `R` starts clock `j` at `t0_j = m_j * (q + 0.5) / R`, evenly spread over the
   cycle in an order shuffled independently for each clock. `off_grid=True` moves any start
   that puts a sample exactly on a cycle boundary by half a sampling step.
+* Each shift is learned as a fraction of its period, `t0_j = m_j * phi_j`
+  (`shift_units="period"`, the default), so the optimiser moves every clock by the same share
+  of its cycle; with `"time"` a yearly shift could move only about 17 hours during Adam.
+  `get_params` and `set_params` give `t0` in time units.
 
 ## Both models
 

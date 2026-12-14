@@ -26,19 +26,32 @@ class SeasonalNet(nn.Module):
     Layer 2: g_k = 2 pi * sum_c N_kc * clock_c, N whole numbers (fixed), no offset
     (the head's sine-cosine pair absorbs the phase)."""
 
-    def __init__(self, periods, multipliers):
+    def __init__(self, periods, multipliers, shift_units="period"):
         super().__init__()
+        if shift_units not in ("period", "time"):
+            raise ValueError("shift_units must be 'period' or 'time'")
         self.register_buffer("m", torch.tensor(periods, dtype=DTYPE))
         self.register_buffer("N", torch.tensor(multipliers, dtype=DTYPE))
         C = len(periods)
-        self.t0 = nn.Parameter(torch.zeros(C, dtype=DTYPE))
+        # the learned shift: a fraction of the period (t0 = m * phi) or time units (t0 = phi)
+        self.register_buffer("shift_scale", self.m.clone() if shift_units == "period"
+                             else torch.ones(C, dtype=DTYPE))
+        self.phi = nn.Parameter(torch.zeros(C, dtype=DTYPE))
         self.delta = nn.Parameter(torch.zeros(C, dtype=DTYPE))
 
     def exponents(self):
         return torch.exp(self.delta)
 
+    def t0(self):
+        """Start shifts in time units."""
+        return self.phi * self.shift_scale
+
+    @torch.no_grad()
+    def set_t0(self, t0):
+        self.phi.copy_(torch.as_tensor(np.asarray(t0, dtype=float), dtype=DTYPE) / self.shift_scale)
+
     def positions(self, t):
-        return torch.remainder(t[:, None] + self.t0, self.m) / self.m
+        return torch.remainder(t[:, None] + self.t0(), self.m) / self.m
 
     def clocks(self, t):
         return _warp(self.positions(t), self.exponents())
@@ -67,7 +80,7 @@ class SeasonalNet(nn.Module):
         return [self.delta]
 
     def shift_params(self):
-        return [self.t0]
+        return [self.phi]
 
     def log_exponents_all(self):
         return self.delta
@@ -118,23 +131,28 @@ class SeasonalTwist(_TwistBase):
         the cycle, in an order q_c shuffled independently per clock (the first clock in
         order), so that several clocks are not moved in lockstep. off_grid=True moves any
         start that puts a sampled time exactly on a cycle boundary by half a sampling step.
+    shift_units : 'period' or 'time'
+        The learned shift is phi with t0 = m * phi ('period', the default), so that the
+        optimiser moves every clock's shift by the same fraction of its cycle; or t0 itself in
+        time units ('time'). get_params and set_params use time units either way.
     Training parameters (ridge, lr, n_steps, stage1_fraction, clip, n_restarts, seed,
     lambda_exponent, alias_penalty, fix_exponents, lbfgs, lbfgs_iter) are as for twist.Twist.
     """
 
-    def __init__(self, periods=(24,), harmonics=3, cross_terms=(), off_grid=False, **train_kw):
+    def __init__(self, periods=(24,), harmonics=3, cross_terms=(), off_grid=False,
+                 shift_units="period", **train_kw):
         super().__init__(**train_kw)
         self.periods = [float(p) for p in periods]
         self.multipliers, self.term_labels = build_multipliers(len(self.periods), harmonics,
                                                                cross_terms)
         self.off_grid = off_grid
+        self.shift_units = shift_units
 
     def _build(self, rng, prep, restart=0):
         if getattr(self, "_start", None) is not None:
             return self._net_from_params(self._start)
-        net = SeasonalNet(self.periods, self.multipliers)
-        with torch.no_grad():
-            net.t0.copy_(torch.tensor(self.start_shifts(prep["t"].numpy())[restart], dtype=DTYPE))
+        net = SeasonalNet(self.periods, self.multipliers, self.shift_units)
+        net.set_t0(self.start_shifts(prep["t"].numpy())[restart])
         return net
 
     def start_shifts(self, t):
@@ -155,7 +173,7 @@ class SeasonalTwist(_TwistBase):
 
     def _restart_summary(self, net):
         return {"exponents": net.exponents().detach().numpy().copy(),
-                "t0": net.t0.detach().numpy().copy()}
+                "t0": net.t0().detach().numpy().copy()}
 
     def _prep(self, t):
         t = np.asarray(t, dtype=float).ravel()
@@ -193,7 +211,7 @@ class SeasonalTwist(_TwistBase):
 
     def get_params(self):
         net = self.net_
-        out = {"m": net.m.numpy().copy(), "t0": net.t0.detach().numpy().copy(),
+        out = {"m": net.m.numpy().copy(), "t0": net.t0().detach().numpy().copy(),
                "d": net.exponents().detach().numpy().copy(), "N": net.N.numpy().astype(int)}
         out.update(self._head_dict())
         return out
@@ -213,9 +231,10 @@ class SeasonalTwist(_TwistBase):
             raise ValueError("multipliers N must be whole numbers")
         if not np.all(np.asarray(params["d"]) > 0) or not np.all(np.asarray(params["m"]) > 0):
             raise ValueError("exponents d and periods m must be positive")
-        net = SeasonalNet([float(m) for m in params["m"]], np.asarray(params["N"]).astype(int).tolist())
+        net = SeasonalNet([float(m) for m in params["m"]], np.asarray(params["N"]).astype(int).tolist(),
+                          self.shift_units)
+        net.set_t0(params["t0"])
         with torch.no_grad():
-            net.t0.copy_(torch.as_tensor(np.asarray(params["t0"], dtype=float), dtype=DTYPE))
             net.delta.copy_(torch.log(torch.as_tensor(np.asarray(params["d"], dtype=float), dtype=DTYPE)))
         return net
 
