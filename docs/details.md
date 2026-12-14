@@ -1,0 +1,74 @@
+# TWIST: implementation details
+
+This page holds the details that the README leaves out. The notation follows the README:
+`w_j` for warped positions, `g_i` for phases, and `c_0`, `c_{1,i}`, `c_{2,i}` for the head.
+In the code the head coefficients are `c0`, `a` and `e`, and the seasonal multipliers
+`n_{i,j}` are `N`.
+
+## General model (`twist.Twist`)
+
+**Inputs.**
+
+* A feature is scaled to `[-(1-eps), 1-eps]` with the training minimum and maximum (clipped
+  at prediction time) and enters as two inputs, `theta / pi` and `(pi - theta) / pi`, with
+  `theta = arccos(x)`. The mirror lets positive weights express both increasing and
+  decreasing dependence.
+* A time index is scaled to `tau` in `[0, 1]` over the training sample and is not clipped.
+  First-layer unit `j` sees `(tau + s_j) / (1 + s_j)`, where `s_j > 0` is a learned origin
+  shift.
+
+Every first-layer input therefore lies in `(0, 1]` on the training data.
+
+**Layers.**
+
+* First hidden layer: `h_j = A_j * z_j^d_j + b_j`, with `z_j = sum_k p_jk x_k`. The mixing
+  weights `p_jk` are positive and sum to 1, so `z_j <= 1` on the training data. The amplitude
+  `A_j` is the largest phase the unit reaches, and `d_j` only bends the curve.
+* Later hidden layers: `h_j = (sum_k w_jk h_k)^d_j + b_j`, with positive weights.
+* The last hidden layer has no offset; its outputs are the phases `g_i`.
+* Offsets `b >= 0` are kept by projection after each optimiser step.
+* Exponents are `d = exp(mu_layer + deviation_unit)`. A layer is `"individual"` or
+  `"shared"` (`sharing`); by default the first layer is individual and later layers shared.
+  `fix_exponents` holds them at 1 in every layer (`True`) or in listed layers (`[1]`).
+  `lambda_mu` and `lambda_dev` are optional ridges on the layer means and deviations.
+* The positivity map (`positivity`) is `"exp"` (default), `"softplus"` or a
+  `twist.Positivity`. It is used for `A`, `w`, `s` and, normalised, for `p`.
+
+**Starting amplitudes.** `init="spread"` starts the units between 0.5 and `max_cycles`
+cycles over the data. `init="periodogram"` uses the largest periodogram peaks of `y` and
+needs a regularly sampled time index as the only input. `"auto"` (default) uses the
+periodogram whenever it applies.
+
+## Seasonal model (`twist.SeasonalTwist`)
+
+* `u_j = ((t + t0_j) mod m_j) / m_j`, `w_j = u_j^d_j` (exactly 0 at `u_j = 0`), and
+  `g_i = 2 pi * sum_j n_{i,j} w_j` with fixed whole numbers `n_{i,j}`.
+* Restart `r` of `R` starts clock `j` at `t0_j = m_j * (q + 0.5) / R`, evenly spread over the
+  cycle in an order shuffled independently for each clock. `off_grid=True` moves any start
+  that puts a sample exactly on a cycle boundary by half a sampling step.
+
+## Both models
+
+* **Head.** Each phase enters as a sine and cosine pair. The coefficients are solved by ridge
+  least squares (`ridge`, default `1e-6`) at every step, and training differentiates through
+  the solve. The intercept is not penalised.
+* **Loss.** Mean squared error on standardised `y`, plus optional penalties: a ridge on every
+  log-exponent (`lambda_exponent`, default 0), the layer ridges above, and an aliasing penalty
+  (`alias_penalty`). Because `y` is standardised, penalty weights do not depend on its units.
+  Predictions and `diagnostics_["mse"]` are in the original units.
+* **Training.**
+  1. Full-batch Adam with gradient clipping (`lr=0.01`, `n_steps=2000`, `clip=10`). For the
+     first `stage1_fraction` (25%) of the steps, exponents and shifts are held fixed.
+  2. An L-BFGS polish (`lbfgs=True`, `lbfgs_iter=200`), kept only if the objective improves.
+
+  The fit runs `n_restarts=20` restarts and keeps the best. Within a restart the best iterate
+  is kept.
+* **Natural parameters.** `get_params()` and `set_params()` read and write the parameters as
+  plain arrays. `fit(..., start=params)` starts from given values, and `refit_head()`
+  re-solves the head on new data.
+* **Diagnostics** (`model.diagnostics_`, `model.report()`): the loss path and final
+  parameters of every restart, the range of each phase, the floor hits under `z`, and the
+  largest phase change per time step compared with `pi`. A change above `pi` means aliasing.
+  In the general model it is the derivative of each phase with respect to time alone, times
+  the gap to the next time point; in the seasonal model it is the advance within the current
+  cycle.
