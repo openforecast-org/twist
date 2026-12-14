@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 import reference_numpy as ref
+from twist import Twist
 from helpers import (GENERAL_CONFIGS, SEASONAL_CONFIGS, general_model, random_general_inputs,
                      random_general_params, random_seasonal_params, seasonal_model, stack)
 
@@ -55,3 +56,37 @@ def test_seasonal_matches_reference(config, draw):
     c0, a, e = ref.seasonal_head(params, t, y, 1e-6)
     err = _close(m.predict(t), ref.seasonal_predict(dict(params, c0=c0, a=a, e=e), t))
     assert err < TOL, f"head fitted-value discrepancy {err:.3g}"
+
+
+SHARED_CONFIGS = [c for c in GENERAL_CONFIGS if len(c[2]) > 1]
+
+
+@pytest.mark.parametrize("config", SHARED_CONFIGS, ids=str)
+@pytest.mark.parametrize("draw", range(N_SETS))
+def test_general_default_sharing_matches_reference(config, draw):
+    """Default sharing (individual first layer, one exponent per later layer)."""
+    rng = np.random.default_rng(3000 * draw + SHARED_CONFIGS.index(config))
+    params = random_general_params(rng, *config, shared_later=True)
+    Xf, t = random_general_inputs(rng, params)
+    m = general_model(params, sharing="default")
+    assert m.sharing[0] == "individual" and all(s == "shared" for s in m.sharing[1:])
+    got = m.get_params()
+    for L_in, L_out in zip(params["layers"], got["layers"]):
+        np.testing.assert_allclose(L_out["d"], L_in["d"], rtol=1e-14)
+    err = _close(m.predict(stack(Xf, t)), ref.general_predict(params, Xf, t))
+    assert err < TOL, f"prediction discrepancy {err:.3g}"
+
+
+def test_shared_layer_rejects_unequal_exponents():
+    rng = np.random.default_rng(0)
+    params = random_general_params(rng, 1, True, (4, 3), shared_later=False)
+    with pytest.raises(ValueError):
+        general_model(params, sharing="default")
+
+
+def test_fitted_shared_layers_keep_one_exponent():
+    rng = np.random.default_rng(1)
+    t = np.arange(120.0)
+    m = Twist(hidden=(5, 3, 2), n_restarts=2, n_steps=200).fit(t[:, None], np.sin(t / 6) + 0.1 * rng.normal(size=120), time=0)
+    for L in m.get_params()["layers"][1:]:
+        assert np.ptp(L["d"]) == 0

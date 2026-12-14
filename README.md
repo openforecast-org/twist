@@ -38,7 +38,8 @@ Every first-layer input therefore lies in `(0, 1]` on the training data.
   has no offset, because the sine and cosine pair in the output already sets each phase.
 * **Exponents** are `d = exp(mu_layer + deviation_unit)`. A layer is `"individual"` (each
   unit has its own exponent) or `"shared"` (one exponent for the layer); by default the first
-  layer is individual and later layers are shared. Optional ridge penalties act on the layer
+  layer is individual and later layers are shared. `fix_exponents` holds them at 1 in every
+  layer (`True`) or in the listed layers (for example `[1]`). Optional ridge penalties act on the layer
   means (`lambda_mu`) and on the deviations (`lambda_dev`).
 * **Positivity map:** `"exp"` (the default), `"softplus"` or your own `twist.Positivity`. It
   is used for `A`, `w`, `s` and, normalised, for `p`.
@@ -59,9 +60,10 @@ the model is exactly multiple-seasonal harmonic regression.
 * **Head.** Each phase enters the output as a sine and cosine pair. The coefficients
   `c_0, a, e` are solved by ridge least squares at every step, and training differentiates
   through the solve. The intercept is not penalised.
-* **Loss.** The loss is the MSE on standardised `y`, plus a ridge on every log-exponent
-  (`lambda_exponent=1e-3` by default, shrinking `d` towards 1) and the optional penalties.
-  Because `y` is standardised, the penalty weights do not depend on the units of `y`.
+* **Loss.** The loss is the MSE on standardised `y`, plus the optional penalties: a ridge on
+  every log-exponent (`lambda_exponent`, default 0, shrinks `d` towards 1), on layer means
+  and deviations, and on aliasing. Because `y` is standardised, the penalty weights do not
+  depend on the units of `y`.
   Predictions and `diagnostics_["mse"]` are in the original units.
 * **Training** has two stages:
   1. Full-batch Adam with gradient clipping. For the first `stage1_fraction` of the
@@ -70,7 +72,10 @@ the model is exactly multiple-seasonal harmonic regression.
   2. An L-BFGS polish of the same objective (`lbfgs=True`, `lbfgs_iter=200`). Its result is
      kept only if the objective improved.
 
-  The model is fitted from several restarts (`n_restarts=5`) and the best one is kept.
+  The model is fitted from several restarts (`n_restarts=20`) and the best one is kept. In
+  the seasonal model, restart `r` of `R` starts each clock's shift at
+  `m * (q + 0.5) / R`: evenly spread over the cycle, in an order shuffled independently for
+  each clock.
 * **Natural parameters.** `get_params()` and `set_params()` read and write the natural
   parameter values (amplitudes, mixing weights, weights, exponents, shifts, offsets, head
   coefficients) as plain arrays. `fit(..., start=params)` starts training from given values,
@@ -104,7 +109,7 @@ s.report()["exponents"]   # one warp exponent per clock
 ```
 
 `examples/example.py` fits both models to simulated data and plots each fit with its
-diagnostics. Run the tests with `pytest -q`; they take about 2 minutes on one core.
+diagnostics. Run the tests with `pytest -q`; they take about 5 minutes on one core.
 
 Install the dependencies with `pip install torch numpy matplotlib pytest`.
 
@@ -188,21 +193,29 @@ These come from the verification runs in `verification/` (December 2026, simulat
 * **Starting frequencies matter most.** On `sin(2 pi 3 t^1.5)` and `sin(2 pi 6 t^1.6)`
   with a time index as the only input, the periodogram start brings all 20 of 20 restarts
   to the true exponent. The spread start brings 10/20 and 6/20. With features present only
-  the spread start is available, so use more restarts.
+  the spread start is available, which is why the default is 20 restarts.
 * **Use restarts and expect them to disagree.** On noise-free data simulated from TWIST,
-  between 3 and 6 of 20 default restarts reach the true exponents in the small models.
-  Compare restarts in `diagnostics_["restarts"]`.
-* **Exponents of wider networks are not identified.** On a 4-2 network with a feature and
-  time, 12 of 20 restarts fit the function to within 1e-4 of its variance, but none of them
-  at the true exponents. Read the exponents of a wide model as a description of one fit,
-  not as estimates.
-* **The default exponent penalty biases `d` towards 1.** Started next to the truth on
-  noise-free data, `lambda_exponent=1e-3` leaves exponent errors of 0.002 to 0.38; with
-  `lambda_exponent=0` the errors are 0.0001 or below in three of the four models (0.06 in
-  the 4-2 network). Set it to 0 when the exponents themselves are the target.
-* **Seasonal start shifts can stick at the sampling grid when `d < 1`.** `u^d` has an
-  infinite slope at `u = 0`, so the objective has a kink wherever a sampled time sits
-  exactly on a cycle boundary. This is a hypothesis from one example run, not yet tested.
+  between 5 and 6 of 20 default restarts reach the true exponents in the small models.
+  Without a penalty, failed restarts can end at extreme exponents (from below 0.01 to
+  above 30). Compare restarts in `diagnostics_["restarts"]`.
+* **First-layer exponents of wider networks are not identified,** even with the later
+  layer linear. On a 4-2 network with a feature and time, 10 of 20 restarts fit the
+  function to within 1e-4 of its variance, but none at the true exponents: the two best
+  fits (1.6e-7 of the variance each) have first-layer exponents (1.03, 0.93, 2.06, 1.22)
+  and (0.38, 2.37, 1.02, 1.21) against the true (1.3, 0.8, 1.1, 1.6). This holds with the
+  second-layer exponent free or fixed at 1. Read the exponents of a wide model as a
+  description of one fit, not as estimates.
+* **The exponent penalty biases `d` towards 1**, which is why it is off by default. Started
+  next to the truth on noise-free data, `lambda_exponent=1e-3` leaves exponent errors of
+  up to 0.49.
+* **Seasonal start shifts stick at sampling-grid points.** Where a sampled time sits
+  exactly on a cycle boundary, the objective has a kink in `t0` for any `d != 1`. For
+  `d < 1` the kink has an infinite slope, because `u^d` does at `u = 0`. In a 20-restart
+  fit of the example series, 17 restarts ended with the weekly shift exactly on the grid,
+  and their median MSE was 17% above that of the others. The best restart was not stuck.
+  Starting every shift off the grid (`off_grid=True`) did not help (16 of 20 still ended on
+  the grid), because the optimiser walks into the kinks from anywhere nearby. Rely on
+  restarts and compare them.
 
 ## How to cite
 

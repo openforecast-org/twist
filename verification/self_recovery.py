@@ -6,7 +6,7 @@ and the two signals of the first report. Default settings unless a row says othe
 
 Usage:  python verification/self_recovery.py JOB      (one job per process)
         python verification/self_recovery.py summary  (table from the saved results)
-Jobs: gen1 gen2 sea1 sea2 (each: perturbed start, default and lambda_exponent=0, then 20
+Jobs: gen1 gen2 gen3 sea1 sea2 (each: perturbed start, default and lambda_exponent=1e-3, then 20
 restarts from the default initialisation), sig1 sig2 (20 restarts, default), sig1s sig2s
 (20 restarts, init='spread', not default).
 """
@@ -38,6 +38,10 @@ def general_truth(name):
                               "d": np.array([1.4, 0.75]), "b": np.zeros(2), "s": np.array([0.03, 0.1])}],
                   "c0": 0.3, "a": np.array([1.0, -0.6]), "e": np.array([0.4, 0.5])}
         return params, t[:, None], dict(time=0), (2,)
+    if name == "gen3":    # gen2 with the second-layer exponent at 1 (fitted with it fixed at 1)
+        params, X, cols, hidden = general_truth("gen2")
+        params["layers"][1]["d"] = np.ones(2)
+        return params, X, cols, hidden
     if name == "gen2":    # one feature + time, 4-2, default sharing (individual, shared)
         rng = np.random.default_rng(7)
         n = 400
@@ -115,7 +119,8 @@ def run_model_job(name):
     if general:
         params, X, cols, hidden = general_truth(name)
         y = Twist(hidden=hidden, sharing=None).set_params(params, **{k: v for k, v in cols.items()}).predict(X)
-        make = lambda **kw: Twist(hidden=hidden, **kw)                             # noqa: E731
+        fixed = {"fix_exponents": [1]} if name == "gen3" else {}
+        make = lambda **kw: Twist(hidden=hidden, **fixed, **kw)                    # noqa: E731
         fit = lambda m, **kw: m.fit(X, y, **cols, **kw)                             # noqa: E731
     else:
         params, X, cfg = seasonal_truth(name)
@@ -127,7 +132,9 @@ def run_model_job(name):
     out = {"job": name, "var_y": var_y, "true_d": [d.tolist() for d in d_true]}
     rng = np.random.default_rng(123)
     start = perturb(params, rng)
-    for label, kw in (("perturbed_default", {}), ("perturbed_lambda0", {"lambda_exponent": 0.0})):
+    if name == "gen3":
+        start["layers"][1]["d"] = np.ones(2)      # held fixed at 1
+    for label, kw in (("perturbed_default", {}), ("perturbed_lambda1e-3", {"lambda_exponent": 1e-3})):
         m = fit(make(n_restarts=1, **kw), start=start)
         out[label] = {"mse_over_var": m.diagnostics_["mse"] / var_y,
                       "max_d_error": match(exps(m), d_true, general),
@@ -165,11 +172,11 @@ def run_signal_job(name):
 
 
 def summary():
-    lines = ["| job | init | perturbed start: MSE/var(y), max d error (default / lambda=0) | "
+    lines = ["| job | init | perturbed start: MSE/var(y), max d error (default lambda=0 / lambda=1e-3) | "
              "restarts reaching true d (|err|<0.05) | d range over restarts | best-restart d |",
              "|---|---|---|---|---|---|"]
     for f in sorted(os.listdir(OUT)):
-        if not f.endswith(".json"):
+        if not f.endswith(".json") or f.startswith("kink"):
             continue
         r = json.load(open(os.path.join(OUT, f)))
         rows = r["restarts"]
@@ -182,7 +189,7 @@ def summary():
         best_txt = ", ".join(f"{v:.3f}" for v in np.concatenate([np.ravel(v) for v in best["d"]])
                              ) if isinstance(best["d"], list) else f"{best['d']:.3f}"
         if "perturbed_default" in r:
-            p0, p1 = r["perturbed_default"], r["perturbed_lambda0"]
+            p0, p1 = r["perturbed_default"], r["perturbed_lambda1e-3"]
             pert = (f"{p0['mse_over_var']:.1e}, {p0['max_d_error']:.3f} / "
                     f"{p1['mse_over_var']:.1e}, {p1['max_d_error']:.4f}")
         else:

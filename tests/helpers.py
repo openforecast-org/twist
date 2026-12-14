@@ -20,7 +20,7 @@ def random_d(rng, size):
     return np.exp(rng.uniform(-0.7, 0.7, size))
 
 
-def random_general_params(rng, F, has_time, hidden):
+def random_general_params(rng, F, has_time, hidden, shared_later=False):
     n_in = 2 * F + (1 if has_time else 0)
     layers = []
     for i, H in enumerate(hidden):
@@ -31,8 +31,9 @@ def random_general_params(rng, F, has_time, hidden):
                            "d": random_d(rng, H), "b": b,
                            "s": np.exp(rng.uniform(-4, -0.5, H)) if has_time else None})
         else:
+            d = np.full(H, random_d(rng, 1)[0]) if shared_later else random_d(rng, H)
             layers.append({"w": rng.lognormal(0, 1, (H, hidden[i - 1])) / hidden[i - 1],
-                           "d": random_d(rng, H), "b": b})
+                           "d": d, "b": b})
     K = hidden[-1]
     return {"eps": 0.01,
             "feat_lo": rng.normal(0, 1, F) - 2 if F else None,
@@ -60,9 +61,11 @@ def stack(Xf, t):
     return np.hstack(cols)
 
 
-def general_model(params, **kw):
+def general_model(params, sharing="individual", **kw):
+    """sharing='individual' in every layer, or 'default' (individual first, shared later)."""
+    L = len(params["layers"])
     m = Twist(hidden=tuple(len(l["d"]) for l in params["layers"]),
-              sharing=["individual"] * len(params["layers"]), **kw)
+              sharing=None if sharing == "default" else ["individual"] * L, **kw)
     return m.set_params(params)
 
 

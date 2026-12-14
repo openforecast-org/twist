@@ -23,7 +23,7 @@ class _TwistBase:
     """
 
     def __init__(self, ridge=1e-6, lr=0.01, n_steps=2000, stage1_fraction=0.25, clip=10.0,
-                 n_restarts=5, lambda_exponent=1e-3, alias_penalty=0.0, fix_exponents=False,
+                 n_restarts=20, lambda_exponent=0.0, alias_penalty=0.0, fix_exponents=False,
                  lbfgs=True, lbfgs_iter=200, seed=0, verbose=False):
         self.ridge = ridge
         self.lr = lr
@@ -39,6 +39,14 @@ class _TwistBase:
         self.seed = seed
         self.verbose = verbose
         self.counter = FloorCounter()
+
+    def _fixed_exponent_params(self, net):
+        """Exponent parameters held at their starting values for the whole fit."""
+        if self.fix_exponents is True:
+            return net.exponent_params()
+        if not self.fix_exponents:
+            return []
+        raise ValueError("fix_exponents must be True or False for this model")
 
     # ------------------------------------------------------------ objective
     def _extra_penalty(self, net):
@@ -61,9 +69,8 @@ class _TwistBase:
     # ------------------------------------------------------------ one restart
     def _train_one(self, net, prep):
         exp_params = net.exponent_params()
-        if self.fix_exponents:
-            for p in exp_params:
-                p.requires_grad_(False)
+        for p in self._fixed_exponent_params(net):
+            p.requires_grad_(False)
         stage1_frozen = {id(p) for p in exp_params + net.shift_params()}
         params = [p for p in net.parameters() if p.requires_grad]
         n1 = int(round(self.stage1_fraction * self.n_steps))

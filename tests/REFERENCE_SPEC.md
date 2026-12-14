@@ -19,6 +19,8 @@ Later hidden layers, unit j.
 - z_j = sum_i w_ji * h_i over the previous layer's outputs, with w_ji > 0.
 - h_j = z_j^d_j + b_j, with d_j > 0 and b_j >= 0.
 
+Exponent sharing. In the first hidden layer every unit has its own exponent d_j. In every later hidden layer all units share one exponent: d_j is the same for every j in that layer.
+
 In the last hidden layer, whichever form applies, b_j = 0. Its outputs are the phases g_1, ..., g_K.
 
 Output.

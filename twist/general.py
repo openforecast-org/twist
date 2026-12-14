@@ -102,11 +102,14 @@ class Twist(_TwistBase):
     init_shift : float
         Initial origin shift s_j (scaled-time units).
     lambda_exponent : float
-        Ridge on every unit's log-exponent (on by default, loss on standardised y).
+        Ridge on every unit's log-exponent (default 0; the loss is on standardised y).
     lambda_mu, lambda_dev : float
         Optional ridges on the layer means and on the deviations of log-exponents.
+    fix_exponents : bool or list of int
+        Hold the exponents at their starting values (1 unless fit(start=...) is used): every
+        layer (True), none (False), or the listed hidden layers, e.g. [1].
     ridge, lr, n_steps, stage1_fraction, clip, n_restarts, seed, alias_penalty,
-    fix_exponents, lbfgs, lbfgs_iter : training settings, see README.
+    lbfgs, lbfgs_iter : training settings, see README.
     """
 
     def __init__(self, hidden=(16, 8), sharing=None, positivity="exp", eps=0.01, init="auto",
@@ -251,6 +254,12 @@ class Twist(_TwistBase):
             for layer in net.layers:
                 layer.b.zero_()
         return net
+
+    def _fixed_exponent_params(self, net):
+        """fix_exponents: True (every layer), False, or a list of hidden-layer indices."""
+        if isinstance(self.fix_exponents, (list, tuple)):
+            return [p for i in self.fix_exponents for p in net.layers[i].exponent_params()]
+        return super()._fixed_exponent_params(net)
 
     def _extra_penalty(self, net):
         pen = torch.zeros((), dtype=DTYPE)

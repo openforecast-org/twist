@@ -113,28 +113,45 @@ class SeasonalTwist(_TwistBase):
     cross_terms : list of dicts {clock_index: multiplier}
         Terms combining clocks, e.g. [{0: 1, 1: 1}, {0: 1, 1: -1}].
         Every term gives one phase, which enters the head as a sine-cosine pair.
-    random_t0 : bool
-        Restarts after the first draw initial start shifts t0 uniformly in [0, m).
+    off_grid : bool
+        Restart r of R starts clock c at t0 = m_c * (q_c(r) + 0.5) / R: evenly spread over
+        the cycle, in an order q_c shuffled independently per clock (the first clock in
+        order), so that several clocks are not moved in lockstep. off_grid=True moves any
+        start that puts a sampled time exactly on a cycle boundary by half a sampling step.
     Training parameters (ridge, lr, n_steps, stage1_fraction, clip, n_restarts, seed,
     lambda_exponent, alias_penalty, fix_exponents, lbfgs, lbfgs_iter) are as for twist.Twist.
     """
 
-    def __init__(self, periods=(24,), harmonics=3, cross_terms=(), random_t0=True, **train_kw):
+    def __init__(self, periods=(24,), harmonics=3, cross_terms=(), off_grid=False, **train_kw):
         super().__init__(**train_kw)
         self.periods = [float(p) for p in periods]
         self.multipliers, self.term_labels = build_multipliers(len(self.periods), harmonics,
                                                                cross_terms)
-        self.random_t0 = random_t0
+        self.off_grid = off_grid
 
     def _build(self, rng, prep, restart=0):
         if getattr(self, "_start", None) is not None:
             return self._net_from_params(self._start)
         net = SeasonalNet(self.periods, self.multipliers)
-        if restart > 0 and self.random_t0:
-            with torch.no_grad():
-                net.t0.copy_(torch.tensor(rng.uniform(0, 1, len(self.periods)) * np.array(self.periods),
-                                          dtype=DTYPE))
+        with torch.no_grad():
+            net.t0.copy_(torch.tensor(self.start_shifts(prep["t"].numpy())[restart], dtype=DTYPE))
         return net
+
+    def start_shifts(self, t):
+        """Starting t0 of every restart (R x clocks), evenly spread over each cycle."""
+        R, m = self.n_restarts, np.array(self.periods)
+        order = np.random.default_rng(self.seed)
+        q = np.column_stack([np.arange(R)] + [order.permutation(R) for _ in m[1:]])
+        t0 = m * (q + 0.5) / R
+        if self.off_grid:
+            ts = np.sort(np.asarray(t, dtype=float))
+            step = float(np.median(np.diff(ts))) if len(ts) > 1 else 1.0
+            for r in range(R):
+                for c in range(len(m)):
+                    pos = np.remainder(ts + t0[r, c], m[c])
+                    if np.any(np.isclose(pos, 0, atol=1e-9) | np.isclose(pos, m[c], atol=1e-9)):
+                        t0[r, c] += 0.5 * step
+        return t0
 
     def _restart_summary(self, net):
         return {"exponents": net.exponents().detach().numpy().copy(),

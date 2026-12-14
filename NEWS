@@ -10,6 +10,10 @@ Changes:
 * The aliasing measure of `Twist()` is the derivative of each phase with respect to time alone, times the gap to the next time point.
 * `get_params()`, `set_params()`, `refit_head()` and `fit(..., start=)` in both models, with the natural parameter values as plain arrays.
 * Defaults are now lr = 0.01, n_steps = 2000, n_restarts = 5. The recovery tests and the example run on the defaults.
+* Defaults: `lambda_exponent=0` (the ridge on log-exponents biased the exponents) and `n_restarts=20`.
+* `SeasonalTwist()` starts the restarts from start shifts spread evenly over each cycle, in an order shuffled independently per clock, instead of random draws; `random_t0` is replaced by `off_grid` (move starts that put a sample exactly on a cycle boundary by half a sampling step; off by default, as it did not prevent shifts sticking at the grid).
+* `Twist(fix_exponents=[1])` holds the exponents of the listed hidden layers at 1.
+* The reference specification states the exponent sharing (individual first layer, one exponent per later layer); the reference comparison covers models with shared layers.
 * Verification: an independent NumPy reference with its specification, a gradient check of the training objective, exact identities, and self-recovery experiments (`verification/`).
 
 twist v0.1.0 (Release date: unreleased)
