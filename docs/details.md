@@ -50,6 +50,15 @@ periodogram whenever it applies.
   (`shift_units="period"`, the default), so the optimiser moves every clock by the same share
   of its cycle; with `"time"` a yearly shift could move only about 17 hours during Adam.
   `get_params` and `set_params` give `t0` in time units.
+* `warp="tan"` replaces `u^d` by `w(u) = 1/2 + atan(k tan(pi (u - 1/2))) / pi`, computed as
+  `1/2 + atan2(-k cos(pi u), sin(pi u)) / pi` so that `w(0) = 0` exactly. It equals `u` at
+  `k = 1` and has slope `1/k` at both ends of the cycle (`k` in the middle), so the fit has no
+  kink at cycle boundaries; `k < 1` stretches the middle of the cycle, `k > 1` its ends.
+  `(k, t0)` and `(1/k, t0 + m/2)` give the same fit. Restarts start at `k = 1/2`: at `k = 1`
+  the warp is the identity, the head absorbs any shift, and every restart would start at the
+  same function and follow, to first order, the same path (on simulated data all 20 restarts
+  then ended at one wrong optimum, 2.4 to 4.1 times the noise variance). Results:
+  `verification/smooth_warp.py`. The NumPy reference does not cover this warp yet.
 
 ## Both models
 

@@ -1,3 +1,9 @@
+twist v0.4.0 (Release date: unreleased)
+=======
+
+Changes:
+* `SeasonalTwist(warp="tan")`: a clock warp that is smooth across cycle boundaries, w(u) = 1/2 + atan(k tan(pi (u - 1/2))) / pi, as an option; `warp="power"` (u^d) stays the default. With it no start shift stuck on the sampling grid (0 of 20 restarts, against 16 of 20 with u^d), but neither warp fits data from the other well (1.7 to 4.7 times the noise variance out of sample, against 0.9 to 1.3 for the matching warp). Its restarts start at k = 1/2, because at k = 1 every restart starts at the same function. `get_params()` gives the shape as `k` and the warp as `warp`; the NumPy reference does not cover it yet.
+
 twist v0.3.0 (Release date: unreleased)
 =======
 

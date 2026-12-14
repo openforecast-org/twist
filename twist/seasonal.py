@@ -21,15 +21,35 @@ def _warp(u, d):
                        torch.zeros_like(u))
 
 
+def _warp_tan(u, k):
+    """w(u) = 1/2 + atan(k tan(pi (u - 1/2))) / pi on [0, 1), continued as floor(u) + w(u mod 1).
+
+    Computed as 1/2 + atan2(-k cos(pi r), sin(pi r)) / pi with r = u mod 1, which is the same
+    function without evaluating tan at its pole: at r = 0 it is atan2(-k, 0) = -pi/2, so w = 0
+    exactly, and its derivatives there are finite (slope 1/k at both ends, k in the middle)."""
+    whole = torch.floor(u)
+    r = u - whole
+    return whole + 0.5 + torch.atan2(-k * torch.cos(math.pi * r), torch.sin(math.pi * r)) / math.pi
+
+
+WARPS = {"power": _warp, "tan": _warp_tan}
+TAN_START_K = 0.5          # starting shape of the tan warp in every restart (see _build)
+
+
 class SeasonalNet(nn.Module):
-    """Layer 1: clocks c = u ** d, u = ((t + t0) mod m) / m.
+    """Layer 1: clocks c = w(u), u = ((t + t0) mod m) / m, with w(u) = u ** d (warp "power") or
+    1/2 + atan(k tan(pi (u - 1/2))) / pi (warp "tan"); the shape (d or k) is exp(delta).
     Layer 2: g_k = 2 pi * sum_c N_kc * clock_c, N whole numbers (fixed), no offset
     (the head's sine-cosine pair absorbs the phase)."""
 
-    def __init__(self, periods, multipliers, shift_units="period"):
+    def __init__(self, periods, multipliers, shift_units="period", warp="power"):
         super().__init__()
         if shift_units not in ("period", "time"):
             raise ValueError("shift_units must be 'period' or 'time'")
+        if warp not in WARPS:
+            raise ValueError(f"warp must be one of {sorted(WARPS)}")
+        self.warp = warp
+        self._warp = WARPS[warp]
         self.register_buffer("m", torch.tensor(periods, dtype=DTYPE))
         self.register_buffer("N", torch.tensor(multipliers, dtype=DTYPE))
         C = len(periods)
@@ -54,7 +74,7 @@ class SeasonalNet(nn.Module):
         return torch.remainder(t[:, None] + self.t0(), self.m) / self.m
 
     def clocks(self, t):
-        return _warp(self.positions(t), self.exponents())
+        return self._warp(self.positions(t), self.exponents())
 
     def hidden_values(self, prep):
         c = self.clocks(prep["t"])
@@ -71,7 +91,7 @@ class SeasonalNet(nn.Module):
         u = self.positions(t[:-1])
         u_next = u + dt[:, None] / self.m
         d = self.exponents()
-        return TWO_PI * (_warp(u_next, d) - _warp(u, d)) @ self.N.T
+        return TWO_PI * (self._warp(u_next, d) - self._warp(u, d)) @ self.N.T
 
     def project_(self):
         pass
@@ -131,6 +151,15 @@ class SeasonalTwist(_TwistBase):
         the cycle, in an order q_c shuffled independently per clock (the first clock in
         order), so that several clocks are not moved in lockstep. off_grid=True moves any
         start that puts a sampled time exactly on a cycle boundary by half a sampling step.
+    warp : 'power' or 'tan'
+        The clock warp. 'power' (the default): w = u ** d, which has slope 0 or infinity at the
+        start of a cycle and d at its end, so the fit has a kink at every cycle boundary for
+        d != 1. 'tan': w = 1/2 + atan(k tan(pi (u - 1/2))) / pi, which is smooth across the
+        boundary (slope 1/k at both ends, k in the middle); k < 1 stretches the middle of the
+        cycle, k > 1 its ends. The warp with k and shift t0 fits exactly as the warp with 1/k
+        and shift t0 + m/2, so k and t0 are identified only up to that swap. Restarts of the
+        tan warp start at k = 1/2 (at k = 1 they would all start at the same function); those
+        of the power warp at d = 1. get_params gives the shape as "d" or "k" accordingly.
     shift_units : 'period' or 'time'
         The learned shift is phi with t0 = m * phi ('period', the default), so that the
         optimiser moves every clock's shift by the same fraction of its cycle; or t0 itself in
@@ -142,19 +171,30 @@ class SeasonalTwist(_TwistBase):
     """
 
     def __init__(self, periods=(24,), harmonics=3, cross_terms=(), off_grid=False,
-                 shift_units="period", **train_kw):
+                 shift_units="period", warp="power", **train_kw):
         super().__init__(**train_kw)
         self.periods = [float(p) for p in periods]
         self.multipliers, self.term_labels = build_multipliers(len(self.periods), harmonics,
                                                                cross_terms)
         self.off_grid = off_grid
         self.shift_units = shift_units
+        if warp not in WARPS:
+            raise ValueError(f"warp must be one of {sorted(WARPS)}")
+        self.warp = warp
 
     def _build(self, rng, prep, restart=0):
         if getattr(self, "_start", None) is not None:
             return self._net_from_params(self._start)
-        net = SeasonalNet(self.periods, self.multipliers, self.shift_units)
+        net = SeasonalNet(self.periods, self.multipliers, self.shift_units, self.warp)
         net.set_t0(self.start_shifts(prep["t"].numpy())[restart])
+        if self.warp == "tan":
+            # At k = 1 the tan warp is the identity and the head absorbs any shift, so every
+            # restart would start at the same function and, to first order, follow the same
+            # path (log k and the shift act as polar coordinates of one first harmonic).
+            # Starting at k = 1/2 makes the spread shifts give different starts; since
+            # (k, t0) fits as (1/k, t0 + m/2), this covers k > 1 as well.
+            with torch.no_grad():
+                net.delta.fill_(math.log(TAN_START_K))
         return net
 
     def start_shifts(self, t):
@@ -213,8 +253,9 @@ class SeasonalTwist(_TwistBase):
 
     def get_params(self):
         net = self.net_
-        out = {"m": net.m.numpy().copy(), "t0": net.t0().detach().numpy().copy(),
-               "d": net.exponents().detach().numpy().copy(), "N": net.N.numpy().astype(int)}
+        out = {"warp": net.warp, "m": net.m.numpy().copy(), "t0": net.t0().detach().numpy().copy(),
+               self._shape_key(net.warp): net.exponents().detach().numpy().copy(),
+               "N": net.N.numpy().astype(int)}
         out.update(self._head_dict())
         return out
 
@@ -223,25 +264,34 @@ class SeasonalTwist(_TwistBase):
         N = np.asarray(params["N"])
         self.periods = [float(m) for m in params["m"]]
         self.multipliers = N.astype(int).tolist()
+        self.warp = params.get("warp", "power")
         self.net_ = self._net_from_params(params)
         self._set_head(params)
         return self
 
+    @staticmethod
+    def _shape_key(warp):
+        return "k" if warp == "tan" else "d"
+
     def _net_from_params(self, params):
         N = np.asarray(params["N"])
+        warp = params.get("warp", "power")
+        if warp != self.warp:
+            raise ValueError(f"params are for warp {warp!r}, the model has warp {self.warp!r}")
+        key = self._shape_key(warp)
         if not np.all(N == np.round(N)):
             raise ValueError("multipliers N must be whole numbers")
-        if not np.all(np.asarray(params["d"]) > 0) or not np.all(np.asarray(params["m"]) > 0):
-            raise ValueError("exponents d and periods m must be positive")
+        if not np.all(np.asarray(params[key]) > 0) or not np.all(np.asarray(params["m"]) > 0):
+            raise ValueError(f"shape parameters {key} and periods m must be positive")
         net = SeasonalNet([float(m) for m in params["m"]], np.asarray(params["N"]).astype(int).tolist(),
-                          self.shift_units)
+                          self.shift_units, warp)
         net.set_t0(params["t0"])
         with torch.no_grad():
-            net.delta.copy_(torch.log(torch.as_tensor(np.asarray(params["d"], dtype=float), dtype=DTYPE)))
+            net.delta.copy_(torch.log(torch.as_tensor(np.asarray(params[key], dtype=float), dtype=DTYPE)))
         return net
 
     def report(self):
         out = self.get_params()
-        out.update({"periods": self.periods, "exponents": out["d"], "terms": self.term_labels,
+        out.update({"periods": self.periods, "exponents": out[self._shape_key(self.warp)], "terms": self.term_labels,
                     "diagnostics": getattr(self, "diagnostics_", None)})
         return out

@@ -126,8 +126,10 @@ From verification runs on simulated data; the numbers are in
   combinations fit equally well, so `d` describes the fit, not the process.
 * **Leave the exponent penalty off** (`lambda_exponent=0`). It biases `d` towards 1.
 * **Seasonal start shifts can stick** where a sample sits exactly on a cycle boundary, because
-  `u^d` has a kink there. It happens to weekly and yearly clocks alike. Restarts are the
-  remedy; starting off the grid did not help.
+  `u^d` has a kink there. It happens to weekly and yearly clocks alike; starting off the grid
+  did not help. `warp="tan"` is smooth across the boundary and no shift stuck with it, but it
+  bends the cycle differently: on data from one warp the other fitted 1.7 to 4.7 times the
+  noise variance out of sample. Try both and compare them on held-out data.
 
 ## Verification
 
