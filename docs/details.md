@@ -63,6 +63,8 @@ periodogram whenever it applies.
 * **Training.**
   1. Full-batch Adam with gradient clipping (`lr=0.01`, `n_steps=2000`, `clip=10`). For the
      first `stage1_fraction` (25%) of the steps, exponents and shifts are held fixed.
+     `SeasonalTwist` has no stage 1: its only trained parameters are the exponents and
+     shifts, so all of its steps are active.
   2. An L-BFGS polish (`lbfgs=True`, `lbfgs_iter=200`), kept only if the objective improves.
 
   The fit runs `n_restarts=20` restarts and keeps the best. Within a restart the best iterate

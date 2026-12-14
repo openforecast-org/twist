@@ -9,4 +9,4 @@ from .seasonal import SeasonalNet, SeasonalTwist
 
 __all__ = ["Twist", "TwistNet", "SeasonalTwist", "SeasonalNet", "PowerLayer", "FirstLayer",
            "Positivity", "POSITIVITY", "ridge_head"]
-__version__ = "0.2.0"
+__version__ = "0.3.0"

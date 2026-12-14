@@ -194,3 +194,15 @@ def test_aliasing_measures_time_derivative_only():
 def test_seasonal_rejects_fractional_multipliers():
     with pytest.raises(ValueError):
         SeasonalTwist(periods=[24], harmonics=[[1, 1.5]])
+
+
+def test_seasonal_has_no_idle_stage():
+    """Freezing exponents and shifts leaves a seasonal fit nothing to train, so stage 1 is
+    skipped and every Adam step can change the parameters."""
+    rng = np.random.default_rng(0)
+    t = np.arange(24 * 20.0)
+    y = np.sin(2 * np.pi * ((t % 24) / 24) ** 1.6) + 0.1 * rng.normal(size=t.size)
+    m = SeasonalTwist(periods=[24], harmonics=2, n_restarts=1, n_steps=40, lbfgs=False).fit(t, y)
+    assert m.diagnostics_["stage1_steps"] == 0
+    assert len(m.diagnostics_["loss_path"]) == 40
+    assert m.diagnostics_["loss_path"][1] != m.diagnostics_["loss_path"][0]

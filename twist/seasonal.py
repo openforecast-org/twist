@@ -135,8 +135,10 @@ class SeasonalTwist(_TwistBase):
         The learned shift is phi with t0 = m * phi ('period', the default), so that the
         optimiser moves every clock's shift by the same fraction of its cycle; or t0 itself in
         time units ('time'). get_params and set_params use time units either way.
-    Training parameters (ridge, lr, n_steps, stage1_fraction, clip, n_restarts, seed,
-    lambda_exponent, alias_penalty, fix_exponents, lbfgs, lbfgs_iter) are as for twist.Twist.
+    Training parameters (ridge, lr, n_steps, clip, n_restarts, seed, lambda_exponent,
+    alias_penalty, fix_exponents, lbfgs, lbfgs_iter) are as for twist.Twist. There is no
+    stage 1 here: the exponents and shifts are the only trained parameters (the head is
+    solved), so holding them fixed would leave nothing to train; stage1_fraction is ignored.
     """
 
     def __init__(self, periods=(24,), harmonics=3, cross_terms=(), off_grid=False,

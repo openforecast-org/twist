@@ -74,6 +74,9 @@ class _TwistBase:
         stage1_frozen = {id(p) for p in exp_params + net.shift_params()}
         params = [p for p in net.parameters() if p.requires_grad]
         n1 = int(round(self.stage1_fraction * self.n_steps))
+        if all(id(p) in stage1_frozen for p in params):
+            n1 = 0      # stage 1 would freeze everything (e.g. SeasonalTwist): skip it, so
+            #             all n_steps are active
         opt = torch.optim.Adam(params, lr=self.lr)
         path_mse, path_obj = [], []
         best = (math.inf, None)
