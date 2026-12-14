@@ -1,0 +1,196 @@
+{
+ "profile": [
+  {
+   "d_week": 0.6,
+   "grid_point": -2.0,
+   "h": 0.01,
+   "left_slope": 0.00023135934069454245,
+   "right_slope": -0.0009414932719956082,
+   "local_min": false
+  },
+  {
+   "d_week": 0.6,
+   "grid_point": -2.0,
+   "h": 0.0001,
+   "left_slope": 0.00023134997133300583,
+   "right_slope": -0.007796401352080928,
+   "local_min": false
+  },
+  {
+   "d_week": 0.6,
+   "grid_point": -2.0,
+   "h": 1e-06,
+   "left_slope": 0.00023134986287809411,
+   "right_slope": -0.050729510987779225,
+   "local_min": false
+  },
+  {
+   "d_week": 0.6,
+   "grid_point": 30.0,
+   "h": 0.01,
+   "left_slope": -8.197922599789687e-06,
+   "right_slope": -6.740515877678988e-05,
+   "local_min": false
+  },
+  {
+   "d_week": 0.6,
+   "grid_point": 30.0,
+   "h": 0.0001,
+   "left_slope": -8.058083991735465e-06,
+   "right_slope": -0.00033460903374471496,
+   "local_min": false
+  },
+  {
+   "d_week": 0.6,
+   "grid_point": 30.0,
+   "h": 1e-06,
+   "left_slope": -8.05667338399374e-06,
+   "right_slope": -0.0020499580852262334,
+   "local_min": false
+  },
+  {
+   "d_week": 0.95,
+   "grid_point": -2.0,
+   "h": 0.01,
+   "left_slope": 6.021520122800883e-07,
+   "right_slope": 7.842322576057104e-06,
+   "local_min": false
+  },
+  {
+   "d_week": 0.95,
+   "grid_point": -2.0,
+   "h": 0.0001,
+   "left_slope": 6.048055112284345e-07,
+   "right_slope": 1.2324413017905655e-05,
+   "local_min": false
+  },
+  {
+   "d_week": 0.95,
+   "grid_point": -2.0,
+   "h": 1e-06,
+   "left_slope": 6.048286871340736e-07,
+   "right_slope": 1.7984551348160238e-05,
+   "local_min": false
+  },
+  {
+   "d_week": 0.95,
+   "grid_point": 30.0,
+   "h": 0.01,
+   "left_slope": -2.3304677979063548e-07,
+   "right_slope": 2.2537864463600954e-06,
+   "local_min": true
+  },
+  {
+   "d_week": 0.95,
+   "grid_point": 30.0,
+   "h": 0.0001,
+   "left_slope": -2.3261413628627992e-07,
+   "right_slope": 3.7970283167654273e-06,
+   "local_min": true
+  },
+  {
+   "d_week": 0.95,
+   "grid_point": 30.0,
+   "h": 1e-06,
+   "left_slope": -2.326056014467781e-07,
+   "right_slope": 5.7432808509005895e-06,
+   "local_min": true
+  },
+  {
+   "d_week": 1.0,
+   "grid_point": -2.0,
+   "h": 0.01,
+   "left_slope": 6.938893903907228e-16,
+   "right_slope": -6.938893903907228e-16,
+   "local_min": false
+  },
+  {
+   "d_week": 1.0,
+   "grid_point": -2.0,
+   "h": 0.0001,
+   "left_slope": 6.938893903907228e-14,
+   "right_slope": -6.938893903907228e-14,
+   "local_min": false
+  },
+  {
+   "d_week": 1.0,
+   "grid_point": -2.0,
+   "h": 1e-06,
+   "left_slope": 6.938893903907228e-12,
+   "right_slope": -6.938893903907228e-12,
+   "local_min": false
+  },
+  {
+   "d_week": 1.0,
+   "grid_point": 30.0,
+   "h": 0.01,
+   "left_slope": -6.938893903907228e-16,
+   "right_slope": 0.0,
+   "local_min": true
+  },
+  {
+   "d_week": 1.0,
+   "grid_point": 30.0,
+   "h": 0.0001,
+   "left_slope": -6.938893903907228e-14,
+   "right_slope": -6.938893903907228e-14,
+   "local_min": false
+  },
+  {
+   "d_week": 1.0,
+   "grid_point": 30.0,
+   "h": 1e-06,
+   "left_slope": 0.0,
+   "right_slope": 6.938893903907228e-12,
+   "local_min": true
+  },
+  {
+   "d_week": 1.3,
+   "grid_point": -2.0,
+   "h": 0.01,
+   "left_slope": 4.229671440938998e-05,
+   "right_slope": -3.0507092198955865e-05,
+   "local_min": false
+  },
+  {
+   "d_week": 1.3,
+   "grid_point": -2.0,
+   "h": 0.0001,
+   "left_slope": 4.250354616874841e-05,
+   "right_slope": -3.310128247890898e-05,
+   "local_min": false
+  },
+  {
+   "d_week": 1.3,
+   "grid_point": -2.0,
+   "h": 1e-06,
+   "left_slope": 4.250561708163403e-05,
+   "right_slope": -3.3700479906695335e-05,
+   "local_min": false
+  },
+  {
+   "d_week": 1.3,
+   "grid_point": 30.0,
+   "h": 0.01,
+   "left_slope": -2.6057666135947954e-06,
+   "right_slope": -4.159282109353346e-05,
+   "local_min": false
+  },
+  {
+   "d_week": 1.3,
+   "grid_point": 30.0,
+   "h": 0.0001,
+   "left_slope": -2.4879648341524785e-06,
+   "right_slope": -4.2986728066019e-05,
+   "local_min": false
+  },
+  {
+   "d_week": 1.3,
+   "grid_point": 30.0,
+   "h": 1e-06,
+   "left_slope": -2.4867816139639842e-06,
+   "right_slope": -4.3307739339137896e-05,
+   "local_min": false
+  }
+ ]
+}

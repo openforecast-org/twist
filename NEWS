@@ -1,0 +1,30 @@
+twist v0.2.0 (Release date: unreleased)
+=======
+
+Changes:
+* The first hidden layer of `Twist()` separates size from shape: h_j = A_j z_j^d_j + b_j, with z_j = sum_i p_ji x_i, mixing weights p that are positive and sum to 1, and inputs in (0, 1] on the training data (angles divided by pi, time (tau + s_j) / (1 + s_j)). The amplitude A_j is the largest phase of the unit, and d_j only bends it. It is the same function class as before.
+* Both models give each phase a sine and cosine pair in the head, y_hat = c_0 + sum_k (a_k sin g_k + e_k cos g_k), and the last hidden layer has no offset. `SeasonalTwist()` loses `pairs` and `init_phase_offset`, and `Twist()` loses `init_phase_offset`.
+* Two-stage training: exponents and origin/start shifts are held fixed for the first `stage1_fraction` (0.25) of the Adam steps, then released. An L-BFGS polish follows (`lbfgs=True`, `lbfgs_iter=200`), kept only if the objective improves.
+* `Twist(init="auto")` starts the first-layer amplitudes at the largest periodogram peaks of y when a regularly sampled time index is the only input (`"periodogram"`), and spreads them otherwise (`"spread"`).
+* A ridge on every log-exponent is on by default (`lambda_exponent=1e-3`), and the loss is computed on standardised y. Predictions and the reported MSE stay in the original units.
+* The aliasing measure of `Twist()` is the derivative of each phase with respect to time alone, times the gap to the next time point.
+* `get_params()`, `set_params()`, `refit_head()` and `fit(..., start=)` in both models, with the natural parameter values as plain arrays.
+* Defaults are now lr = 0.01, n_steps = 2000, n_restarts = 5. The recovery tests and the example run on the defaults.
+* Defaults: `lambda_exponent=0` (the ridge on log-exponents biased the exponents) and `n_restarts=20`.
+* `SeasonalTwist()` starts the restarts from start shifts spread evenly over each cycle, in an order shuffled independently per clock, instead of random draws; `random_t0` is replaced by `off_grid` (move starts that put a sample exactly on a cycle boundary by half a sampling step; off by default, as it did not prevent shifts sticking at the grid).
+* `Twist(fix_exponents=[1])` holds the exponents of the listed hidden layers at 1.
+* The reference specification states the exponent sharing (individual first layer, one exponent per later layer); the reference comparison covers models with shared layers.
+* Verification: an independent NumPy reference with its specification, a gradient check of the training objective, exact identities, and self-recovery experiments (`verification/`).
+
+twist v0.1.0 (Release date: unreleased)
+=======
+
+Changes:
+* First version of TWIST (Trainable Warps Inside Sinusoidal Terms), a research prototype in PyTorch, in double precision throughout.
+* `Twist()`, the general model: y_hat = c_0 + sum_k c_k sin(g_k), where the phases g_k come from hidden layers of power-law units (sum_i w_i x_i)^d + b with positive weights. The positivity map is swappable (`"exp"`, `"softplus"` or a `Positivity`). Exponents are d = exp(mu + deviation), individual in the first layer and shared in the later ones by default (`sharing`), with optional ridge penalties on the layer means and on the deviations (`lambda_mu`, `lambda_dev`). The offsets b are non-negative except in the last hidden layer.
+* `Twist()` takes features and a time index in any mix (`fit(X, y, features=, time=)`). Features are scaled to [-1+eps, 1-eps] on the training data, clipped at prediction time, and enter as arccos and its mirror. Time is scaled to [0, 1] on the training data, with a learned positive origin shift per first-layer unit.
+* `SeasonalTwist()`, the seasonal model, for regularly sampled series with fixed calendar cycles: warped clocks u^d with u = ((t + t0) mod m) / m, and components with whole-number multipliers of the clocks (`harmonics`, `cross_terms`). Each term is a sine and cosine pair by default, so that with every d = 1 it is multiple-seasonal harmonic regression.
+* The coefficients of both models are solved by ridge least squares at every step, differentiated through, with an unpenalised intercept. Training is full-batch Adam with gradient clipping and random restarts, of which the best is kept.
+* Diagnostics in `diagnostics_` and `report()`: the loss path of every restart and what each reached, the exponents, the range of each phase, the hits of the floor under z, and the largest phase change per time step compared with pi, with an optional penalty on aliasing (`alias_penalty`).
+* The README explains how to choose the clocks and terms of the seasonal model by the frequency of the data.
+* Known issue: the weight, exponent, origin shift and offset of a first-layer unit trade off along a narrow valley, so recovering the exponent needs a small learning rate and many steps.
