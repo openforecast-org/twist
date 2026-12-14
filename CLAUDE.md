@@ -33,6 +33,14 @@ correct and readable; speed and packaging come second. Everything runs in double
   say so explicitly and why.
 * **Record each user-visible change in `NEWS`,** and bump the version for each change set:
   `pyproject.toml`, `twist/__init__.py` (`__version__`) and `CITATION.cff` together.
+  Versions follow Semantic Versioning (https://semver.org) as it applies before 1.0.0:
+  * **patch** (0.3.0 -> 0.3.1): bug fixes and minor changes that leave results and the API
+    as they were, such as removing idle work, documentation, diagnostics, or new experiments;
+  * **minor** (0.3.x -> 0.4.0): new features, and any change to a default, an argument or
+    to what a fit returns, since before 1.0.0 these may break existing code or results;
+  * **major** (1.0.0): only when the user decides the API is stable.
+  Each version gets its own NEWS section; a change set adds to the top section only while
+  that version is uncommitted.
 * **Update `docs/details.md`** when model or training behaviour changes; touch `README.md` only
   for what a new user needs.
 * **Start every new source file with the header:**
