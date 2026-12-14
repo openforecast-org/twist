@@ -60,7 +60,7 @@ n, d_true = 200, 1.5
 t = np.arange(n, dtype=float)
 y = np.sin(2 * np.pi * 3 * (t / (n - 1)) ** d_true) + 0.1 * rng.normal(size=n)
 
-gen = Twist(hidden=(1,), n_restarts=6, n_steps=6000, lr=0.005, max_cycles=6, verbose=True)
+gen = Twist(hidden=(1,), verbose=True)          # default training settings
 gen.fit(t[:, None], y, time=0)
 rep = gen.report()
 print(f"general: d = {rep['exponents'][0]}, shift (time units) = {rep['shifts_original_units']}, "
@@ -85,8 +85,7 @@ u_day = (t % 24) / 24
 y = (np.sin(2 * np.pi * u_day ** d_day) + 0.5 * np.cos(4 * np.pi * u_day ** d_day)
      + 0.6 * np.sin(2 * np.pi * t / 168) + 0.15 * rng.normal(size=T))
 
-sea = SeasonalTwist(periods=[24, 168], harmonics=[3, 2], n_restarts=3, n_steps=1500, lr=0.02,
-                    verbose=True).fit(t, y)
+sea = SeasonalTwist(periods=[24, 168], harmonics=[3, 2], verbose=True).fit(t, y)
 srep = sea.report()
 print(f"seasonal: d = {srep['exponents']} (true daily {d_day}, weekly 1), t0 = {srep['t0']}")
 

@@ -1,3 +1,17 @@
+twist v0.2.0 (Release date: unreleased)
+=======
+
+Changes:
+* The first hidden layer of `Twist()` separates size from shape: h_j = A_j z_j^d_j + b_j, with z_j = sum_i p_ji x_i, mixing weights p that are positive and sum to 1, and inputs in (0, 1] on the training data (angles divided by pi, time (tau + s_j) / (1 + s_j)). The amplitude A_j is the largest phase of the unit, and d_j only bends it. It is the same function class as before.
+* Both models give each phase a sine and cosine pair in the head, y_hat = c_0 + sum_k (a_k sin g_k + e_k cos g_k), and the last hidden layer has no offset. `SeasonalTwist()` loses `pairs` and `init_phase_offset`, and `Twist()` loses `init_phase_offset`.
+* Two-stage training: exponents and origin/start shifts are held fixed for the first `stage1_fraction` (0.25) of the Adam steps, then released. An L-BFGS polish follows (`lbfgs=True`, `lbfgs_iter=200`), kept only if the objective improves.
+* `Twist(init="auto")` starts the first-layer amplitudes at the largest periodogram peaks of y when a regularly sampled time index is the only input (`"periodogram"`), and spreads them otherwise (`"spread"`).
+* A ridge on every log-exponent is on by default (`lambda_exponent=1e-3`), and the loss is computed on standardised y. Predictions and the reported MSE stay in the original units.
+* The aliasing measure of `Twist()` is the derivative of each phase with respect to time alone, times the gap to the next time point.
+* `get_params()`, `set_params()`, `refit_head()` and `fit(..., start=)` in both models, with the natural parameter values as plain arrays.
+* Defaults are now lr = 0.01, n_steps = 2000, n_restarts = 5. The recovery tests and the example run on the defaults.
+* Verification: an independent NumPy reference with its specification, a gradient check of the training objective, exact identities, and self-recovery experiments (`verification/`).
+
 twist v0.1.0 (Release date: unreleased)
 =======
 

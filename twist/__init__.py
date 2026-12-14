@@ -4,9 +4,9 @@
 """TWIST: Trainable Warps Inside Sinusoidal Terms."""
 
 from .general import Twist, TwistNet
-from .layers import POSITIVITY, Positivity, PowerLayer, ridge_head
+from .layers import POSITIVITY, FirstLayer, Positivity, PowerLayer, ridge_head
 from .seasonal import SeasonalNet, SeasonalTwist
 
-__all__ = ["Twist", "TwistNet", "SeasonalTwist", "SeasonalNet", "PowerLayer",
+__all__ = ["Twist", "TwistNet", "SeasonalTwist", "SeasonalNet", "PowerLayer", "FirstLayer",
            "Positivity", "POSITIVITY", "ridge_head"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

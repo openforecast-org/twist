@@ -3,15 +3,14 @@
 TWIST is a research prototype of a neural network that models a response as a sum of
 sinusoids. Their phases are learned, monotone, power-law functions of the inputs:
 
-    y_hat = c_0 + sum_k c_k * sin(g_k(inputs))
+    y_hat = c_0 + sum_k (a_k * sin(g_k) + e_k * cos(g_k)),   g_k = g_k(inputs)
 
-The hidden layers compute the phases `g_k`. Each hidden unit takes a positive weighted sum of
-its inputs and raises it to a learned power, `out = (sum_i w_i x_i)^d + b`. With `d > 1` the
-oscillation speeds up along the input, with `d < 1` it slows down, and with `d = 1` it is an
-ordinary sinusoid. With every exponent equal to 1 the model reduces to a Fourier-type model,
-and training starts there. Every quantity inside the hidden layers is positive by
-construction, so the powers are always defined. Angles are never wrapped between layers; only
-the final sine is periodic.
+The hidden layers compute the phases `g_k`. Each hidden unit raises a positive weighted sum of
+its inputs to a learned power `d`. With `d > 1` the oscillation speeds up along the input,
+with `d < 1` it slows down, and with `d = 1` it is an ordinary sinusoid. With every exponent
+equal to 1 the model reduces to a Fourier-type model, and training starts there. Every
+quantity inside the hidden layers is positive by construction, so the powers are always
+defined. Angles are never wrapped between layers; only the final sine and cosine are periodic.
 
 The package is written in PyTorch and runs in double precision. It aims to be correct and
 readable, not fast.
@@ -20,41 +19,71 @@ readable, not fast.
 
 **`twist.Twist`: the general model.** It accepts any mix of:
 
-* **ordinary features.** Each is scaled to `[-1+eps, 1-eps]` using the training minimum and
+* **ordinary features.** Each is scaled to `[-(1-eps), 1-eps]` using the training minimum and
   maximum (clipped at prediction time), then encoded as `theta = arccos(x)` and its mirror
-  `pi - theta`. The mirror lets positive weights express both increasing and decreasing
-  dependence.
-* **a time index.** It is rescaled so that the training sample runs from 0 to 1. Each
-  first-layer unit sees `t + s_j`, where `s_j > 0` is a learned origin shift. Time may run
-  past 1 at prediction time.
+  `pi - theta`, both divided by `pi`. The mirror lets positive weights express both
+  increasing and decreasing dependence.
+* **a time index**, scaled to `tau` in `[0, 1]` over the training sample and not clipped, so
+  it may run past 1 at prediction time. First-layer unit `j` sees `(tau + s_j) / (1 + s_j)`,
+  where `s_j > 0` is a learned origin shift.
 
-Hidden units have positive weights. The positivity map is swappable: `"exp"`, `"softplus"` or
-your own `twist.Positivity`. Each exponent is `d = exp(mu_layer + deviation_unit)`. A layer is
-either `"individual"` (each unit has its own exponent) or `"shared"` (one exponent for the
-layer). By default the first layer is individual and later layers are shared. Offsets are
-`b >= 0`, except in the last hidden layer, where `b` is a free phase offset. Optional ridge
-penalties can be put on the layer means (`lambda_mu`) and on the deviations (`lambda_dev`).
+Every first-layer input therefore lies in `(0, 1]` on the training data.
+
+* **First hidden layer:** `h_j = A_j * z_j^d_j + b_j`, with `z_j = sum_i p_ji x_i`. The
+  mixing weights `p_ji` are positive and sum to 1, so `z_j <= 1` on the training data. The
+  amplitude `A_j > 0` is then the largest phase the unit reaches, and `d_j` only bends the
+  curve: size and shape are separate parameters.
+* **Later hidden layers:** `h_j = (sum_i w_ji h_i)^d_j + b_j`, with `w > 0`.
+* **Offsets** `b >= 0` are kept by projection after each optimiser step. The last hidden layer
+  has no offset, because the sine and cosine pair in the output already sets each phase.
+* **Exponents** are `d = exp(mu_layer + deviation_unit)`. A layer is `"individual"` (each
+  unit has its own exponent) or `"shared"` (one exponent for the layer); by default the first
+  layer is individual and later layers are shared. Optional ridge penalties act on the layer
+  means (`lambda_mu`) and on the deviations (`lambda_dev`).
+* **Positivity map:** `"exp"` (the default), `"softplus"` or your own `twist.Positivity`. It
+  is used for `A`, `w`, `s` and, normalised, for `p`.
+* **Starting amplitudes:** `init="spread"` spreads them so that the units start between 0.5
+  and `max_cycles` cycles over the data. `init="periodogram"` takes them from the largest
+  periodogram peaks of `y`, and needs a regularly sampled time index as the only input. The
+  default, `"auto"`, uses the periodogram whenever it applies and the spread otherwise.
 
 **`twist.SeasonalTwist`: the seasonal variant.** It is for regularly sampled series with
 fixed calendar periods such as 24, 168 and 8766 hours. Each clock is a warped position in its
-cycle, `u^d` with `u = ((t + t0) mod m) / m`. Each component has the phase
-`2 pi * sum_c n_c * clock_c + b`, where the multipliers `n` are fixed whole numbers. A whole
-number keeps the sine continuous at cycle boundaries for any `d`. With every `d = 1` the
-model is exactly multiple-seasonal harmonic regression.
+cycle, `u^d` with `u = ((t + t0) mod m) / m`, and exactly 0 at `u = 0`. Each term has the
+phase `2 pi * sum_c n_c * clock_c`, where the multipliers `n` are fixed whole numbers. A
+whole number keeps the sine continuous at cycle boundaries for any `d`. With every `d = 1`
+the model is exactly multiple-seasonal harmonic regression.
 
 **Both models**
 
-* **Head.** The coefficients `c` are not learned by gradient descent. They are solved by
-  ridge least squares at every step, and training differentiates through the solve. The
-  intercept is not penalised.
-* **Training.** Training is full-batch Adam on MSE plus the penalties, with gradient
-  clipping. The model is fitted from several random restarts, and the best one is kept.
+* **Head.** Each phase enters the output as a sine and cosine pair. The coefficients
+  `c_0, a, e` are solved by ridge least squares at every step, and training differentiates
+  through the solve. The intercept is not penalised.
+* **Loss.** The loss is the MSE on standardised `y`, plus a ridge on every log-exponent
+  (`lambda_exponent=1e-3` by default, shrinking `d` towards 1) and the optional penalties.
+  Because `y` is standardised, the penalty weights do not depend on the units of `y`.
+  Predictions and `diagnostics_["mse"]` are in the original units.
+* **Training** has two stages:
+  1. Full-batch Adam with gradient clipping. For the first `stage1_fraction` of the
+     `n_steps` (default 25% of 2000), every exponent stays at its starting value (1) and
+     every origin or start shift stays fixed; then all are released.
+  2. An L-BFGS polish of the same objective (`lbfgs=True`, `lbfgs_iter=200`). Its result is
+     kept only if the objective improved.
+
+  The model is fitted from several restarts (`n_restarts=5`) and the best one is kept.
+* **Natural parameters.** `get_params()` and `set_params()` read and write the natural
+  parameter values (amplitudes, mixing weights, weights, exponents, shifts, offsets, head
+  coefficients) as plain arrays. `fit(..., start=params)` starts training from given values,
+  and `refit_head()` re-solves the head on new data.
 * **Diagnostics** (in `model.diagnostics_` and `model.report()`):
   * the loss path of every restart, and the exponents and shifts each restart reached
   * the range of each phase `g_k` over the training data
   * how often the floor under `z` was hit
-  * the largest phase change between consecutive time steps, compared with `pi`. A change
-    above `pi` per step means aliasing; an optional penalty (`alias_penalty`) discourages it.
+  * the largest phase change per time step, compared with `pi`. A change above `pi` per step
+    means aliasing; an optional penalty (`alias_penalty`) discourages it. In the general
+    model this is the derivative of the phase with respect to time alone, times the gap to
+    the next time point, so changes in feature values between rows do not count. In the
+    seasonal model it is the advance within the current cycle.
 
 ## Usage
 
@@ -63,10 +92,10 @@ import numpy as np
 from twist import Twist, SeasonalTwist
 
 # general model: columns 0 and 2 are features, column 1 is the time index
-m = Twist(hidden=(16, 8), n_restarts=5, n_steps=3000, lr=0.005)
+m = Twist(hidden=(16, 8))
 m.fit(X, y, features=[0, 2], time=1)
 y_hat = m.predict(X_new)
-rep = m.report()          # exponents, shifts, coefficients, weights, diagnostics
+rep = m.report()          # natural parameters, head coefficients, diagnostics
 
 # seasonal model on an hourly series
 s = SeasonalTwist(periods=[24, 168], harmonics=[3, 2], cross_terms=[{0: 1, 1: 1}])
@@ -91,7 +120,7 @@ A design written as "3-3" means 3 clocks and 3 terms.
   cycle's shape; each clock then has its own exponent and start shift. In code, repeat the
   period: `periods=[24, 24, 168]`.
 * **Layer 2 width.** The number of terms is the sum of the harmonics over all clocks, plus any
-  cross terms. Each term is a sine–cosine pair (`pairs=True`), so the head has
+  cross terms. Each term is a sine–cosine pair, so the head has
   `2 × terms + 1` coefficients.
 * **Lower bound.** Use at least one harmonic per clock.
 * **Upper bound per clock.** Use at most half the observations per cycle. Above that,
@@ -138,16 +167,42 @@ SeasonalTwist(periods=[24, 168, 8766],
               cross_terms=[{0: 1, 1: 1}])
 ```
 
+## Verification
+
+* `tests/test_reference.py` compares the models with an independent NumPy implementation
+  (`tests/reference_numpy.py`). That implementation was written from
+  `tests/REFERENCE_SPEC.md` alone, without access to this code. The comparison uses 25
+  random parameter sets per model, loaded through `set_params`.
+* `tests/test_gradcheck.py` runs `torch.autograd.gradcheck` on the full training objective,
+  including the differentiated least-squares solve.
+* `tests/test_identities.py` checks identities that must hold exactly: layer collapse, the
+  old against the new first-layer form, pairs, permutation, seasonal periodicity and
+  continuity, the mirror and clipping, and positivity.
+* `verification/self_recovery.py` fits data simulated from TWIST with known parameters.
+  Its results are in `verification/results/summary.md`.
+
 ## Practical notes
 
-* **Use restarts and expect them to disagree.** The loss is highly non-convex in the
-  frequencies. On `sin(w t^1.5)`, between two and four of eight restarts find the true
-  exponent; the others stop in other local optima. Compare restarts in
-  `diagnostics_["restarts"]`.
-* **The weight, exponent, origin shift and offset trade off along a narrow valley**, because
-  `(w (t + s))^d + b` can bend in several nearly equivalent ways. Adam follows this valley
-  only with a small learning rate (about 0.005) and several thousand steps. With larger
-  learning rates, single-unit fits often stall.
+These come from the verification runs in `verification/` (December 2026, simulated data).
+
+* **Starting frequencies matter most.** On `sin(2 pi 3 t^1.5)` and `sin(2 pi 6 t^1.6)`
+  with a time index as the only input, the periodogram start brings all 20 of 20 restarts
+  to the true exponent. The spread start brings 10/20 and 6/20. With features present only
+  the spread start is available, so use more restarts.
+* **Use restarts and expect them to disagree.** On noise-free data simulated from TWIST,
+  between 3 and 6 of 20 default restarts reach the true exponents in the small models.
+  Compare restarts in `diagnostics_["restarts"]`.
+* **Exponents of wider networks are not identified.** On a 4-2 network with a feature and
+  time, 12 of 20 restarts fit the function to within 1e-4 of its variance, but none of them
+  at the true exponents. Read the exponents of a wide model as a description of one fit,
+  not as estimates.
+* **The default exponent penalty biases `d` towards 1.** Started next to the truth on
+  noise-free data, `lambda_exponent=1e-3` leaves exponent errors of 0.002 to 0.38; with
+  `lambda_exponent=0` the errors are 0.0001 or below in three of the four models (0.06 in
+  the 4-2 network). Set it to 0 when the exponents themselves are the target.
+* **Seasonal start shifts can stick at the sampling grid when `d < 1`.** `u^d` has an
+  infinite slope at `u = 0`, so the objective has a kink wherever a sampled time sits
+  exactly on a cycle boundary. This is a hypothesis from one example run, not yet tested.
 
 ## How to cite
 

@@ -23,16 +23,16 @@ def _warp(u, d):
 
 class SeasonalNet(nn.Module):
     """Layer 1: clocks c = u ** d, u = ((t + t0) mod m) / m.
-    Layer 2: g_j = 2 pi * sum_c N_jc * clock_c + b_j, N whole numbers (fixed)."""
+    Layer 2: g_k = 2 pi * sum_c N_kc * clock_c, N whole numbers (fixed), no offset
+    (the head's sine-cosine pair absorbs the phase)."""
 
     def __init__(self, periods, multipliers):
         super().__init__()
         self.register_buffer("m", torch.tensor(periods, dtype=DTYPE))
         self.register_buffer("N", torch.tensor(multipliers, dtype=DTYPE))
-        C, J = len(periods), len(multipliers)
+        C = len(periods)
         self.t0 = nn.Parameter(torch.zeros(C, dtype=DTYPE))
         self.delta = nn.Parameter(torch.zeros(C, dtype=DTYPE))
-        self.b = nn.Parameter(torch.zeros(J, dtype=DTYPE))
 
     def exponents(self):
         return torch.exp(self.delta)
@@ -45,12 +45,12 @@ class SeasonalNet(nn.Module):
 
     def hidden_values(self, prep):
         c = self.clocks(prep["t"])
-        return [c, TWO_PI * c @ self.N.T + self.b]
+        return [c, TWO_PI * c @ self.N.T]
 
     def forward(self, prep):
         return self.hidden_values(prep)[-1]
 
-    def phase_steps(self, prep):
+    def phase_steps(self, prep, create_graph=False):
         """Phase advance between consecutive time points, measured inside the current cycle
         (the 2 pi * n jumps at cycle boundaries are not aliasing and are excluded)."""
         t = prep["t"][prep["order"]]
@@ -63,8 +63,14 @@ class SeasonalNet(nn.Module):
     def project_(self):
         pass
 
-    def fix_exponents(self, fixed=True):
-        self.delta.requires_grad_(not fixed)
+    def exponent_params(self):
+        return [self.delta]
+
+    def shift_params(self):
+        return [self.t0]
+
+    def log_exponents_all(self):
+        return self.delta
 
 
 def build_multipliers(n_clocks, harmonics, cross_terms):
@@ -106,48 +112,29 @@ class SeasonalTwist(_TwistBase):
         Whole-number multipliers for each clock alone: 3 means 1, 2, 3.
     cross_terms : list of dicts {clock_index: multiplier}
         Terms combining clocks, e.g. [{0: 1, 1: 1}, {0: 1, 1: -1}].
-    pairs : bool
-        If True (default) every term gives two components with initial offsets 0 and pi/2
-        (a sine and a cosine), so that with d = 1 the span equals harmonic regression for
-        any offsets. If False, one component per term with offset init_phase_offset.
-    lambda_exponent : float
-        Ridge penalty on the log-exponents of the clocks (shrinks d towards 1).
+        Every term gives one phase, which enters the head as a sine-cosine pair.
     random_t0 : bool
         Restarts after the first draw initial start shifts t0 uniformly in [0, m).
-    Training parameters (ridge, lr, n_steps, clip, n_restarts, seed, alias_penalty,
-    fix_exponents) are as for twist.Twist.
+    Training parameters (ridge, lr, n_steps, stage1_fraction, clip, n_restarts, seed,
+    lambda_exponent, alias_penalty, fix_exponents, lbfgs, lbfgs_iter) are as for twist.Twist.
     """
 
-    def __init__(self, periods=(24,), harmonics=3, cross_terms=(), pairs=True,
-                 init_phase_offset=0.0, lambda_exponent=0.0, random_t0=True, **train_kw):
+    def __init__(self, periods=(24,), harmonics=3, cross_terms=(), random_t0=True, **train_kw):
         super().__init__(**train_kw)
         self.periods = [float(p) for p in periods]
-        rows, labels = build_multipliers(len(self.periods), harmonics, cross_terms)
-        self.pairs = pairs
-        if pairs:
-            self.multipliers = [r for r in rows for _ in (0, 1)]
-            self.term_labels = [dict(l, kind=k) for l in labels for k in ("sin", "cos")]
-            self.init_offsets = np.tile([0.0, math.pi / 2], len(rows))
-        else:
-            self.multipliers = rows
-            self.term_labels = labels
-            self.init_offsets = np.broadcast_to(init_phase_offset, (len(rows),)).astype(float)
-        self.lambda_exponent = lambda_exponent
+        self.multipliers, self.term_labels = build_multipliers(len(self.periods), harmonics,
+                                                               cross_terms)
         self.random_t0 = random_t0
 
     def _build(self, rng, prep, restart=0):
+        if getattr(self, "_start", None) is not None:
+            return self._net_from_params(self._start)
         net = SeasonalNet(self.periods, self.multipliers)
-        with torch.no_grad():
-            net.b.copy_(torch.tensor(self.init_offsets, dtype=DTYPE))
-            if restart > 0 and self.random_t0:
+        if restart > 0 and self.random_t0:
+            with torch.no_grad():
                 net.t0.copy_(torch.tensor(rng.uniform(0, 1, len(self.periods)) * np.array(self.periods),
                                           dtype=DTYPE))
         return net
-
-    def _penalty(self, net):
-        if self.lambda_exponent > 0:
-            return self.lambda_exponent * (net.delta ** 2).sum()
-        return torch.zeros((), dtype=DTYPE)
 
     def _restart_summary(self, net):
         return {"exponents": net.exponents().detach().numpy().copy(),
@@ -159,15 +146,25 @@ class SeasonalTwist(_TwistBase):
                 "order": torch.as_tensor(np.argsort(t, kind="stable"))}
 
     # ------------------------------------------------------------ public API
-    def fit(self, t, y):
-        """t : time index (1-D, same units as the periods). y : response."""
+    def fit(self, t, y, start=None):
+        """t : time index (1-D, same units as the periods). y : response.
+        start : optional natural parameters (layout of get_params) to start every restart from;
+        its periods and multipliers must match the model's."""
+        if start is not None and (list(map(float, start["m"])) != self.periods
+                                  or np.asarray(start["N"]).tolist() != self.multipliers):
+            raise ValueError("start must have the model's periods and multipliers")
+        self._start = start
         prep = self._prep(t)
-        prep["y"] = torch.tensor(np.asarray(y, dtype=float).ravel(), dtype=DTYPE)
+        prep["y"] = self._standardise(y)
         self._prep_train = prep
         return self._fit_prepared(prep)
 
     def predict(self, t):
         return self._predict_prepared(self._prep(t))
+
+    def refit_head(self, t, y):
+        """Re-solve c_0, a, e by ridge least squares on (t, y), clocks unchanged."""
+        return self._refit_head_prepared(self._prep(t), y)
 
     def hidden_values(self, t=None):
         prep = self._prep_train if t is None else self._prep(t)
@@ -177,15 +174,36 @@ class SeasonalTwist(_TwistBase):
     def phases(self, t=None):
         return self.hidden_values(t)[-1]
 
-    def report(self):
+    def get_params(self):
         net = self.net_
-        return {
-            "periods": self.periods,
-            "exponents": net.exponents().detach().numpy(),
-            "t0": net.t0.detach().numpy(),
-            "terms": self.term_labels,
-            "offsets": net.b.detach().numpy(),
-            "intercept": float(self.coef_[0]),
-            "coefficients": self.coef_[1:].numpy(),
-            "diagnostics": self.diagnostics_,
-        }
+        out = {"m": net.m.numpy().copy(), "t0": net.t0.detach().numpy().copy(),
+               "d": net.exponents().detach().numpy().copy(), "N": net.N.numpy().astype(int)}
+        out.update(self._head_dict())
+        return out
+
+    def set_params(self, params):
+        """Load natural parameter values (the layout of get_params)."""
+        N = np.asarray(params["N"])
+        self.periods = [float(m) for m in params["m"]]
+        self.multipliers = N.astype(int).tolist()
+        self.net_ = self._net_from_params(params)
+        self._set_head(params)
+        return self
+
+    def _net_from_params(self, params):
+        N = np.asarray(params["N"])
+        if not np.all(N == np.round(N)):
+            raise ValueError("multipliers N must be whole numbers")
+        if not np.all(np.asarray(params["d"]) > 0) or not np.all(np.asarray(params["m"]) > 0):
+            raise ValueError("exponents d and periods m must be positive")
+        net = SeasonalNet([float(m) for m in params["m"]], np.asarray(params["N"]).astype(int).tolist())
+        with torch.no_grad():
+            net.t0.copy_(torch.as_tensor(np.asarray(params["t0"], dtype=float), dtype=DTYPE))
+            net.delta.copy_(torch.log(torch.as_tensor(np.asarray(params["d"], dtype=float), dtype=DTYPE)))
+        return net
+
+    def report(self):
+        out = self.get_params()
+        out.update({"periods": self.periods, "exponents": out["d"], "terms": self.term_labels,
+                    "diagnostics": getattr(self, "diagnostics_", None)})
+        return out

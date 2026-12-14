@@ -1,7 +1,7 @@
 # Copyright 2026 OpenForecast Ltd
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
-"""Building blocks: positivity maps, the power-law hidden layer, the least-squares head."""
+"""Building blocks: positivity maps, the hidden layers, the least-squares head."""
 
 import math
 
@@ -9,6 +9,7 @@ import torch
 from torch import nn
 
 DTYPE = torch.float64
+TWO_PI = 2.0 * math.pi
 
 
 # ---------------------------------------------------------------- positivity maps
@@ -68,45 +69,19 @@ def safe_power(z, d, floor, counter=None):
     return torch.exp(d * torch.log(torch.clamp(z, min=floor)))
 
 
-# ---------------------------------------------------------------- hidden layer
-class PowerLayer(nn.Module):
-    """A layer of TWIST hidden units: out_j = (sum_i w_ji x_i) ** d_j + b_j.
+# ---------------------------------------------------------------- exponents
+class _Exponents(nn.Module):
+    """log d_j = mu + dev_j; 'individual' -> dev free, 'shared' -> dev fixed at 0."""
 
-    w_ji = positivity(raw_w), d_j = exp(mu + dev_j).
-    exponent='individual' -> dev_j free; 'shared' -> dev_j fixed at 0.
-    bias='nonneg' -> b >= 0, kept by projection after every optimiser step;
-    bias='free'   -> b unconstrained (last hidden layer: a phase offset).
-    time_input=True -> the last input is the time index, and unit j sees (t + s_j)
-    with its own learnable origin shift s_j = positivity(raw_s) > 0.
-    """
-
-    def __init__(self, n_in, n_out, exponent="individual", bias="nonneg",
-                 positivity="exp", time_input=False, floor=1e-300, counter=None):
-        super().__init__()
-        if exponent not in ("individual", "shared"):
-            raise ValueError("exponent must be 'individual' or 'shared'")
-        if bias not in ("nonneg", "free"):
-            raise ValueError("bias must be 'nonneg' or 'free'")
-        self.n_in, self.n_out = n_in, n_out
-        self.exponent_mode, self.bias_mode = exponent, bias
-        self.pos = get_positivity(positivity)
-        self.time_input = time_input
-        self.floor = floor
-        self.counter = counter
-
-        self.raw_w = nn.Parameter(torch.zeros(n_out, n_in, dtype=DTYPE))
+    def _init_exponents(self, n_out, mode):
+        if mode not in ("individual", "shared"):
+            raise ValueError("exponent mode must be 'individual' or 'shared'")
+        self.exponent_mode = mode
         self.mu = nn.Parameter(torch.zeros((), dtype=DTYPE))
-        if exponent == "individual":
+        if mode == "individual":
             self.dev = nn.Parameter(torch.zeros(n_out, dtype=DTYPE))
         else:
             self.register_buffer("dev", torch.zeros(n_out, dtype=DTYPE))
-        self.b = nn.Parameter(torch.zeros(n_out, dtype=DTYPE))
-        if time_input:
-            self.raw_s = nn.Parameter(torch.zeros(n_out, dtype=DTYPE))
-
-    # -- derived quantities
-    def weights(self):
-        return self.pos(self.raw_w)
 
     def log_exponents(self):
         return self.mu + self.dev
@@ -114,43 +89,129 @@ class PowerLayer(nn.Module):
     def exponents(self):
         return torch.exp(self.log_exponents())
 
-    def shifts(self):
-        return self.pos(self.raw_s) if self.time_input else None
+    def exponent_params(self):
+        return [self.mu] + ([self.dev] if self.exponent_mode == "individual" else [])
 
-    # -- forward
-    def linear(self, x, t=None):
-        """z = sum_i w_i x_i (with (t + s_j) as the time input if this layer takes time)."""
-        w = self.weights()
-        if not self.time_input:
-            return x @ w.T
-        z = x @ w[:, :-1].T if x.shape[1] > 0 else torch.zeros(t.shape[0], self.n_out, dtype=DTYPE)
-        return z + w[:, -1] * (t[:, None] + self.shifts())
+    @torch.no_grad()
+    def set_exponents(self, d):
+        logd = torch.log(torch.as_tensor(d, dtype=DTYPE))
+        if self.exponent_mode == "shared":
+            if (logd.max() - logd.min()) > 1e-12:
+                raise ValueError("a shared layer needs one exponent for all its units")
+            self.mu.copy_(logd[0])
+        else:
+            self.mu.copy_(logd.mean())
+            self.dev.copy_(logd - logd.mean())
 
-    def forward(self, x, t=None):
-        z = self.linear(x, t)
-        return safe_power(z, self.exponents(), self.floor, self.counter) + self.b
+
+class _Offsets(nn.Module):
+    """b >= 0 (kept by projection after each optimiser step), or no offset at all."""
+
+    def _init_offsets(self, n_out, bias):
+        if bias not in ("nonneg", "none"):
+            raise ValueError("bias must be 'nonneg' or 'none'")
+        self.bias_mode = bias
+        if bias == "nonneg":
+            self.b = nn.Parameter(torch.zeros(n_out, dtype=DTYPE))
+        else:
+            self.register_buffer("b", torch.zeros(n_out, dtype=DTYPE))
 
     @torch.no_grad()
     def project_(self):
         if self.bias_mode == "nonneg":
             self.b.clamp_(min=0.0)
 
-    def fix_exponents(self, fixed=True):
-        self.mu.requires_grad_(not fixed)
-        if self.exponent_mode == "individual":
-            self.dev.requires_grad_(not fixed)
+
+# ---------------------------------------------------------------- first hidden layer
+class FirstLayer(_Exponents, _Offsets):
+    """h_j = A_j * z_j ** d_j + b_j,  z_j = sum_i p_ji x_i,  sum_i p_ji = 1, p > 0.
+
+    Every input x_i lies in (0, 1] on the training data: angles / pi, and for the time
+    input (tau + s_j) / (1 + s_j), with tau in [0, 1] and an origin shift s_j > 0 per unit.
+    So z_j <= 1 on the training data, A_j is the largest phase the unit reaches there, and
+    d_j only bends the curve. p_ji = pos(raw)/sum(pos(raw)) (a softmax with 'exp').
+    """
+
+    def __init__(self, n_in, n_out, exponent="individual", bias="nonneg", positivity="exp",
+                 time_input=False, floor=1e-300, counter=None):
+        super().__init__()
+        self.n_in, self.n_out = n_in, n_out
+        self.pos = get_positivity(positivity)
+        self.time_input = time_input
+        self.floor, self.counter = floor, counter
+        self.raw_p = nn.Parameter(torch.zeros(n_out, n_in, dtype=DTYPE))
+        self.raw_A = nn.Parameter(torch.zeros(n_out, dtype=DTYPE))
+        self._init_exponents(n_out, exponent)
+        self._init_offsets(n_out, bias)
+        if time_input:
+            self.raw_s = nn.Parameter(torch.zeros(n_out, dtype=DTYPE))
+
+    def mixing(self):
+        q = self.pos(self.raw_p)
+        return q / q.sum(1, keepdim=True)
+
+    def amplitudes(self):
+        return self.pos(self.raw_A)
+
+    def shifts(self):
+        return self.pos(self.raw_s) if self.time_input else None
+
+    def shift_params(self):
+        return [self.raw_s] if self.time_input else []
+
+    def linear(self, x, t=None):
+        """z_j = sum_i p_ji x_i, where x holds the angle inputs (already / pi)."""
+        p = self.mixing()
+        if not self.time_input:
+            return x @ p.T
+        s = self.shifts()
+        z = (x @ p[:, :-1].T) if x.shape[1] > 0 else torch.zeros(t.shape[0], self.n_out, dtype=DTYPE)
+        return z + p[:, -1] * (t[:, None] + s) / (1 + s)
+
+    def forward(self, x, t=None):
+        z = self.linear(x, t)
+        return self.amplitudes() * safe_power(z, self.exponents(), self.floor, self.counter) + self.b
+
+
+# ---------------------------------------------------------------- later hidden layers
+class PowerLayer(_Exponents, _Offsets):
+    """h_j = (sum_i w_ji x_i) ** d_j + b_j with w = pos(raw_w) > 0."""
+
+    def __init__(self, n_in, n_out, exponent="shared", bias="nonneg", positivity="exp",
+                 floor=1e-300, counter=None):
+        super().__init__()
+        self.n_in, self.n_out = n_in, n_out
+        self.pos = get_positivity(positivity)
+        self.floor, self.counter = floor, counter
+        self.raw_w = nn.Parameter(torch.zeros(n_out, n_in, dtype=DTYPE))
+        self._init_exponents(n_out, exponent)
+        self._init_offsets(n_out, bias)
+
+    def weights(self):
+        return self.pos(self.raw_w)
+
+    def shift_params(self):
+        return []
+
+    def linear(self, x):
+        return x @ self.weights().T
+
+    def forward(self, x):
+        return safe_power(self.linear(x), self.exponents(), self.floor, self.counter) + self.b
 
 
 # ---------------------------------------------------------------- least-squares head
 def design(phases):
-    """[1, sin(g_1), ..., sin(g_K)]."""
-    return torch.cat([torch.ones(phases.shape[0], 1, dtype=DTYPE), torch.sin(phases)], dim=1)
+    """[1, sin(g_1..K), cos(g_1..K)]."""
+    return torch.cat([torch.ones(phases.shape[0], 1, dtype=DTYPE),
+                      torch.sin(phases), torch.cos(phases)], dim=1)
 
 
 def ridge_head(phases, y, ridge):
-    """Solve min_c mean((y - X c)^2) + ridge * sum_{k>=1} c_k^2, differentiably.
+    """Solve min mean((y - X c)^2) + ridge * sum_k (a_k^2 + e_k^2), differentiably.
 
-    The intercept c_0 is not penalised. Returns (c, fitted values).
+    X = [1, sin g, cos g]; c = (c_0, a_1..K, e_1..K); the intercept is not penalised.
+    Returns (c, fitted values).
     """
     X = design(phases)
     n, p = X.shape
@@ -159,6 +220,3 @@ def ridge_head(phases, y, ridge):
     A = X.T @ X / n + ridge * P
     c = torch.linalg.solve(A, X.T @ y / n)
     return c, X @ c
-
-
-TWO_PI = 2.0 * math.pi
