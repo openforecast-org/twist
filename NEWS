@@ -1,0 +1,12 @@
+twist v0.1.0 (Release date: unreleased)
+=======
+
+Changes:
+* First version of TWIST (Trainable Warps Inside Sinusoidal Terms), a research prototype in PyTorch, in double precision throughout.
+* `Twist()`, the general model: y_hat = c_0 + sum_k c_k sin(g_k), where the phases g_k come from hidden layers of power-law units (sum_i w_i x_i)^d + b with positive weights. The positivity map is swappable (`"exp"`, `"softplus"` or a `Positivity`). Exponents are d = exp(mu + deviation), individual in the first layer and shared in the later ones by default (`sharing`), with optional ridge penalties on the layer means and on the deviations (`lambda_mu`, `lambda_dev`). The offsets b are non-negative except in the last hidden layer.
+* `Twist()` takes features and a time index in any mix (`fit(X, y, features=, time=)`). Features are scaled to [-1+eps, 1-eps] on the training data, clipped at prediction time, and enter as arccos and its mirror. Time is scaled to [0, 1] on the training data, with a learned positive origin shift per first-layer unit.
+* `SeasonalTwist()`, the seasonal model, for regularly sampled series with fixed calendar cycles: warped clocks u^d with u = ((t + t0) mod m) / m, and components with whole-number multipliers of the clocks (`harmonics`, `cross_terms`). Each term is a sine and cosine pair by default, so that with every d = 1 it is multiple-seasonal harmonic regression.
+* The coefficients of both models are solved by ridge least squares at every step, differentiated through, with an unpenalised intercept. Training is full-batch Adam with gradient clipping and random restarts, of which the best is kept.
+* Diagnostics in `diagnostics_` and `report()`: the loss path of every restart and what each reached, the exponents, the range of each phase, the hits of the floor under z, and the largest phase change per time step compared with pi, with an optional penalty on aliasing (`alias_penalty`).
+* The README explains how to choose the clocks and terms of the seasonal model by the frequency of the data.
+* Known issue: the weight, exponent, origin shift and offset of a first-layer unit trade off along a narrow valley, so recovering the exponent needs a small learning rate and many steps.
