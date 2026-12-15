@@ -284,3 +284,23 @@ def test_time_alone_passes_every_frequency_through_the_layers():
     m = Twist(hidden=(5, 2), n_restarts=1, n_steps=0, lbfgs=False).fit(t, y, time=0)
     cycles = np.ptp(m.phases(t), axis=0) / (2 * np.pi)
     np.testing.assert_allclose(np.sort(cycles), [6, 40], atol=0.1)
+
+
+@pytest.mark.parametrize("ridge", [1e-6, 0.1])
+@pytest.mark.parametrize("general", [True, False])
+def test_refit_head_on_training_data_reproduces_fit(general, ridge):
+    """Same coefficients, with y far from mean 0 and sd 1; the large ridge makes the penalty
+    matter, so a penalty on another scale would show."""
+    rng = np.random.default_rng(3)
+    t, x = np.arange(300.0), rng.uniform(-1, 1, 300)
+    y = 30000 + 5000 * (np.sin(2 * np.pi * t / 24) + 0.5 * x + 0.2 * rng.normal(size=300))
+    kw = dict(n_restarts=1, n_steps=50, ridge=ridge)
+    if general:
+        X = np.column_stack([x, t])
+        m = Twist(hidden=(6, 4), **kw).fit(X, y, time=1)
+    else:
+        X = t
+        m = SeasonalTwist(periods=[24], harmonics=2, **kw).fit(X, y)
+    fitted = m.coef_.numpy().copy()
+    m.refit_head(X, y)
+    np.testing.assert_allclose(m.coef_.numpy(), fitted, rtol=1e-6, atol=1e-6 * y.std())

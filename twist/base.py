@@ -245,10 +245,18 @@ class _TwistBase:
             return (design(self.net_(prep)) @ self.coef_).numpy()
 
     def _refit_head_prepared(self, prep, y):
-        """Re-solve the head for the current hidden parameters on (inputs, y)."""
-        ys = torch.tensor(np.asarray(y, dtype=float).ravel(), dtype=DTYPE)
+        """Re-solve the head for the current hidden parameters on (inputs, y).
+
+        As in fit, the solve is on y standardised by its own mean and sd, then converted back.
+        The scaling cancels: it multiplies the squared error and the ridge term alike, and the
+        unpenalised intercept takes the mean. It only limits rounding error, and the new data's
+        own values do that best and exist after set_params too."""
+        y = np.asarray(y, dtype=float).ravel()
+        mean, sd = float(y.mean()), float(y.std()) or 1.0
         with torch.no_grad():
-            c, _ = ridge_head(self.net_(prep), ys, self.ridge)
+            c, _ = ridge_head(self.net_(prep), torch.tensor((y - mean) / sd, dtype=DTYPE), self.ridge)
+            c = c * sd
+            c[0] += mean
         self.coef_ = c
         return self
 

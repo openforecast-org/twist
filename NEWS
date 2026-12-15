@@ -1,3 +1,9 @@
+twist v0.7.1 (Release date: unreleased)
+=======
+
+Changes:
+* `refit_head()` solves on y standardised by its own mean and standard deviation, as `fit()` does, and converts the coefficients back. Results are the same up to rounding: scaling y multiplies the squared error and the ridge term alike, so the ridge already meant the same in both.
+
 twist v0.7.0 (Release date: unreleased)
 =======
 
