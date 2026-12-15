@@ -1,3 +1,10 @@
+twist v0.6.0 (Release date: unreleased)
+=======
+
+Changes:
+* `Twist(init="auto")` uses the periodogram start also next to features, when the time index is regularly sampled: the peaks of y less a rough additive effect of the features start units that see almost only time and pass through the later layers unmixed. Cycles far above `max_cycles` are now found (45 of 60 restarts on simulated hourly data, against none). On a noise-free recovery case without fast cycles fewer restarts succeed (4 of 20 against 15); `init="spread"` gives the previous start.
+* Bug fix: `Twist().fit(X, y, time=j)` without `features` silently ignored every other column of X; they are now the features. `features=[]` fits the time index alone.
+
 twist v0.5.0 (Release date: unreleased)
 =======
 

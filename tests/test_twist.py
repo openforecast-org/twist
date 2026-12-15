@@ -147,7 +147,7 @@ def test_mixed_inputs_predict_and_report():
     X, y = _mixed_data()
     m = Twist(hidden=(10, 5), n_restarts=2, n_steps=200, alias_penalty=1.0,
               lambda_mu=1e-3, lambda_dev=1e-3).fit(X, y, features=[0, 2], time=1)
-    assert m.init_used_ == "spread"
+    assert m.init_used_ == "periodogram"        # regular time, so also next to features
     X_new = X.copy()
     X_new[:, 0] *= 10          # far outside the training range: clipped
     X_new[:, 1] += 150         # time past the end of the sample
@@ -223,3 +223,34 @@ def test_screening_finishes_only_the_best_restarts():
         assert len(b["loss_path"]) == (60 if b["finished"] else 20)
         if b["finished"]:
             assert a["mse"] == b["mse"]
+
+
+def _feature_and_daily_cycle(n=24 * 60):
+    rng = np.random.default_rng(3)
+    t, x = np.arange(float(n)), rng.normal(size=n)
+    return np.column_stack([x, t]), np.sin(2 * np.pi * t / 24 + 0.7) + 0.5 * x + 0.1 * rng.normal(size=n)
+
+
+def test_auto_start_finds_a_fast_cycle_next_to_a_feature():
+    """60 cycles over the sample, far above max_cycles=10: one restart on a small network."""
+    X, y = _feature_and_daily_cycle()
+    m = Twist(hidden=(4, 4), n_restarts=1, n_steps=300).fit(X, y, features=[0], time=1)
+    assert m.init_used_ == "periodogram"
+    assert m.diagnostics_["mse"] < 0.02                       # noise variance 0.01
+
+
+def test_features_default_to_every_column_but_time():
+    X, y = _feature_and_daily_cycle(200)
+    kw = dict(hidden=(2,), n_restarts=1, n_steps=5, lbfgs=False)
+    explicit = Twist(**kw).fit(X, y, features=[0], time=1).predict(X)
+    np.testing.assert_array_equal(Twist(**kw).fit(X, y, time=1).predict(X), explicit)
+    np.testing.assert_array_equal(Twist(**kw).fit(X, y, time=-1).predict(X), explicit)
+    alone = Twist(**kw).fit(X, y, features=[], time=1).predict(X)
+    np.testing.assert_array_equal(Twist(**kw).fit(X[:, 1], y, time=0).predict(X[:, 1]), alone)
+
+
+def test_periodogram_start_needs_regular_time():
+    X, y = _feature_and_daily_cycle(200)
+    X, y = np.delete(X, 50, axis=0), np.delete(y, 50)
+    m = Twist(hidden=(2,), n_restarts=1, n_steps=1, lbfgs=False).fit(X, y, time=1)
+    assert m.init_used_ == "spread"

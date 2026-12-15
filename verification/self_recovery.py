@@ -120,6 +120,8 @@ def run_model_job(name):
         params, X, cols, hidden = general_truth(name)
         y = Twist(hidden=hidden, sharing=None).set_params(params, **{k: v for k, v in cols.items()}).predict(X)
         fixed = {"fix_exponents": [1]} if name == "gen3" else {}
+        if name != "gen1":
+            fixed["init"] = "spread"    # the default with features when the results were saved
         make = lambda **kw: Twist(hidden=hidden, **fixed, **kw)                    # noqa: E731
         fit = lambda m, **kw: m.fit(X, y, **cols, **kw)                             # noqa: E731
     else:

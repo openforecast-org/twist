@@ -35,9 +35,24 @@ Every first-layer input therefore lies in `(0, 1]` on the training data.
   `twist.Positivity`. It is used for `A`, `w`, `s` and, normalised, for `p`.
 
 **Starting amplitudes.** `init="spread"` starts the units between 0.5 and `max_cycles`
-cycles over the data. `init="periodogram"` uses the largest periodogram peaks of `y` and
-needs a regularly sampled time index as the only input. `"auto"` (default) uses the
-periodogram whenever it applies.
+cycles over the data (default 10). `init="periodogram"` uses the largest periodogram peaks of
+`y` and needs a regularly sampled time index. `"auto"` (default) uses the periodogram whenever
+it applies.
+
+With features next to time, the peaks are those of `y` less a rough additive effect of the
+features (least squares on `cos(k theta)`, `k` up to 3). They go to half as many units as the
+narrowest hidden layer has. Those units start with a feature share of about 1e-7, since at many
+cycles even a small share scrambles the phase, and pass through the later layers unmixed. The
+other units start as in `"spread"`. Results (`verification/auto_start.py`):
+
+* Cycles far above `max_cycles` are found: 45 of 60 restarts on three simulated hourly series,
+  against 0 of 60 with `"spread"`.
+* On the noise-free 4-2 recovery network fewer restarts reach 1e-4 of the variance (4 of 20
+  against 15), and `init="spread"` is the better choice for signals with only slow movement.
+* Raising `max_cycles` to the aliasing limit instead does not work: it found the cycle in 1 of
+  40 restarts and lost two thirds of the successes on slow signals (branch `spread-range`).
+* With time alone and two or more layers, the later layers still mix the starting
+  frequencies, and fits are poor (Taylor's demand, 16-8). Use one hidden layer there.
 
 ## Seasonal model (`twist.SeasonalTwist`)
 

@@ -13,6 +13,9 @@ from .base import _TwistBase
 from .layers import DTYPE, FirstLayer, PowerLayer, get_positivity
 
 
+MINUTE = 1e-7      # a starting share or weight that is zero in effect (the maps need > 0)
+
+
 class TwistNet(nn.Module):
     """First layer h = A z^d + b over inputs in (0, 1]; later layers h = (W h)^d + b.
     The last hidden layer has no offset; its outputs are the phases g (n x K)."""
@@ -82,6 +85,13 @@ def periodogram_cycles(y, n_units):
     return k[peaks] * (n - 1) / n, peaks
 
 
+def additive_fit(theta, y, order=3):
+    """Least-squares fit of y on cos(k pi theta_f), k = 0..order, for every feature f: a rough
+    additive effect of the features (theta: their angles over pi, one column per feature)."""
+    Z = np.column_stack([np.ones(len(y))] + [np.cos(k * math.pi * theta) for k in range(1, order + 1)])
+    return Z @ np.linalg.lstsq(Z, y, rcond=None)[0]
+
+
 class Twist(_TwistBase):
     """TWIST: y_hat = c_0 + sum_k (a_k sin g_k + e_k cos g_k), phases from power-law layers.
 
@@ -97,8 +107,12 @@ class Twist(_TwistBase):
         Features are scaled to [-(1 - eps), 1 - eps] before arccos.
     init : 'auto', 'spread' or 'periodogram'
         Starting amplitudes of the first layer. 'spread': phase ranges stratified log-uniform
-        in [0.5, max_cycles] cycles. 'periodogram': the largest periodogram peaks of y (time
-        index as the only input, regularly sampled). 'auto': periodogram when it applies.
+        in [0.5, max_cycles] cycles. 'periodogram' (needs a regularly sampled time index): the
+        largest periodogram peaks of y. With features, the peaks are those of y less a rough
+        additive effect of the features; they go to half as many units as the narrowest
+        hidden layer has, which start with almost no feature share and are passed through
+        the later layers unmixed, and the other units start as in 'spread'. 'auto':
+        periodogram when it applies.
     init_shift : float
         Initial origin shift s_j (scaled-time units).
     lambda_exponent : float
@@ -150,12 +164,17 @@ class Twist(_TwistBase):
         return X[:, np.atleast_1d(cols)]
 
     def _split(self, X, features, time):
-        if features is None and time is None:
+        if features is None:           # every column except the time index
             if hasattr(X, "columns"):
-                features = list(X.columns)
+                features = [c for c in X.columns if c != time]
             else:
                 a = np.asarray(X)
-                features = list(range(1 if a.ndim == 1 else a.shape[1]))
+                p = 1 if a.ndim == 1 else a.shape[1]
+                features = [j for j in range(p) if time is None or j != time % p]
+            if not features:
+                features = None
+        elif not isinstance(features, (str, int)) and len(features) == 0:
+            features = None            # features=[]: the time index alone
         xf = self._columns(X, features)
         t = self._columns(X, time)
         return xf, (None if t is None else t[:, 0])
@@ -191,7 +210,8 @@ class Twist(_TwistBase):
 
     # ------------------------------------------------------------ build
     def _periodogram_applies(self, prep):
-        if "t" not in prep or prep["x"].shape[1] > 0:
+        """A regularly sampled time index, and next to features a unit to spare for it."""
+        if "t" not in prep or (prep["x"].shape[1] > 0 and min(self.hidden) < 2):
             return False
         tau = prep["t"][prep["order"]].numpy()
         d = np.diff(tau)
@@ -228,19 +248,32 @@ class Twist(_TwistBase):
             if has_time:
                 first.raw_s.copy_(pos.inverse(torch.full((H,), self.init_shift, dtype=DTYPE)))
             # target cycles over the training data
+            time_units = 0            # units that carry a periodogram frequency next to features
             lo, hi = math.log(0.5), math.log(max(self.max_cycles, 0.5 + 1e-9))
             strata = (rng.permutation(H) + rng.uniform(size=H)) / H   # stratified log-uniform
             cycles = np.exp(lo + strata * (hi - lo))
             use_pg = self.init == "periodogram" or (self.init == "auto" and self._periodogram_applies(prep))
             if use_pg:
                 if not self._periodogram_applies(prep):
-                    raise ValueError("init='periodogram' needs a regularly sampled time index as the only input")
-                y_sorted = prep["y"][prep["order"]].numpy()
-                n = len(y_sorted)
-                pg, bins = periodogram_cycles(y_sorted, H)
+                    raise ValueError("init='periodogram' needs a regularly sampled time index and, with "
+                                     "features, at least two units in every hidden layer")
+                y_start = prep["y"].numpy()
+                n_time = H
+                if n_feat > 0:        # frequencies of what the features leave unexplained
+                    y_start = y_start - additive_fit(prep["x"].numpy()[:, 0::2], y_start)
+                    n_time = min(self.hidden) // 2
+                pg, bins = periodogram_cycles(y_start[prep["order"].numpy()], n_time)
+                n = len(y_start)
                 if restart > 0:       # jitter by up to half a frequency bin
                     pg = (bins + rng.uniform(-0.5, 0.5, len(bins))) * (n - 1) / n
                 cycles[:len(pg)] = pg
+                if n_feat > 0:        # these units start with (almost) time alone: at many
+                    #                   cycles even a small feature share scrambles the phase
+                    time_units = len(pg)
+                    P[:time_units] = MINUTE
+                    P[:time_units, -1] = 1.0
+                    P /= P.sum(1, keepdims=True)
+                    first.raw_p.copy_(pos.inverse(torch.tensor(P, dtype=DTYPE)))
             self.init_used_ = "periodogram" if use_pg else "spread"
             z = first.linear(prep["x"], prep.get("t"))
             span = (z.max(0).values - z.min(0).values).numpy()
@@ -250,6 +283,10 @@ class Twist(_TwistBase):
             for layer in net.layers[1:]:
                 Wl = rng.lognormal(0.0, 1.0, size=(layer.n_out, layer.n_in))
                 Wl /= layer.n_in * math.exp(0.5)
+                if time_units:        # pass each frequency on unmixed: unit i copies unit i
+                    Wl[:, :time_units] = MINUTE
+                    Wl[:time_units] = MINUTE
+                    Wl[range(time_units), range(time_units)] = 1.0
                 layer.raw_w.copy_(pos.inverse(torch.tensor(Wl, dtype=DTYPE)))
             for layer in net.layers:
                 layer.b.zero_()
@@ -282,7 +319,8 @@ class Twist(_TwistBase):
 
         X : array (n, p) or DataFrame. features : columns of X used as ordinary features
         (indices or names). time : the column of X holding the time index (index or name).
-        If both are None, every column is a feature.
+        features=None (the default) takes every column except time; features=[] takes none,
+        for a model of the time index alone.
         start : optional natural parameters (layout of get_params) to start every restart
         from instead of the initialisation; their scaling entries are ignored.
         """

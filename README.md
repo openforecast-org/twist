@@ -71,8 +71,8 @@ are described in [`docs/details.md`](docs/details.md); an editable figure is in
 
 **With the general model**, a time index alone is enough for signals whose frequency drifts.
 Each first-layer unit has a learned origin shift, because a power law depends on where time
-starts. If time is the only input and is regularly sampled, the starting frequencies come
-from the periodogram. With `d > 1` the frequency keeps rising beyond the sample, so forecasts
+starts. If time is regularly sampled, the starting frequencies come from the periodogram, also
+when there are features. With time alone, use one hidden layer. With `d > 1` the frequency keeps rising beyond the sample, so forecasts
 are only sensible over a short horizon.
 
 **With the seasonal model**, choose the clocks and phases as follows.
@@ -119,8 +119,9 @@ SeasonalTwist(periods=[24, 168, 8766],
 From verification runs on simulated data; the numbers are in
 [`verification/results/summary.md`](verification/results/summary.md).
 
-* **Prefer the periodogram start.** When time is the only input it found the true exponent in
-  every restart; the spread start, the only option with features, did so in a third to a half.
+* **Prefer the periodogram start** (the default for regular time). With time alone it found the
+  true exponent in every restart, the spread start in a third to a half. Next to features it
+  finds fast cycles that the spread start misses; for slow movement only, try `init="spread"`.
 * **Use restarts and compare them** (`diagnostics_["restarts"]`). They often disagree, and
   failed ones can end at extreme exponents.
 * **Interpret `d` only in one-hidden-layer models.** In wider networks many exponent
