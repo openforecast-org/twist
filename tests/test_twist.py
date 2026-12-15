@@ -206,3 +206,20 @@ def test_seasonal_has_no_idle_stage():
     assert m.diagnostics_["stage1_steps"] == 0
     assert len(m.diagnostics_["loss_path"]) == 40
     assert m.diagnostics_["loss_path"][1] != m.diagnostics_["loss_path"][0]
+
+
+def test_screening_finishes_only_the_best_restarts():
+    """Every restart runs screen_steps Adam steps; the n_finish with the lowest objective then
+    run exactly as they would have without screening."""
+    rng = np.random.default_rng(0)
+    t = np.arange(24 * 20.0)
+    y = np.sin(2 * np.pi * ((t % 24) / 24) ** 1.6) + 0.1 * rng.normal(size=t.size)
+    kw = dict(periods=[24], harmonics=2, n_restarts=5, n_steps=60)
+    full = SeasonalTwist(**kw, screen_steps=None).fit(t, y).diagnostics_["restarts"]
+    scr = SeasonalTwist(**kw, screen_steps=20, n_finish=2).fit(t, y).diagnostics_["restarts"]
+    best = np.argsort([min(r["loss_path"][:20]) for r in full], kind="stable")[:2]
+    assert sorted(best) == [i for i, r in enumerate(scr) if r["finished"]]
+    for a, b in zip(full, scr):
+        assert len(b["loss_path"]) == (60 if b["finished"] else 20)
+        if b["finished"]:
+            assert a["mse"] == b["mse"]

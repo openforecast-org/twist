@@ -58,14 +58,14 @@ def job(spec):
     kind, warp = spec[0], spec[1]
     if kind == "kink":
         t, y = kink_data()
-        m = SeasonalTwist(**CFG, warp=warp).fit(t, y)
+        m = SeasonalTwist(**CFG, warp=warp, screen_steps=None).fit(t, y)
         rows = [{"end_t0": np.asarray(r["t0"]).tolist(), "shape": np.asarray(r["exponents"]).tolist(),
                  "mse": r["mse"], "on_grid": [on_grid(v) for v in r["t0"]]}
                 for r in m.diagnostics_["restarts"]]
         return {"kind": kind, "warp": warp, "best": m.best_restart_, "restarts": rows}
     truth, draw = spec[2], spec[3]
     t, y, signal, noise_var, params = simulate(truth, draw)
-    m = SeasonalTwist(periods=PERIODS, harmonics=HARM, warp=warp).fit(t[:T_FIT], y[:T_FIT])
+    m = SeasonalTwist(periods=PERIODS, harmonics=HARM, warp=warp, screen_steps=None).fit(t[:T_FIT], y[:T_FIT])
     pred = m.predict(t[T_FIT:])
     return {"kind": kind, "warp": warp, "truth": truth, "draw": draw, "noise_var": noise_var,
             "mse_fit": float(m.diagnostics_["mse"]),

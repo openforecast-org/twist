@@ -1,3 +1,9 @@
+twist v0.5.0 (Release date: unreleased)
+=======
+
+Changes:
+* `SeasonalTwist()` screens its restarts: all run for `screen_steps` (200) Adam steps, then only the `n_finish` (2) with the lowest objective are finished. Fits are 5 to 7.5 times faster, and the same as before in 26 of 27 comparisons; in the other one the MSE was 3% higher. `screen_steps=None` gives the previous behaviour. `Twist()` has the same arguments, off by default. `diagnostics_["restarts"]` marks finished restarts with `finished`.
+
 twist v0.4.0 (Release date: unreleased)
 =======
 

@@ -164,6 +164,13 @@ class SeasonalTwist(_TwistBase):
         The learned shift is phi with t0 = m * phi ('period', the default), so that the
         optimiser moves every clock's shift by the same fraction of its cycle; or t0 itself in
         time units ('time'). get_params and set_params use time units either way.
+    screen_steps, n_finish : int
+        Run every restart for screen_steps Adam steps, then finish only the n_finish restarts
+        with the lowest objective so far (all n_steps and the L-BFGS polish). Restarts fail by
+        ending in a wrong basin, and that already shows in the objective after 200 steps
+        (verification/screening.py). It can miss the best fit when several basins fit almost
+        equally well; screen_steps=None finishes every restart. The unfinished
+        restarts appear in diagnostics_["restarts"] with finished=False.
     Training parameters (ridge, lr, n_steps, clip, n_restarts, seed, lambda_exponent,
     alias_penalty, fix_exponents, lbfgs, lbfgs_iter) are as for twist.Twist. There is no
     stage 1 here: the exponents and shifts are the only trained parameters (the head is
@@ -171,8 +178,8 @@ class SeasonalTwist(_TwistBase):
     """
 
     def __init__(self, periods=(24,), harmonics=3, cross_terms=(), off_grid=False,
-                 shift_units="period", warp="power", **train_kw):
-        super().__init__(**train_kw)
+                 shift_units="period", warp="power", screen_steps=200, n_finish=2, **train_kw):
+        super().__init__(screen_steps=screen_steps, n_finish=n_finish, **train_kw)
         self.periods = [float(p) for p in periods]
         self.multipliers, self.term_labels = build_multipliers(len(self.periods), harmonics,
                                                                cross_terms)

@@ -66,7 +66,7 @@ def profile():
 
 def fit(arm):
     t, y = data()
-    m = SeasonalTwist(**CFG, off_grid=(arm == "off")).fit(t, y)
+    m = SeasonalTwist(**CFG, off_grid=(arm == "off"), screen_steps=None).fit(t, y)
     starts = m.start_shifts(t)
     rows = []
     for r, run in zip(m.diagnostics_["restarts"], starts):

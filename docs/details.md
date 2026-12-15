@@ -75,6 +75,13 @@ periodogram whenever it applies.
      `SeasonalTwist` has no stage 1: its only trained parameters are the exponents and
      shifts, so all of its steps are active.
   2. An L-BFGS polish (`lbfgs=True`, `lbfgs_iter=200`), kept only if the objective improves.
+* **Restart screening** (`SeasonalTwist`). All restarts run for `screen_steps=200` Adam steps,
+  then only the `n_finish=2` with the lowest objective are finished. From the same 20 starts
+  this gave the same fit as finishing all of them in 26 of 27 cases, 5 to 7.5 times faster. The
+  exception was Taylor's demand in differences with too few harmonics (MSE 3% higher, holdout
+  RMSE 15% higher): its best restart took the lead only between steps 400 and 600.
+  `screen_steps=None` finishes every restart, and is the default in `Twist`, where screening
+  is untested. See `verification/screening.py` and `verification/screening_compare.py`.
 
   The fit runs `n_restarts=20` restarts and keeps the best. Within a restart the best iterate
   is kept.

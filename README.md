@@ -62,7 +62,8 @@ cycles. The figure shows it on hourly data:
 With every `d_j = 1` this is exactly multiple-seasonal harmonic regression.
 
 In the code the head coefficients are `c0`, `a` and `e`, and the multipliers `n_{i,j}` are
-`N`. Training uses Adam and then L-BFGS, with 20 restarts. All settings and the diagnostics
+`N`. Training uses Adam and then L-BFGS, with 20 restarts, of which the seasonal model finishes only
+the best two. All settings and the diagnostics
 are described in [`docs/details.md`](docs/details.md); an editable figure is in
 `docs/twist_hourly_explainer.svg`.
 
