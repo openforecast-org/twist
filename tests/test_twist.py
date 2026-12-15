@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 import torch
 
+from twist.general import on_grid
 from twist import SeasonalTwist, Twist
 
 torch.set_num_threads(1)
@@ -249,8 +250,37 @@ def test_features_default_to_every_column_but_time():
     np.testing.assert_array_equal(Twist(**kw).fit(X[:, 1], y, time=0).predict(X[:, 1]), alone)
 
 
-def test_periodogram_start_needs_regular_time():
-    X, y = _feature_and_daily_cycle(200)
-    X, y = np.delete(X, 50, axis=0), np.delete(y, 50)
-    m = Twist(hidden=(2,), n_restarts=1, n_steps=1, lbfgs=False).fit(X, y, time=1)
-    assert m.init_used_ == "spread"
+def _starting_cycles(X, y, **kw):
+    """Cycles over the sample with which the first unit starts."""
+    m = Twist(n_restarts=1, n_steps=0, lbfgs=False, **kw).fit(X, y, time=1)
+    assert m.init_used_ == "periodogram"
+    return np.ptp(m.hidden_values(X)[0][:, 0]) / (2 * np.pi)
+
+
+def test_periodogram_start_survives_gaps_clock_changes_and_irregular_times():
+    X, y = _feature_and_daily_cycle()                         # 60 cycles
+    rng = np.random.default_rng(0)
+    cases = {"complete": (X, y), "one missing": (np.delete(X, 700, 0), np.delete(y, 700))}
+    keep = np.sort(rng.permutation(len(y))[:int(0.8 * len(y))])
+    cases["20% missing"] = (X[keep], y[keep])
+    clock = X.copy()
+    clock[500:1000, 1] -= 1                                   # an hour twice, then one missing
+    cases["clock change"] = (clock, y)
+    t = np.sort(rng.uniform(0, 1440, 1440))
+    cases["irregular"] = (np.column_stack([X[:, 0], t]), np.sin(2 * np.pi * t / 24) + 0.5 * X[:, 0])
+    for name, (A, b) in cases.items():
+        assert abs(_starting_cycles(A, b, hidden=(4, 4)) - 60) < 1, name
+
+
+def test_on_grid_returns_regular_data_unchanged():
+    y = np.random.default_rng(0).normal(size=1001)
+    np.testing.assert_array_equal(on_grid(np.linspace(0, 1, 1001), y), y)
+
+
+def test_time_alone_passes_every_frequency_through_the_layers():
+    """Two cycles, two layers: each phase starts at one of the periodogram frequencies."""
+    t = np.arange(960.0)
+    y = np.sin(2 * np.pi * t / 24) + 0.5 * np.sin(2 * np.pi * t / 160)
+    m = Twist(hidden=(5, 2), n_restarts=1, n_steps=0, lbfgs=False).fit(t, y, time=0)
+    cycles = np.ptp(m.phases(t), axis=0) / (2 * np.pi)
+    np.testing.assert_allclose(np.sort(cycles), [6, 40], atol=0.1)

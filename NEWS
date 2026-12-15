@@ -1,3 +1,11 @@
+twist v0.7.0 (Release date: unreleased)
+=======
+
+Changes:
+* Bug fix: one missing row, duplicate time or clock change made `Twist(init="auto")` fall back silently to the spread start, which misses fast cycles (in-sample RMSE 0.83 against 0.39 standard deviations on simulated hourly data). The periodogram is now computed on a regular grid that tolerates gaps and duplicates, so `"auto"` uses it for any time index with at least four distinct times.
+* Bug fix: with time alone and two or more hidden layers, the later layers mixed the starting frequencies. Each frequency now passes through them unmixed. On Taylor's demand with 16-8 the in-sample RMSE falls from 0.61 to 0.24 standard deviations on levels and from 0.92 to 0.37 on differences. One wide hidden layer still fits better.
+* The default `ridge` of `Twist()` is 1e-4 instead of 1e-6. It was chosen by a rule fixed in advance, the largest of four values with a median in-sample RMSE at most 2% higher in each of seven cases. The largest sum of head amplitudes falls from 84 to 15 standard deviations, and the recovery of known exponents is unchanged. The worst holdout RMSE over restarts fell in five cases and rose in two. `SeasonalTwist()` keeps 1e-6.
+
 twist v0.6.0 (Release date: unreleased)
 =======
 

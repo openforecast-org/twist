@@ -13,6 +13,7 @@ from .base import _TwistBase
 from .layers import DTYPE, FirstLayer, PowerLayer, get_positivity
 
 
+MAX_GRID = 2 ** 22  # longest grid for the starting periodogram
 MINUTE = 1e-7      # a starting share or weight that is zero in effect (the maps need > 0)
 
 
@@ -85,6 +86,17 @@ def periodogram_cycles(y, n_units):
     return k[peaks] * (n - 1) / n, peaks
 
 
+def on_grid(tau, y):
+    """y on a regular grid over the sample with the median gap as its step: the mean of the
+    observations nearest to each grid point, and the mean of y where there are none. Regularly
+    sampled data come back unchanged, in time order."""
+    gaps = np.diff(np.unique(tau))
+    n = min(int(round((tau.max() - tau.min()) / np.median(gaps))) + 1, MAX_GRID)
+    i = np.rint((tau - tau.min()) / (tau.max() - tau.min()) * (n - 1)).astype(int)
+    count = np.bincount(i, minlength=n)
+    return np.where(count > 0, np.bincount(i, weights=y, minlength=n) / np.maximum(count, 1), y.mean())
+
+
 def additive_fit(theta, y, order=3):
     """Least-squares fit of y on cos(k pi theta_f), k = 0..order, for every feature f: a rough
     additive effect of the features (theta: their angles over pi, one column per feature)."""
@@ -107,12 +119,13 @@ class Twist(_TwistBase):
         Features are scaled to [-(1 - eps), 1 - eps] before arccos.
     init : 'auto', 'spread' or 'periodogram'
         Starting amplitudes of the first layer. 'spread': phase ranges stratified log-uniform
-        in [0.5, max_cycles] cycles. 'periodogram' (needs a regularly sampled time index): the
-        largest periodogram peaks of y. With features, the peaks are those of y less a rough
-        additive effect of the features; they go to half as many units as the narrowest
-        hidden layer has, which start with almost no feature share and are passed through
-        the later layers unmixed, and the other units start as in 'spread'. 'auto':
-        periodogram when it applies.
+        in [0.5, max_cycles] cycles. 'periodogram' (needs a time index): the
+        largest periodogram peaks of y, computed on a regular grid (gaps are filled with the
+        mean, duplicates averaged). One unit per unit of the narrowest hidden layer starts at
+        a peak and is passed through the later layers unmixed. With features, the peaks are
+        those of y less a rough additive effect of the features, only half as many units
+        start at one, and these see almost only time. The other units start as in 'spread'.
+        'auto': periodogram when it applies.
     init_shift : float
         Initial origin shift s_j (scaled-time units).
     lambda_exponent : float
@@ -122,14 +135,16 @@ class Twist(_TwistBase):
     fix_exponents : bool or list of int
         Hold the exponents at their starting values (1 unless fit(start=...) is used): every
         layer (True), none (False), or the listed hidden layers, e.g. [1].
-    ridge, lr, n_steps, stage1_fraction, clip, n_restarts, seed, alias_penalty,
+    ridge : float
+        Ridge on the head coefficients (y standardised).
+    lr, n_steps, stage1_fraction, clip, n_restarts, seed, alias_penalty,
     lbfgs, lbfgs_iter : training settings, see README.
     """
 
     def __init__(self, hidden=(16, 8), sharing=None, positivity="exp", eps=0.01, init="auto",
                  max_cycles=10.0, init_shift=0.02, lambda_mu=0.0, lambda_dev=0.0,
-                 floor=1e-300, **train_kw):
-        super().__init__(**train_kw)
+                 floor=1e-300, ridge=1e-4, **train_kw):
+        super().__init__(ridge=ridge, **train_kw)
         self.hidden = tuple(int(h) for h in hidden)
         self.sharing = list(sharing) if sharing is not None else None
         self._check_sharing()
@@ -210,12 +225,15 @@ class Twist(_TwistBase):
 
     # ------------------------------------------------------------ build
     def _periodogram_applies(self, prep):
-        """A regularly sampled time index, and next to features a unit to spare for it."""
+        """At least four distinct times, and next to features a unit to spare for a frequency."""
         if "t" not in prep or (prep["x"].shape[1] > 0 and min(self.hidden) < 2):
             return False
-        tau = prep["t"][prep["order"]].numpy()
-        d = np.diff(tau)
-        return len(d) > 2 and np.allclose(d, d[0], rtol=1e-6, atol=0)
+        return len(torch.unique(prep["t"])) > 3
+
+    def _n_time_units(self, n_feat):
+        """First-layer units that start at a periodogram peak: one per unit of the narrowest
+        hidden layer, or half of that next to features."""
+        return min(self.hidden) // 2 if n_feat > 0 else min(self.hidden)
 
     def _build(self, rng, prep, restart=0):
         if getattr(self, "_start", None) is not None:
@@ -248,28 +266,27 @@ class Twist(_TwistBase):
             if has_time:
                 first.raw_s.copy_(pos.inverse(torch.full((H,), self.init_shift, dtype=DTYPE)))
             # target cycles over the training data
-            time_units = 0            # units that carry a periodogram frequency next to features
+            time_units = 0            # units that carry a periodogram frequency
             lo, hi = math.log(0.5), math.log(max(self.max_cycles, 0.5 + 1e-9))
             strata = (rng.permutation(H) + rng.uniform(size=H)) / H   # stratified log-uniform
             cycles = np.exp(lo + strata * (hi - lo))
             use_pg = self.init == "periodogram" or (self.init == "auto" and self._periodogram_applies(prep))
             if use_pg:
                 if not self._periodogram_applies(prep):
-                    raise ValueError("init='periodogram' needs a regularly sampled time index and, with "
-                                     "features, at least two units in every hidden layer")
+                    raise ValueError("init='periodogram' needs a time index with at least four distinct "
+                                     "times and, with features, two units in every hidden layer")
                 y_start = prep["y"].numpy()
-                n_time = H
                 if n_feat > 0:        # frequencies of what the features leave unexplained
                     y_start = y_start - additive_fit(prep["x"].numpy()[:, 0::2], y_start)
-                    n_time = min(self.hidden) // 2
-                pg, bins = periodogram_cycles(y_start[prep["order"].numpy()], n_time)
-                n = len(y_start)
+                y_grid = on_grid(prep["t"].numpy(), y_start)
+                pg, bins = periodogram_cycles(y_grid, self._n_time_units(n_feat))
+                n = len(y_grid)
                 if restart > 0:       # jitter by up to half a frequency bin
                     pg = (bins + rng.uniform(-0.5, 0.5, len(bins))) * (n - 1) / n
                 cycles[:len(pg)] = pg
+                time_units = len(pg)
                 if n_feat > 0:        # these units start with (almost) time alone: at many
                     #                   cycles even a small feature share scrambles the phase
-                    time_units = len(pg)
                     P[:time_units] = MINUTE
                     P[:time_units, -1] = 1.0
                     P /= P.sum(1, keepdims=True)
@@ -284,7 +301,8 @@ class Twist(_TwistBase):
                 Wl = rng.lognormal(0.0, 1.0, size=(layer.n_out, layer.n_in))
                 Wl /= layer.n_in * math.exp(0.5)
                 if time_units:        # pass each frequency on unmixed: unit i copies unit i
-                    Wl[:, :time_units] = MINUTE
+                    if time_units < layer.n_in:    # the other units mix among themselves
+                        Wl[:, :time_units] = MINUTE
                     Wl[:time_units] = MINUTE
                     Wl[range(time_units), range(time_units)] = 1.0
                 layer.raw_w.copy_(pos.inverse(torch.tensor(Wl, dtype=DTYPE)))

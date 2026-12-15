@@ -178,7 +178,7 @@ def summary():
              "restarts reaching true d (|err|<0.05) | d range over restarts | best-restart d |",
              "|---|---|---|---|---|---|"]
     for f in sorted(os.listdir(OUT)):
-        if not f.endswith(".json") or f.startswith("kink"):
+        if f[:3] not in ("gen", "sea", "sig") or "_" in f:    # results of the other scripts
             continue
         r = json.load(open(os.path.join(OUT, f)))
         rows = r["restarts"]

@@ -36,14 +36,16 @@ Every first-layer input therefore lies in `(0, 1]` on the training data.
 
 **Starting amplitudes.** `init="spread"` starts the units between 0.5 and `max_cycles`
 cycles over the data (default 10). `init="periodogram"` uses the largest periodogram peaks of
-`y` and needs a regularly sampled time index. `"auto"` (default) uses the periodogram whenever
-it applies.
+`y`, one for each unit of the narrowest hidden layer, and passes them through the later layers
+unmixed. `"auto"` (default) uses the periodogram whenever there is a time index. The
+periodogram is computed on a regular grid with the median gap as its step: duplicates are
+averaged and gaps filled with the mean of `y`, so missing rows and clock changes do no harm.
 
 With features next to time, the peaks are those of `y` less a rough additive effect of the
 features (least squares on `cos(k theta)`, `k` up to 3). They go to half as many units as the
 narrowest hidden layer has. Those units start with a feature share of about 1e-7, since at many
-cycles even a small share scrambles the phase, and pass through the later layers unmixed. The
-other units start as in `"spread"`. Results (`verification/auto_start.py`):
+cycles even a small share scrambles the phase. The other units start as in `"spread"`. Results
+(`verification/auto_start.py`):
 
 * Cycles far above `max_cycles` are found: 45 of 60 restarts on three simulated hourly series,
   against 0 of 60 with `"spread"`.
@@ -51,8 +53,15 @@ other units start as in `"spread"`. Results (`verification/auto_start.py`):
   against 15), and `init="spread"` is the better choice for signals with only slow movement.
 * Raising `max_cycles` to the aliasing limit instead does not work: it found the cycle in 1 of
   40 restarts and lost two thirds of the successes on slow signals (branch `spread-range`).
-* With time alone and two or more layers, the later layers still mix the starting
-  frequencies, and fits are poor (Taylor's demand, 16-8). Use one hidden layer there.
+* With one row or 20% of the rows missing, or a clock change, fits are as good as on complete
+  data (`verification/design_checks.py`).
+* With time alone, the units of a wider first layer beyond the narrowest layer's width start
+  with weights of about 1e-7 in the next layer and add almost nothing: 16-8 starts as 8
+  frequencies. Giving only half the phases a frequency, so that the others mix the spare units,
+  fitted worse in all four Taylor cases. One wide hidden layer fits better than two layers.
+* Restarts differ only by up to half a frequency bin in those units. With time alone they can all
+  end at the same fit (Taylor's demand in differences, 16-8), and then an ensemble of restarts
+  gains nothing.
 
 ## Seasonal model (`twist.SeasonalTwist`)
 
@@ -78,7 +87,8 @@ other units start as in `"spread"`. Results (`verification/auto_start.py`):
 ## Both models
 
 * **Head.** Each phase enters as a sine and cosine pair. The coefficients are solved by ridge
-  least squares (`ridge`, default `1e-6`) at every step, and training differentiates through
+  least squares (`ridge`, default `1e-4` in `Twist` and `1e-6`
+  in `SeasonalTwist`) at every step, and training differentiates through
   the solve. The intercept is not penalised.
 * **Loss.** Mean squared error on standardised `y`, plus optional penalties: a ridge on every
   log-exponent (`lambda_exponent`, default 0), the layer ridges above, and an aliasing penalty
