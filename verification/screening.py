@@ -41,7 +41,7 @@ def job(spec):
     torch.set_num_threads(1)
     name, seed = spec
     t, y, cfg, truth = series(name)
-    m = SeasonalTwist(**cfg, seed=seed, screen_steps=None).fit(t, y)
+    m = SeasonalTwist(level=None, **cfg, seed=seed, screen_steps=None).fit(t, y)
     rows = []
     for r in m.diagnostics_["restarts"]:
         row = record(r["mse"], r["exponents"], r["t0"], truth)

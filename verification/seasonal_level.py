@@ -9,6 +9,7 @@
            (no training)
   joint    the level from one regression on the unwarped sines and cosines of the model, less
            their lowess (as y); then one fit
+  diff     level="diff", added in 0.12.0: the changes of y fitted by the changes of the network
   two fits version 0.10.0: lowess with 1.75 periods, fit, lowess, fit again
 Series: "walk" and "drift" (see level.py, without the feature), "stable" (the same, constant
 level), 10 draws each of 1000 hours, 100 ahead; Taylor's demand, five origins, a week ahead.
@@ -34,7 +35,7 @@ from greybox import lowess  # noqa: E402
 from twist import SeasonalTwist  # noqa: E402
 
 FILE = os.path.join(HERE, "results", "seasonal_level.json")
-ARMS = ["none", "simple", "again", "joint", "two fits"]
+ARMS = ["none", "simple", "again", "joint", "two fits", "diff"]
 CASES = {"walk": 10, "drift": 10, "stable": 10, "taylor": 5}
 
 
@@ -68,15 +69,15 @@ def job(spec):
     H = 3
     kw = dict(periods=periods, harmonics=H, n_restarts=10)
     tic = time.time()
-    if arm in ("none", "two fits"):
-        f = SeasonalTwist(level="lowess" if arm == "two fits" else None, **kw).fit(t, y).predict(th)
+    if arm in ("none", "two fits", "diff"):
+        f = SeasonalTwist(level={"two fits": "lowess", "diff": "diff", "none": None}[arm], **kw).fit(t, y).predict(th)
     else:
         level = smooth(y, m)
         if arm == "joint":
             Z = np.column_stack([g(2 * np.pi * k * t / p) for p in periods for k in range(1, H + 1) for g in (np.sin, np.cos)])
             rest = np.column_stack([z - smooth(z, m) for z in Z.T])
             level = smooth(y - Z @ np.linalg.lstsq(rest, y - level, rcond=None)[0], m)
-        net = SeasonalTwist(**kw).fit(t, y - level)
+        net = SeasonalTwist(level=None, **kw).fit(t, y - level)
         if arm == "again":
             level = smooth(y - net.predict(t), m)
             net.refit_head(t, y - level)
@@ -91,14 +92,17 @@ def all_jobs():
 
 
 def run(workers):
+    res = json.load(open(FILE)) if os.path.exists(FILE) else []
+    done = {(r["case"], r["o"], r["arm"]) for r in res}
     with Pool(workers) as pool:
-        json.dump(list(pool.imap_unordered(job, all_jobs(), chunksize=1)), open(FILE, "w"))
+        res += pool.imap_unordered(job, [j for j in all_jobs() if j not in done], chunksize=1)
+    json.dump(res, open(FILE, "w"))
 
 
 def summary():
     q = {(r["case"], r["o"], r["arm"]): r for r in json.load(open(FILE))}
     for f in ("holdout", "first_day", "seconds"):
-        print(f"\n{f}, geometric mean (better than simple in)\n| series | " + " | ".join(ARMS) + " |\n" + "|---" * 6 + "|")
+        print(f"\n{f}, geometric mean (better than simple in)\n| series | " + " | ".join(ARMS) + " |\n" + "|---" * (1 + len(ARMS)) + "|")
         for c, k in CASES.items():
             print(f"| {c} | " + " | ".join(f"{N.gm([q[c, o, a][f] for o in range(k)]):.3f} "
                   f"({sum(q[c, o, a][f] < q[c, o, 'simple'][f] for o in range(k))}/{k})" for a in ARMS) + " |")

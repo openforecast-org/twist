@@ -1,3 +1,10 @@
+twist v0.12.0 (Release date: unreleased)
+=======
+
+Changes:
+* `SeasonalTwist()` has `level="lowess"` by default: a level from lowess with the trend window of R's `stl()`, which is smoothed once more after the fit. `level=None` gives the previous default. greybox is now a required package.
+* `level="diff"` differences the network as well: the changes of `y` are fitted by the changes of the network, not by the network itself. A feature that acts on the level of `y` now enters by its changes. Forecasts start from the last observation and no longer need every time step up to the horizon. The ridge and `unit_penalty` act on the amplitude of the changes, so that slow cycles are not shrunk more than fast ones.
+
 twist v0.11.0 (Release date: unreleased)
 =======
 

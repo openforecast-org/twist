@@ -48,7 +48,7 @@ def twist_job(args):
     truth = xx if origin == "full" else x[origin:origin + R.H]
 
     def fit(t, y, tn):
-        m = SeasonalTwist(periods=[R.DAY, R.WEEK], harmonics=harmonics(K)).fit(t, y)
+        m = SeasonalTwist(level=None, periods=[R.DAY, R.WEEK], harmonics=harmonics(K)).fit(t, y)
         return m.predict(t), m.predict(tn)
     _, fc = R.forecast_on(target, fit, data)
     return {"K": K, "target": target, "origin": origin, "rmse": R.rmse(fc, truth)}

@@ -113,12 +113,14 @@ cycles even a small share scrambles the phase. The other units start as in `"spr
   longest cycle from the periodogram of the differences of `y`; without one, the window is two
   thirds of the sample. With 1000 hours, a weekly cycle on a random walk was found in 13% of
   simulated series, so set `span` where the cycle is known.
-  With `"diff"`, the network is fitted to the differences less their mean, and forecasts are the
-  last observation plus the sum of the predicted changes. The features explain the change of `y`
-  by their values, not by their changes, so a feature that acts on the level of `y` makes the
-  forecasts drift away (6 standard deviations in one case). In-sample errors are not comparable
+  With `"diff"`, the network is differenced too: `y(t) - y(t-1) = drift + g(t) - g(t-1)`, over
+  the observations one time step apart. The drift is estimated and then left out, so forecasts
+  are `y(T) + g(T+h) - g(T)`. Differencing multiplies a cycle of period m by `2 sin(pi / m)`
+  (0.037 for m = 168), so the ridge and `unit_penalty` act on the amplitude of the changes a
+  unit makes; otherwise they would shrink slow cycles far more than fast ones.
+  In-sample errors are not comparable
   between levels: a smoother sees both sides of every observation. See `verification/level.py`.
-  `SeasonalTwist` knows its longest period m, so nothing has to be found: the window of `lowess`
+  `SeasonalTwist` uses `"lowess"` by default. It knows its longest period m, so nothing has to be found: the window of `lowess`
   is that of the trend in R's `stl(s.window="periodic")`, the next odd number from 1.5 m, and
   that of `supsmu` is m. The network is trained once; after the second smoothing only the head
   is solved again, which was as good as training again. See `verification/seasonal_level.py`.

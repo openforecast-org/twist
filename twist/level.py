@@ -76,30 +76,20 @@ def smooth(method, t, y, span):
     return times, supsmu(times, mean, span=f)["y"]
 
 
-def differences(t, y):
-    """Rows whose previous observation is one step before, and y less that observation.
-    Returns (rows in time order, differences, sorted t, sorted y, step)."""
+def neighbours(t):
+    """Pairs of observations one time step apart: (rows, rows before them)."""
     order = np.argsort(t, kind="stable")
-    ts, ys = t[order], y[order]
-    gaps = np.diff(ts)
+    gaps = np.diff(t[order])
     if len(gaps) == 0 or np.any(gaps <= 0):
         raise ValueError("level='diff' needs distinct times")
-    step = float(np.median(gaps))
+    step = np.median(gaps)
     ok = np.abs(gaps - step) < 0.01 * step
-    return order[1:][ok], np.diff(ys)[ok], ts, ys, step
+    if not ok.any():
+        raise ValueError("level='diff' needs observations one time step apart")
+    return order[1:][ok], order[:-1][ok]
 
 
-def undo_differences(t, change, ts, ys, step):
-    """Up to the end of the sample: the previous observation plus the change (NaN if it is
-    missing). After it: the last observation plus the changes so far, which needs every step."""
-    out = np.full(len(t), np.nan)
-    past = t < ts[-1] + 0.5 * step
-    j = np.clip(np.searchsorted(ts, t - 1.5 * step), 0, len(ts) - 1)
-    found = past & (np.abs(ts[j] - (t - step)) < 0.01 * step)
-    out[found] = ys[j[found]] + change[found]
-    ahead = np.flatnonzero(~past)
-    ahead = ahead[np.argsort(t[ahead], kind="stable")]
-    if not np.allclose(t[ahead], ts[-1] + step * np.arange(1, len(ahead) + 1), rtol=0, atol=0.01 * step):
-        raise ValueError("level='diff' forecasts need every time step after the end of the sample")
-    out[ahead] = ys[-1] + np.cumsum(change[ahead])
-    return out
+def last_before(t, times, values):
+    """The value at the latest of the sorted times before t; NaN if there is none."""
+    i = np.searchsorted(times, t - 1e-6 * np.diff(times).min()) - 1
+    return np.where(i >= 0, values[np.maximum(i, 0)], np.nan)

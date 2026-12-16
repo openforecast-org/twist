@@ -37,6 +37,7 @@ CASES = ["walk", "drift", "trend", "five", "xdaily", "time-y", "calendar-y"]
 PERIOD = {"walk": 168, "drift": 168, "five": 168}
 ARMS = {"none": (None, 0), "lowess 1": ("lowess", 1), "lowess 1.75": ("lowess", 1.75),
         "supsmu 1": ("supsmu", 1), "diff": ("diff", 0)}
+OLD = ["diff 0.10"]       # version 0.10: the changes of y fitted by the network, not by its changes
 KNOWN = {f"{a} known": ARMS[a] for a in ("lowess 1.75", "supsmu 1")}
 
 
@@ -92,7 +93,7 @@ def run(workers):
 def summary():
     q = {(r["case"], r["o"], r["arm"]): r for r in json.load(open(FILE))}
     origins = range(N.ORIGINS)
-    arms = list(ARMS) + list(KNOWN)
+    arms = list(ARMS) + OLD + list(KNOWN)
     for f in ("holdout", "first_quarter"):
         print(f"\n{f}: RMSE in sds of y, geometric mean over the origins (worst origin)")
         print("| series | cycle found | " + " | ".join(arms) + " |\n" + "|---" * (2 + len(arms)) + "|")
@@ -103,7 +104,7 @@ def summary():
                 v = [q[c, o, a][f] for o in origins if (c, o, a) in q]
                 row.append(f"{N.gm(v):.3f} ({max(v):.2f})" if v else "")
             print(f"| {c} | {' '.join('-' if x is None else f'{x:.0f}' for x in found)} | " + " | ".join(row) + " |")
-        for a in ARMS:
+        for a in list(ARMS) + OLD:
             print(f"  {a}: geometric mean {N.gm([q[c, o, a][f] for c in CASES for o in origins]):.3f}")
 
 

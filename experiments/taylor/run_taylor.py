@@ -141,7 +141,7 @@ def fit(design, target):
     holder = {}
 
     def twist_fit(t, y, tn):
-        m = SeasonalTwist(periods=[DAY, WEEK], harmonics=harmonics, cross_terms=cross).fit(t, y)
+        m = SeasonalTwist(level=None, periods=[DAY, WEEK], harmonics=harmonics, cross_terms=cross).fit(t, y)
         holder["m"] = m
         return m.predict(t), m.predict(tn)
     tic = time.time()

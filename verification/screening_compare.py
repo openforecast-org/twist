@@ -42,7 +42,7 @@ def job(spec):
     if kind == "sim":
         t, y, cfg, _ = series(name)
         tic = time.time()
-        m = SeasonalTwist(**cfg, seed=seed, **ARMS[arm]).fit(t, y)
+        m = SeasonalTwist(level=None, **cfg, seed=seed, **ARMS[arm]).fit(t, y)
         out["seconds"] = time.time() - tic
         out.update(mse=float(m.diagnostics_["mse"]), var=float(np.var(y)), d=m.get_params()["d"].tolist())
         return out
@@ -53,7 +53,7 @@ def job(spec):
 
     def fit(t, y, tn):
         tic = time.time()
-        m = SeasonalTwist(periods=[C.R.DAY, C.R.WEEK], harmonics=C.harmonics(K), seed=seed, **ARMS[arm]).fit(t, y)
+        m = SeasonalTwist(level=None, periods=[C.R.DAY, C.R.WEEK], harmonics=C.harmonics(K), seed=seed, **ARMS[arm]).fit(t, y)
         info.update(seconds=time.time() - tic, mse=float(m.diagnostics_["mse"]), var=float(np.var(y)),
                     d=m.get_params()["d"].tolist())
         return m.predict(t), m.predict(tn)

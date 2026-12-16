@@ -10,7 +10,7 @@ import numpy as np
 import torch
 
 from .layers import DTYPE, FloorCounter, design, ridge_head
-from .level import LEVELS, WIDTH, differences, longest_cycle, smooth, undo_differences
+from .level import LEVELS, WIDTH, last_before, longest_cycle, neighbours, smooth
 
 
 FIRST_STEP = {"adam": 0.01, "rprop": 1e-4}      # default lr
@@ -69,7 +69,7 @@ class _TwistBase:
 
     def _head_objective(self, g, net, prep):
         """Solve the head for the phases g. Returns (its objective, mse, coef)."""
-        c, fitted = ridge_head(g, prep["y"], self.ridge)
+        c, fitted = ridge_head(g, prep["y"], self.ridge, prep.get("pairs"))
         mse = torch.mean((prep["y"] - fitted) ** 2)
         return mse, mse, c
 
@@ -229,9 +229,15 @@ class _TwistBase:
             raise ValueError("a level needs a time index")
         t = np.asarray(t, dtype=float).ravel()
         if self.level == "diff":
-            rows, change, ts, ys, step = differences(t, y)
-            self._fit_to(encode(rows), change - change.mean())         # no drift: a flat level
-            self.level_ = {"method": "diff", "t": ts, "values": ys, "step": step}
+            # y(t) - y(t-1) = drift + g(t) - g(t-1), g the network
+            now, before = neighbours(t)
+            prep = encode(everything)
+            prep["pairs"] = torch.as_tensor(now), torch.as_tensor(before)
+            self._fit_to(prep, y[now] - y[before])
+            self.coef_[0] = 0.0                                        # no drift: a flat level
+            order = np.argsort(t, kind="stable")
+            self.level_ = {"method": "diff", "t": t[order],
+                           "values": (y - self._predict_prepared(prep))[order]}
             return self
         span = self._default_span(t, y) if self.span is None else self.span
         prep = encode(everything)
@@ -265,13 +271,14 @@ class _TwistBase:
         return self._fit_prepared(prep)
 
     def _add_level(self, t, fitted):
-        """The level at t (flat outside the sample) plus the network."""
+        """The level at t plus the network. The level is flat outside the sample; with
+        differences it is y less the network at the observation before t."""
         level = getattr(self, "level_", None)
         if level is None:
             return fitted
         t = np.asarray(t, dtype=float).ravel()
         if level["method"] == "diff":
-            return undo_differences(t, fitted, level["t"], level["values"], level["step"])
+            return last_before(t, level["t"], level["values"]) + fitted
         return np.interp(t, level["t"], level["values"]) + fitted
 
     def _less_level(self, t, y):

@@ -42,7 +42,7 @@ def profile():
     """Objective as training sees it (head re-solved) against the weekly t0 near a grid
     point, with the other parameters fixed: one-sided difference quotients at the point."""
     t, y = data()
-    base = SeasonalTwist(**CFG, n_restarts=1, n_steps=0, lbfgs=False).fit(t, y)
+    base = SeasonalTwist(level=None, **CFG, n_restarts=1, n_steps=0, lbfgs=False).fit(t, y)
     prep = base._prep_train
     out = []
     for d_week in (0.6, 0.95, 1.0, 1.3):
@@ -66,7 +66,7 @@ def profile():
 
 def fit(arm):
     t, y = data()
-    m = SeasonalTwist(**CFG, off_grid=(arm == "off"), screen_steps=None).fit(t, y)
+    m = SeasonalTwist(level=None, **CFG, off_grid=(arm == "off"), screen_steps=None).fit(t, y)
     starts = m.start_shifts(t)
     rows = []
     for r, run in zip(m.diagnostics_["restarts"], starts):

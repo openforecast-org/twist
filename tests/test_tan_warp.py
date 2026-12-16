@@ -166,7 +166,7 @@ def test_tan_restarts_start_away_from_the_identity():
     """At k = 1 every restart would start at the same function; they start at k = 1/2."""
     t = np.arange(0.0, 24 * 7)
     y = np.sin(2 * np.pi * t / 24)
-    m = SeasonalTwist(periods=[24.0], harmonics=2, warp="tan", n_restarts=2, n_steps=0,
+    m = SeasonalTwist(level=None, periods=[24.0], harmonics=2, warp="tan", n_restarts=2, n_steps=0,
                       lbfgs=False).fit(t, y)
     for r in m.diagnostics_["restarts"]:
         assert abs(r["exponents"][0] - 0.5) < 1e-12

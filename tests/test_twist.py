@@ -95,7 +95,7 @@ def test_seasonal_fixed_exponents_matches_harmonic_regression():
     y = (np.sin(2 * np.pi * t / 24) + 0.4 * np.cos(4 * np.pi * t / 24)
          + 0.6 * np.sin(2 * np.pi * t / 168 + 1) + 0.2 * rng.normal(size=t.size))
     terms = [(1, 0), (2, 0), (3, 0), (0, 1), (0, 2), (1, 1)]      # (n_daily, n_weekly)
-    m = SeasonalTwist(periods=[24, 168], harmonics=[3, 2], cross_terms=[{0: 1, 1: 1}],
+    m = SeasonalTwist(level=None, periods=[24, 168], harmonics=[3, 2], cross_terms=[{0: 1, 1: 1}],
                       fix_exponents=True, ridge=0.0, n_restarts=2, n_steps=200).fit(t, y)
     assert np.all(m.report()["exponents"] == 1.0)
 
@@ -135,7 +135,7 @@ def test_seasonal_recovers_warp():
     u = (t % 24) / 24
     d_true = 1.8
     y = np.sin(2 * np.pi * u ** d_true) + 0.5 * np.cos(4 * np.pi * u ** d_true) + 0.1 * rng.normal(size=t.size)
-    m = SeasonalTwist(periods=[24], harmonics=3).fit(t, y)           # default settings
+    m = SeasonalTwist(level=None, periods=[24], harmonics=3).fit(t, y)           # default settings
     rep = m.report()
     print(f"\nseasonal: d={rep['exponents']}, t0={rep['t0']}, restarts="
           f"{[np.round(r['exponents'], 3).tolist() for r in rep['diagnostics']['restarts']]}")
@@ -204,7 +204,7 @@ def test_seasonal_has_no_idle_stage():
     rng = np.random.default_rng(0)
     t = np.arange(24 * 20.0)
     y = np.sin(2 * np.pi * ((t % 24) / 24) ** 1.6) + 0.1 * rng.normal(size=t.size)
-    m = SeasonalTwist(periods=[24], harmonics=2, n_restarts=1, n_steps=40, lbfgs=False).fit(t, y)
+    m = SeasonalTwist(level=None, periods=[24], harmonics=2, n_restarts=1, n_steps=40, lbfgs=False).fit(t, y)
     assert m.diagnostics_["stage1_steps"] == 0
     assert len(m.diagnostics_["loss_path"]) == 40
     assert m.diagnostics_["loss_path"][1] != m.diagnostics_["loss_path"][0]
@@ -217,8 +217,8 @@ def test_screening_finishes_only_the_best_restarts():
     t = np.arange(24 * 20.0)
     y = np.sin(2 * np.pi * ((t % 24) / 24) ** 1.6) + 0.1 * rng.normal(size=t.size)
     kw = dict(periods=[24], harmonics=2, n_restarts=5, n_steps=60)
-    full = SeasonalTwist(**kw, screen_steps=None).fit(t, y).diagnostics_["restarts"]
-    scr = SeasonalTwist(**kw, screen_steps=20, n_finish=2).fit(t, y).diagnostics_["restarts"]
+    full = SeasonalTwist(level=None, **kw, screen_steps=None).fit(t, y).diagnostics_["restarts"]
+    scr = SeasonalTwist(level=None, **kw, screen_steps=20, n_finish=2).fit(t, y).diagnostics_["restarts"]
     best = np.argsort([min(r["loss_path"][:20]) for r in full], kind="stable")[:2]
     assert sorted(best) == [i for i, r in enumerate(scr) if r["finished"]]
     for a, b in zip(full, scr):
@@ -301,7 +301,7 @@ def test_refit_head_on_training_data_reproduces_fit(general, ridge):
         m = Twist(hidden=(6, 4), **kw).fit(X, y, time=1)
     else:
         X = t
-        m = SeasonalTwist(periods=[24], harmonics=2, **kw).fit(X, y)
+        m = SeasonalTwist(level=None, periods=[24], harmonics=2, **kw).fit(X, y)
     fitted = m.coef_.numpy().copy()
     m.refit_head(X, y)
     np.testing.assert_allclose(m.coef_.numpy(), fitted, rtol=1e-6, atol=1e-6 * y.std())
@@ -360,7 +360,7 @@ def test_rprop_fits_more_closely_and_keeps_parameters_within_limits(positivity):
 def test_rprop_in_the_seasonal_model_and_optimizer_names():
     t = np.arange(24 * 20.0)
     y = np.sin(2 * np.pi * (((t + 3) % 24) / 24) ** 1.6)
-    m = SeasonalTwist(periods=[24], harmonics=1, n_restarts=10, n_steps=400, optimizer="rprop").fit(t, y)
+    m = SeasonalTwist(level=None, periods=[24], harmonics=1, n_restarts=10, n_steps=400, optimizer="rprop").fit(t, y)
     assert m.diagnostics_["mse"] < 1e-8 * np.var(y)
     with pytest.raises(ValueError, match="optimizer"):
         Twist(optimizer="sgd")
@@ -400,10 +400,10 @@ def test_unit_penalty_objective_is_rmse_plus_the_sum_of_amplitudes():
         g = net(prep)
         for _ in range(3000):      # alternate: coefficients, then gates and noise level
             obj, mse, c = m._head_objective(g, net, prep)
-            net.log_gate.copy_(torch.log(m._unit_amplitudes(c).clamp(min=1e-12)))
+            net.log_gate.copy_(torch.log(m._unit_amplitudes(c, g, prep).clamp(min=1e-12)))
             net.log_noise.copy_(0.5 * torch.log(mse))
     lam = np.sqrt(np.log(200 / 0.1) / 200)
-    expected = float(torch.sqrt(mse) + lam * m._unit_amplitudes(c).sum())
+    expected = float(torch.sqrt(mse) + lam * m._unit_amplitudes(c, g, prep).sum())
     assert float(obj) == pytest.approx(expected, rel=1e-6)
 
 
@@ -423,15 +423,16 @@ def walk(n=700, seed=0):
 
 @pytest.mark.parametrize("level", ["lowess", "supsmu", "diff"])
 def test_level_helps_with_a_random_walk_and_survives_get_params(level):
-    if level != "diff":
-        pytest.importorskip("greybox")
     t, y = walk()
     kw = dict(hidden=(4,), n_restarts=2, n_steps=300)
     plain, m = Twist(**kw).fit(t[:600], y[:600], time=0), Twist(level=level, **kw).fit(t[:600], y[:600], time=0)
     error = lambda m: np.sqrt(np.mean((m.predict(t[600:]) - y[600:]) ** 2))  # noqa: E731
     assert error(m) < error(plain)
     inside = m.predict(t[:600])                       # the first observation has no difference
-    np.testing.assert_allclose(np.nanmean((inside - y[:600]) ** 2), m.diagnostics_["mse"], rtol=1e-3)
+    rest = (y[:600] - inside)[np.isfinite(inside)]
+    if level == "diff":                               # its mean is the drift, which is left out
+        rest = rest - rest.mean()
+    np.testing.assert_allclose(np.mean(rest ** 2), m.diagnostics_["mse"], rtol=1e-3)
     again = Twist(**kw).set_params(m.get_params(), time=0)
     np.testing.assert_allclose(again.predict(t), m.predict(t), rtol=1e-10)
     s = SeasonalTwist(periods=[24], harmonics=1, n_restarts=2, n_steps=100, screen_steps=None, level=level)
@@ -441,7 +442,6 @@ def test_level_helps_with_a_random_walk_and_survives_get_params(level):
 
 
 def test_level_span_and_flat_forecast():
-    pytest.importorskip("greybox")
     t, y = walk()
     kw = dict(hidden=(4,), n_restarts=1, n_steps=50)
     for level, width in (("lowess", 1.75), ("supsmu", 1.0)):
@@ -461,22 +461,48 @@ def test_level_span_and_flat_forecast():
         assert np.isfinite(m.predict(ahead)).all()
 
 
-def test_differences_have_no_drift_and_need_every_step():
+def test_differences_start_from_the_last_observation_without_a_drift():
     t, y = walk()
     m = Twist(hidden=(4,), n_restarts=1, n_steps=50, level="diff").fit(t, y + 0.5 * t, time=0)
     order = np.random.default_rng(0).permutation(100)
     ahead = np.arange(700.0, 800.0)
-    np.testing.assert_allclose(m.predict(ahead[order]), m.predict(ahead)[order])     # any order
-    # on average over the sample the network changes nothing: no drift
-    assert np.mean(m._predict_prepared(m._encode(None, t[1:]))) == pytest.approx(0, abs=1e-8)
-    with pytest.raises(ValueError, match="every time step"):
-        m.predict(ahead[5:])
+    f = m.predict(ahead)
+    np.testing.assert_allclose(m.predict(ahead[order])[:5], f[order][:5])            # any order, any steps
+    network = lambda t: m._predict_prepared(m._encode(None, t))  # noqa: E731
+    np.testing.assert_allclose(f, y[-1] + 0.5 * t[-1] + network(ahead) - network(t[-1:]))
     with pytest.raises(ValueError, match="refit_head"):
         m.refit_head(t, y)
-    gap = np.delete(np.arange(700), 300)              # a missing hour: two differences fewer
+    gap = np.delete(np.arange(700), 300)              # a missing hour
     g = Twist(hidden=(4,), n_restarts=1, n_steps=20, level="diff").fit(t[gap], y[gap], time=0)
-    fitted = g.predict(t[gap])
-    assert np.isnan(fitted[[0, 300]]).all() and np.isnan(fitted).sum() == 2
+    assert len(g._prep_train["y"]) == 697
+    assert np.isnan(g.predict(t)).tolist() == [True] + [False] * 699
+
+
+@pytest.mark.parametrize("unit_penalty", [0.0, 1.0])
+def test_differences_are_fitted_by_the_changes_of_the_network(unit_penalty):
+    """A feature that acts on the level of y, next to a random walk, with the rows shuffled."""
+    t, y = walk()
+    x = np.random.default_rng(1).uniform(-1, 1, 700)
+    y, X = y + 2 * x ** 2, np.column_stack([x, t])
+    mix = np.random.default_rng(2).permutation(600)
+    m = Twist(hidden=(6,), n_restarts=2, n_steps=400, optimizer="rprop", level="diff",
+              unit_penalty=unit_penalty).fit(X[mix], y[mix], time=1)
+    f = m.predict(X)
+    assert np.sqrt(np.mean((f[1:] - y[1:]) ** 2)) < 0.45          # noise of the changes: 0.35
+    ahead = f[600:624] - 2 * x[600:624] ** 2 - np.sin(2 * np.pi * t[600:624] / 24)
+    assert ahead.std() < 0.25                                     # the shape of x^2 and the cycle
+
+
+def test_penalties_do_not_depend_on_how_slow_a_unit_is():
+    """wave_power makes the ridge act on the changes: a slow cycle is not shrunk more."""
+    from twist.layers import ridge_head
+    t = torch.arange(5000, dtype=torch.float64)
+    pairs = torch.arange(1, 5000), torch.arange(0, 4999)
+    for period in (5, 1000):
+        g = 2 * np.pi * t[:, None] / period
+        y = torch.sin(g[:, 0])
+        plain = float(ridge_head(g, y, 0.1)[0][1])
+        assert float(ridge_head(g, y[1:] - y[:-1], 0.1, pairs)[0][1]) == pytest.approx(plain, rel=1e-3)
 
 
 def test_longest_cycle():
@@ -496,6 +522,7 @@ def test_level_arguments():
             cls(level="spline")
         with pytest.raises(ValueError, match="span"):
             cls(level="lowess", span=0)
+    assert SeasonalTwist().level == "lowess" and Twist().level is None
     with pytest.raises(ValueError, match="time index"):
         Twist(level="diff").fit(np.arange(10.0), np.arange(10.0))
 

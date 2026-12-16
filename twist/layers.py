@@ -201,22 +201,32 @@ class PowerLayer(_Exponents, _Offsets):
 
 
 # ---------------------------------------------------------------- least-squares head
-def design(phases):
-    """[1, sin(g_1..K), cos(g_1..K)]."""
-    return torch.cat([torch.ones(phases.shape[0], 1, dtype=DTYPE),
-                      torch.sin(phases), torch.cos(phases)], dim=1)
+def design(phases, pairs=None):
+    """[1, sin(g_1..K), cos(g_1..K)]. pairs = (rows, rows before them): the sines and cosines
+    of the first less those of the second."""
+    waves = torch.cat([torch.sin(phases), torch.cos(phases)], dim=1)
+    if pairs is not None:
+        waves = waves[pairs[0]] - waves[pairs[1]]
+    return torch.cat([torch.ones(len(waves), 1, dtype=DTYPE), waves], dim=1)
 
 
-def ridge_head(phases, y, ridge):
-    """Solve min mean((y - X c)^2) + ridge * sum_k (a_k^2 + e_k^2), differentiably.
+def wave_power(X):
+    """Mean of sin^2 + cos^2 for every unit of a design: 1, or less for differences, where it is
+    small for slow units. The penalties multiply r_k^2 by it, so they act on what a unit adds
+    to the fitted y (or to its changes) and not on how slow the unit is."""
+    sines, cosines = (X[:, 1:] ** 2).mean(0).chunk(2)
+    return (sines + cosines).clamp(min=1e-24)
 
-    X = [1, sin g, cos g]; c = (c_0, a_1..K, e_1..K); the intercept is not penalised.
-    Returns (c, fitted values).
+
+def ridge_head(phases, y, ridge, pairs=None):
+    """Solve min mean((y - X c)^2) + ridge * sum_k v_k (a_k^2 + e_k^2), differentiably.
+
+    X = [1, sin g, cos g]; c = (c_0, a_1..K, e_1..K); the intercept is not penalised; v_k = 1,
+    or wave_power(X) with pairs. Returns (c, fitted values).
     """
-    X = design(phases)
+    X = design(phases, pairs)
     n, p = X.shape
-    P = torch.eye(p, dtype=DTYPE)
-    P[0, 0] = 0.0
-    A = X.T @ X / n + ridge * P
+    v = torch.ones(p - 1, dtype=DTYPE) if pairs is None else wave_power(X).repeat(2)
+    A = X.T @ X / n + ridge * torch.diag(torch.cat([torch.zeros(1, dtype=DTYPE), v]))
     c = torch.linalg.solve(A, X.T @ y / n)
     return c, X @ c

@@ -10,7 +10,7 @@ import torch
 from torch import nn
 
 from .base import _TwistBase
-from .layers import DTYPE, FirstLayer, PowerLayer, design, get_positivity, ridge_head
+from .layers import DTYPE, FirstLayer, PowerLayer, design, get_positivity, ridge_head, wave_power
 from .level import on_grid
 
 
@@ -110,10 +110,14 @@ def periodogram_cycles(y, n_units):
     return k[peaks] * (n - 1) / n, peaks
 
 
-def additive_fit(theta, y, order=3):
+def additive_fit(theta, y, order=3, pairs=None):
     """Least-squares fit of y on cos(k pi theta_f), k = 0..order, for every feature f: a rough
-    additive effect of the features (theta: their angles over pi, one column per feature)."""
-    Z = np.column_stack([np.ones(len(y))] + [np.cos(k * math.pi * theta) for k in range(1, order + 1)])
+    additive effect of the features (theta: their angles over pi, one column per feature).
+    With pairs of rows, y are the changes between them, and so are the cosines."""
+    Z = np.column_stack([np.cos(k * math.pi * theta) for k in range(1, order + 1)])
+    if pairs is not None:
+        Z = Z[pairs[0]] - Z[pairs[1]]
+    Z = np.column_stack([np.ones(len(y)), Z])
     return Z @ np.linalg.lstsq(Z, y, rcond=None)[0]
 
 
@@ -163,8 +167,9 @@ class Twist(_TwistBase):
     level : None, 'lowess', 'supsmu' or 'diff'
         For y whose level changes over time. A smoother (greybox package): y = level + network,
         fitted by smoothing y, fitting the network to the rest, smoothing y less the network
-        and fitting once more; forecasts keep the last level. 'diff': the network is fitted to
-        the differences of y, which have to be one time step apart, without a drift.
+        and fitting once more; forecasts keep the last level. 'diff': the changes of y between
+        observations one time step apart are fitted by the changes of the network; forecasts
+        start from the last observation, without a drift.
     span : float or None
         Width of the smoother's window in units of the time index. None: the longest cycle found in y,
         times 1.75 for lowess, which gives less weight to distant points.
@@ -275,16 +280,20 @@ class Twist(_TwistBase):
         net = self._new_net(rng, prep, restart)
         if self.unit_penalty > 0:      # a gate per unit and the noise level, see _head_objective
             with torch.no_grad():
-                c, fitted = ridge_head(net(prep), prep["y"], self.ridge)
+                g = net(prep)
+                c, fitted = ridge_head(g, prep["y"], self.ridge, prep.get("pairs"))
                 noise = torch.sqrt(torch.mean((prep["y"] - fitted) ** 2))
-                net.log_gate = nn.Parameter(torch.log(self._unit_amplitudes(c).clamp(1e-6, 1e3)))
+                r = self._unit_amplitudes(c, g, prep)
+                net.log_gate = nn.Parameter(torch.log(r.clamp(1e-6, 1e3)))
                 net.log_noise = nn.Parameter(torch.log(noise.clamp(1e-6, 1.0)))
         return net
 
     @staticmethod
-    def _unit_amplitudes(c):
+    def _unit_amplitudes(c, g, prep):
+        """Amplitude of every unit; for differences, that of the changes it makes."""
         a, e = c[1:].chunk(2)
-        return torch.hypot(a, e)
+        r = torch.hypot(a, e)
+        return r if "pairs" not in prep else r * wave_power(design(g, prep["pairs"])).sqrt()
 
     def _head_objective(self, g, net, prep):
         """With unit_penalty, the head minimises rmse + lam * sum_k r_k, r_k the amplitude of
@@ -300,34 +309,39 @@ class Twist(_TwistBase):
         n = len(y)
         lam = self.unit_penalty * math.sqrt(math.log(n / (2 * 0.05)) / n)
         s, w = net.log_noise.exp(), net.log_gate.exp()
-        X, root = design(g)[:, 1:], torch.sqrt(w).repeat(2)
+        X, root = design(g, prep.get("pairs")), torch.sqrt(w).repeat(2)
+        # columns in units of the amplitudes r_k (see _unit_amplitudes)
+        scale = 1.0 if "pairs" not in prep else wave_power(X).sqrt().repeat(2)
+        X = X[:, 1:] / scale
         mean = X.mean(0)
         Z, yc = (X - mean) * root, y - y.mean()
         u = torch.linalg.solve(Z.T @ Z / n + torch.diag(self.ridge * root ** 2 + s * lam), Z.T @ yc / n)
         c = u * root
         mse = torch.mean((yc - Z @ u) ** 2)
         obj = (mse + self.ridge * (c ** 2).sum()) / (2 * s) + s / 2 + lam / 2 * ((u ** 2).sum() + w.sum())
-        return obj, mse, torch.cat([(y.mean() - mean @ c)[None], c])
+        return obj, mse, torch.cat([(y.mean() - mean @ c)[None], c / scale])
 
     def _finish(self, st, prep, polish=True):
         run = super()._finish(st, prep, polish)
         if self.unit_penalty > 0:      # the units that stay on, without the shrinkage
-            on = self._unit_amplitudes(run["coef_std"]) > OFF
+            pairs = prep.get("pairs")
             with torch.no_grad():
                 g = run["net"](prep)
-                c = self._solve_head(g, prep["y"], on)
-                run["mse_std"] = torch.mean((prep["y"] - design(g) @ c) ** 2).item()
+                on = self._unit_amplitudes(run["coef_std"], g, prep) > OFF
+                c = self._solve_head(g, prep["y"], on, pairs)
+                run["mse_std"] = torch.mean((prep["y"] - design(g, pairs) @ c) ** 2).item()
             run["coef_std"] = c
         return run
 
-    def _solve_head(self, g, y, on=None):
+    def _solve_head(self, g, y, on=None, pairs=None):
         """The head for the units that are on; those switched off keep zero coefficients."""
         if on is None:
             if self.unit_penalty == 0:
                 return super()._solve_head(g, y)
-            on = self._unit_amplitudes(self.coef_) > 0
+            a, e = self.coef_[1:].chunk(2)
+            on = torch.hypot(a, e) > 0
         c = torch.zeros(1 + 2 * g.shape[1], dtype=DTYPE)
-        c[torch.cat([torch.ones(1, dtype=torch.bool), on, on])] = ridge_head(g[:, on], y, self.ridge)[0]
+        c[torch.cat([torch.ones(1, dtype=torch.bool), on, on])] = ridge_head(g[:, on], y, self.ridge, pairs)[0]
         return c
 
     def _new_net(self, rng, prep, restart):
@@ -370,10 +384,11 @@ class Twist(_TwistBase):
                 if not self._periodogram_applies(prep):
                     raise ValueError("init='periodogram' needs a time index with at least four distinct "
                                      "times and, with features, two units in every hidden layer")
-                y_start = prep["y"].numpy()
+                y_start, pairs = prep["y"].numpy(), prep.get("pairs")
                 if n_feat > 0:        # frequencies of what the features leave unexplained
-                    y_start = y_start - additive_fit(prep["x"].numpy()[:, 0::2], y_start)
-                y_grid = on_grid(prep["t"].numpy(), y_start)
+                    y_start = y_start - additive_fit(prep["x"].numpy()[:, 0::2], y_start, pairs=pairs)
+                t_start = prep["t"] if pairs is None else prep["t"][pairs[0]]
+                y_grid = on_grid(t_start.numpy(), y_start)
                 pg, bins = periodogram_cycles(y_grid, self._n_time_units(n_feat))
                 n = len(y_grid)
                 if restart > 0:       # jitter by up to half a frequency bin

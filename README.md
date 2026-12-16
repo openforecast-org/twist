@@ -16,7 +16,7 @@ The package uses PyTorch in double precision. It aims to be correct and readable
 ## Install and quick start
 
 ```
-pip install torch numpy matplotlib pytest
+pip install torch numpy greybox matplotlib pytest
 ```
 
 ```python

@@ -175,12 +175,12 @@ class SeasonalTwist(_TwistBase):
         (verification/screening.py). It can miss the best fit when several basins fit almost
         equally well; screen_steps=None finishes every restart. The unfinished
         restarts appear in diagnostics_["restarts"] with finished=False.
-    level : None, 'lowess', 'supsmu' or 'diff'
+    level : 'lowess' (the default), 'supsmu', 'diff' or None
         For y whose level changes over time. A smoother (greybox package): y = level + network.
         y is smoothed, the network is fitted to the rest, y less the network is smoothed, and
         the head is solved once more (no training); forecasts keep the last level. 'diff': the
-        network is fitted to the differences of y, which have to be one time step apart,
-        without a drift.
+        changes of y between observations one time step apart are fitted by the changes of the
+        network; forecasts start from the last observation, without a drift. None: no level.
     span : float or None
         Width of the smoother's window in units of the time index. None: from the longest
         period, as the trend window of R's stl(s.window="periodic") for lowess (the next odd
@@ -192,8 +192,9 @@ class SeasonalTwist(_TwistBase):
     """
 
     def __init__(self, periods=(24,), harmonics=3, cross_terms=(), off_grid=False,
-                 shift_units="period", warp="power", screen_steps=200, n_finish=2, **train_kw):
-        super().__init__(screen_steps=screen_steps, n_finish=n_finish, **train_kw)
+                 shift_units="period", warp="power", screen_steps=200, n_finish=2,
+                 level="lowess", **train_kw):
+        super().__init__(screen_steps=screen_steps, n_finish=n_finish, level=level, **train_kw)
         self.periods = [float(p) for p in periods]
         self.multipliers, self.term_labels = build_multipliers(len(self.periods), harmonics,
                                                                cross_terms)
