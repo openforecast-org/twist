@@ -412,3 +412,93 @@ def test_unit_penalty_arguments():
         Twist(unit_penalty=1.0)
     with pytest.raises(ValueError, match="negative"):
         Twist(unit_penalty=-1.0, optimizer="rprop")
+
+
+# ------------------------------------------------------------ level
+def walk(n=700, seed=0):
+    rng = np.random.default_rng(seed)
+    t = np.arange(float(n))
+    return t, 50 + np.cumsum(0.2 * rng.normal(size=n)) + np.sin(2 * np.pi * t / 24) + 0.2 * rng.normal(size=n)
+
+
+@pytest.mark.parametrize("level", ["lowess", "supsmu", "diff"])
+def test_level_helps_with_a_random_walk_and_survives_get_params(level):
+    if level != "diff":
+        pytest.importorskip("greybox")
+    t, y = walk()
+    kw = dict(hidden=(4,), n_restarts=2, n_steps=300)
+    plain, m = Twist(**kw).fit(t[:600], y[:600], time=0), Twist(level=level, **kw).fit(t[:600], y[:600], time=0)
+    error = lambda m: np.sqrt(np.mean((m.predict(t[600:]) - y[600:]) ** 2))  # noqa: E731
+    assert error(m) < error(plain)
+    inside = m.predict(t[:600])                       # the first observation has no difference
+    np.testing.assert_allclose(np.nanmean((inside - y[:600]) ** 2), m.diagnostics_["mse"], rtol=1e-3)
+    again = Twist(**kw).set_params(m.get_params(), time=0)
+    np.testing.assert_allclose(again.predict(t), m.predict(t), rtol=1e-10)
+    s = SeasonalTwist(periods=[24], harmonics=1, n_restarts=2, n_steps=100, screen_steps=None, level=level)
+    assert error(s.fit(t[:600], y[:600])) < error(plain)
+    s2 = SeasonalTwist(periods=[24], harmonics=1).set_params(s.get_params())
+    np.testing.assert_allclose(s2.predict(t), s.predict(t), rtol=1e-10)
+
+
+def test_level_span_and_flat_forecast():
+    pytest.importorskip("greybox")
+    t, y = walk()
+    kw = dict(hidden=(4,), n_restarts=1, n_steps=50)
+    for level, width in (("lowess", 1.75), ("supsmu", 1.0)):
+        m = Twist(level=level, **kw).fit(t, y, time=0)
+        assert m.level_["span"] == pytest.approx(24 * width, rel=0.02)
+        s = SeasonalTwist(periods=[24, 168], harmonics=1, n_restarts=1, n_steps=20, level=level).fit(t, y)
+        assert s.level_["span"] == 168 * width
+        assert Twist(level=level, span=100, **kw).fit(t, y, time=0).level_["span"] == 100
+        ahead = np.arange(700.0, 900.0)
+        network = m._predict_prepared(m._encode(None, ahead))
+        np.testing.assert_allclose(m.predict(ahead) - network, m.level_["values"][-1])
+        m.refit_head(t, y)
+        assert np.isfinite(m.predict(ahead)).all()
+
+
+def test_differences_have_no_drift_and_need_every_step():
+    t, y = walk()
+    m = Twist(hidden=(4,), n_restarts=1, n_steps=50, level="diff").fit(t, y + 0.5 * t, time=0)
+    order = np.random.default_rng(0).permutation(100)
+    ahead = np.arange(700.0, 800.0)
+    np.testing.assert_allclose(m.predict(ahead[order]), m.predict(ahead)[order])     # any order
+    # on average over the sample the network changes nothing: no drift
+    assert np.mean(m._predict_prepared(m._encode(None, t[1:]))) == pytest.approx(0, abs=1e-8)
+    with pytest.raises(ValueError, match="every time step"):
+        m.predict(ahead[5:])
+    with pytest.raises(ValueError, match="refit_head"):
+        m.refit_head(t, y)
+    gap = np.delete(np.arange(700), 300)              # a missing hour: two differences fewer
+    g = Twist(hidden=(4,), n_restarts=1, n_steps=20, level="diff").fit(t[gap], y[gap], time=0)
+    fitted = g.predict(t[gap])
+    assert np.isnan(fitted[[0, 300]]).all() and np.isnan(fitted).sum() == 2
+
+
+def test_longest_cycle():
+    from twist.level import longest_cycle
+    rng = np.random.default_rng(0)
+    t = np.arange(2000.0)
+    y = np.sin(2 * np.pi * t / 24) + 0.5 * np.sin(2 * np.pi * t / 168) + 0.3 * rng.normal(size=2000)
+    assert longest_cycle(t, y) == pytest.approx(168, rel=0.03)
+    assert longest_cycle(t / 24, y) == pytest.approx(7, rel=0.03)
+    noise = [longest_cycle(t, np.random.default_rng(s).normal(size=2000)) is None for s in range(40)]
+    assert np.mean(noise) > 0.8
+
+
+def test_level_arguments():
+    for cls in (Twist, SeasonalTwist):
+        with pytest.raises(ValueError, match="level"):
+            cls(level="spline")
+        with pytest.raises(ValueError, match="span"):
+            cls(level="lowess", span=0)
+    with pytest.raises(ValueError, match="time index"):
+        Twist(level="diff").fit(np.arange(10.0), np.arange(10.0))
+
+
+def test_longest_cycle_ignores_alternating_observations():
+    from twist.level import longest_cycle
+    t = np.arange(300.0)
+    y = np.random.default_rng(0).normal(size=300)
+    assert longest_cycle(t, 3 * (-1) ** t + y) is None
+    assert longest_cycle(t, 3 * np.sin(np.pi * t / 2 + 1) + y) == pytest.approx(4, rel=0.01)     # quarters

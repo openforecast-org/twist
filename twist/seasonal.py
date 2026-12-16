@@ -174,6 +174,14 @@ class SeasonalTwist(_TwistBase):
         (verification/screening.py). It can miss the best fit when several basins fit almost
         equally well; screen_steps=None finishes every restart. The unfinished
         restarts appear in diagnostics_["restarts"] with finished=False.
+    level : None, 'lowess', 'supsmu' or 'diff'
+        For y whose level changes over time. A smoother (greybox package): y = level + network,
+        fitted by smoothing y, fitting the network to the rest, smoothing y less the network
+        and fitting once more; forecasts keep the last level. 'diff': the network is fitted to
+        the differences of y, which have to be one time step apart, without a drift.
+    span : float or None
+        Width of the smoother's window in units of the time index. None: the longest period,
+        times 1.75 for lowess, which gives less weight to distant points.
     Training parameters (ridge, lr, n_steps, clip, n_restarts, seed, lambda_exponent,
     alias_penalty, fix_exponents, lbfgs, lbfgs_iter) are as for twist.Twist. There is no
     stage 1 here: the exponents and shifts are the only trained parameters (the head is
@@ -241,17 +249,18 @@ class SeasonalTwist(_TwistBase):
                                   or np.asarray(start["N"]).tolist() != self.multipliers):
             raise ValueError("start must have the model's periods and multipliers")
         self._start = start
-        prep = self._prep(t)
-        prep["y"] = self._standardise(y)
-        self._prep_train = prep
-        return self._fit_prepared(prep)
+        t = np.asarray(t, dtype=float).ravel()
+        return self._fit_with_level(lambda i: self._prep(t[i]), t, y)
+
+    def _longest_cycle(self, t, y):
+        return max(self.periods)
 
     def predict(self, t):
-        return self._predict_prepared(self._prep(t))
+        return self._add_level(t, self._predict_prepared(self._prep(t)))
 
     def refit_head(self, t, y):
         """Re-solve c_0, a, e by ridge least squares on (t, y), clocks unchanged."""
-        return self._refit_head_prepared(self._prep(t), y)
+        return self._refit_head_prepared(self._prep(t), self._less_level(t, y))
 
     def hidden_values(self, t=None):
         prep = self._prep_train if t is None else self._prep(t)
@@ -267,6 +276,7 @@ class SeasonalTwist(_TwistBase):
                self._shape_key(net.warp): net.exponents().detach().numpy().copy(),
                "N": net.N.numpy().astype(int)}
         out.update(self._head_dict())
+        out.update(self._level_params())
         return out
 
     def set_params(self, params):
@@ -277,6 +287,7 @@ class SeasonalTwist(_TwistBase):
         self.warp = params.get("warp", "power")
         self.net_ = self._net_from_params(params)
         self._set_head(params)
+        self._set_level(params)
         return self
 
     @staticmethod

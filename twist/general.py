@@ -11,9 +11,9 @@ from torch import nn
 
 from .base import _TwistBase
 from .layers import DTYPE, FirstLayer, PowerLayer, design, get_positivity, ridge_head
+from .level import on_grid
 
 
-MAX_GRID = 2 ** 22  # longest grid for the starting periodogram
 OFF = 1e-3         # a unit with a smaller amplitude (in sds of y) is switched off
 MINUTE = 1e-7      # a starting share or weight that is zero in effect (the maps need > 0)
 
@@ -110,17 +110,6 @@ def periodogram_cycles(y, n_units):
     return k[peaks] * (n - 1) / n, peaks
 
 
-def on_grid(tau, y):
-    """y on a regular grid over the sample with the median gap as its step: the mean of the
-    observations nearest to each grid point, and the mean of y where there are none. Regularly
-    sampled data come back unchanged, in time order."""
-    gaps = np.diff(np.unique(tau))
-    n = min(int(round((tau.max() - tau.min()) / np.median(gaps))) + 1, MAX_GRID)
-    i = np.rint((tau - tau.min()) / (tau.max() - tau.min()) * (n - 1)).astype(int)
-    count = np.bincount(i, minlength=n)
-    return np.where(count > 0, np.bincount(i, weights=y, minlength=n) / np.maximum(count, 1), y.mean())
-
-
 def additive_fit(theta, y, order=3):
     """Least-squares fit of y on cos(k pi theta_f), k = 0..order, for every feature f: a rough
     additive effect of the features (theta: their angles over pi, one column per feature)."""
@@ -171,6 +160,14 @@ class Twist(_TwistBase):
         needed (needs optimizer='rprop'). With 1, a unit stays on if its amplitude is above the
         largest one that a periodogram of white noise would show by chance; 0 (default): no
         penalty. The units that stay are refitted without it.
+    level : None, 'lowess', 'supsmu' or 'diff'
+        For y whose level changes over time. A smoother (greybox package): y = level + network,
+        fitted by smoothing y, fitting the network to the rest, smoothing y less the network
+        and fitting once more; forecasts keep the last level. 'diff': the network is fitted to
+        the differences of y, which have to be one time step apart, without a drift.
+    span : float or None
+        Width of the smoother's window in units of the time index. None: the longest cycle found in y,
+        times 1.75 for lowess, which gives less weight to distant points.
     n_steps, stage1_fraction, clip, n_restarts, seed, alias_penalty,
     lbfgs, lbfgs_iter : training settings, see README.
     """
@@ -446,10 +443,8 @@ class Twist(_TwistBase):
             raise ValueError("no inputs: give features and/or a time column")
         self.features_, self.time_ = features, time
         self._set_scaling(xf, t)
-        prep = self._encode(xf, t)
-        prep["y"] = self._standardise(y)
-        self._prep_train = prep
-        return self._fit_prepared(prep)
+        return self._fit_with_level(lambda i: self._encode(None if xf is None else xf[i],
+                                                           None if t is None else t[i]), t, y)
 
     def _set_scaling(self, xf, t):
         self.x_min_ = self.x_max_ = None
@@ -462,12 +457,12 @@ class Twist(_TwistBase):
 
     def predict(self, X):
         xf, t = self._split(X, self.features_, self.time_)
-        return self._predict_prepared(self._encode(xf, t))
+        return self._add_level(t, self._predict_prepared(self._encode(xf, t)))
 
     def refit_head(self, X, y):
         """Re-solve c_0, a, e by ridge least squares on (X, y), hidden parameters unchanged."""
         xf, t = self._split(X, self.features_, self.time_)
-        return self._refit_head_prepared(self._encode(xf, t), y)
+        return self._refit_head_prepared(self._encode(xf, t), self._less_level(t, y))
 
     def hidden_values(self, X=None):
         """Hidden-layer outputs (list of arrays) on X, or on the training data."""
@@ -496,6 +491,7 @@ class Twist(_TwistBase):
                   "t_hi": None if self.t_min_ is None else self.t_min_ + self.t_range_,
                   "layers": out_layers}
         params.update(self._head_dict())
+        params.update(self._level_params())
         return params
 
     def set_params(self, params, features=None, time=None):
@@ -518,6 +514,7 @@ class Twist(_TwistBase):
         self.time_ = time if time is not None else (F if has_time else None)
         self.net_ = self._net_from_params(params, F, has_time)
         self._set_head(params)
+        self._set_level(params)
         return self
 
     def _net_from_params(self, params, F, has_time):

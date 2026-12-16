@@ -103,6 +103,21 @@ cycles even a small share scrambles the phase. The other units start as in `"spr
   Using the RMSE, not the MSE, makes `lam` free of the noise level. The units that stay on are
   refitted with the ridge alone. Units with the same phase share an amplitude at no extra cost,
   so duplicates stay on. See `verification/switch_off.py`.
+* **Level** (`level`, `span`). With `"lowess"` or `"supsmu"`, `y = level + network`, the level
+  with a coefficient of 1: smooth `y`, fit the network to the rest, smooth `y` less the network,
+  and fit once more from there (one restart; the first fit is in
+  `diagnostics_["first_pass"]`). Outside the sample the level is flat. `lowess` runs without its
+  robust iterations, which would take seasonal peaks for outliers. On a sine, a window of one
+  cycle leaves 45% of it in the level with `lowess` and nothing with `supsmu`; 1.75 cycles leave
+  2% with `lowess`, and forecast better than one cycle in the comparison. `Twist` finds the
+  longest cycle from the periodogram of the differences of `y`; without one, the window is two
+  thirds of the sample. With 1000 hours, a weekly cycle on a random walk was found in 13% of
+  simulated series, so set `span` where the cycle is known.
+  With `"diff"`, the network is fitted to the differences less their mean, and forecasts are the
+  last observation plus the sum of the predicted changes. The features explain the change of `y`
+  by their values, not by their changes, so a feature that acts on the level of `y` makes the
+  forecasts drift away (6 standard deviations in one case). In-sample errors are not comparable
+  between levels: a smoother sees both sides of every observation. See `verification/level.py`.
 * **Training.**
   1. Full-batch Adam with gradient clipping (`lr=0.01`, `n_steps=2000`, `clip=10`). For the
      first `stage1_fraction` (25%) of the steps, exponents and shifts are held fixed.

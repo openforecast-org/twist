@@ -1,3 +1,10 @@
+twist v0.10.0 (Release date: unreleased)
+=======
+
+Changes:
+* `level` in `Twist()` and `SeasonalTwist()`, for `y` whose level changes over time: `"lowess"` or `"supsmu"` (of the greybox package: `pip install twist[level]`) add a smooth level to the network, `"diff"` fits the network to the differences of `y`. The level never enters the clocks, and forecasts keep the last one. The default is `None`, no level. Over seven series and five origins lowess had 19% lower holdout errors on average with a random walk and with Taylor's demand on time alone, but was better at only 3 of 5 origins in each, and a level did harm with most series whose level does not change. Use it only where it is needed.
+* `span`: the width of the smoother's window, in units of the time index. By default it follows the longest cycle: the longest period in `SeasonalTwist()`, the longest cycle found in `y` in `Twist()`. A long cycle on top of a random walk is easily missed, and is then partly taken for the level; set `span` if the longest cycle is known. The window of lowess is 1.75 cycles wide, because with one cycle 45% of the cycle stays in the level; that of supsmu is one cycle wide.
+
 twist v0.9.0 (Release date: unreleased)
 =======
 

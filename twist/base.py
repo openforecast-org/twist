@@ -10,6 +10,7 @@ import numpy as np
 import torch
 
 from .layers import DTYPE, FloorCounter, design, ridge_head
+from .level import LEVELS, WIDTH, differences, longest_cycle, smooth, undo_differences
 
 
 FIRST_STEP = {"adam": 0.01, "rprop": 1e-4}      # default lr
@@ -27,10 +28,16 @@ class _TwistBase:
     def __init__(self, ridge=1e-6, lr=None, n_steps=2000, stage1_fraction=0.25, clip=10.0,
                  n_restarts=20, lambda_exponent=0.0, alias_penalty=0.0, fix_exponents=False,
                  lbfgs=True, lbfgs_iter=200, seed=0, verbose=False,
-                 screen_steps=None, n_finish=2, optimizer="adam"):
+                 screen_steps=None, n_finish=2, optimizer="adam", level=None, span=None):
         if optimizer not in FIRST_STEP:
             raise ValueError("optimizer must be 'adam' or 'rprop'")
+        if level not in LEVELS:
+            raise ValueError("level must be None, 'lowess', 'supsmu' or 'diff'")
+        if span is not None and not span > 0:
+            raise ValueError("span must be positive")
         self.optimizer = optimizer
+        self.level = level
+        self.span = span
         self.ridge = ridge
         self.lr = lr
         self.n_steps = n_steps
@@ -199,6 +206,82 @@ class _TwistBase:
             return before - after
         self._restore(net, saved)
         return 0.0
+
+    # ------------------------------------------------------------ level
+    def _longest_cycle(self, t, y):
+        return longest_cycle(t, y)
+
+    def _fit_with_level(self, encode, t, y):
+        """Fit the network to y less its level; encode(rows) gives the inputs of these rows.
+
+        With a smoother: smooth y, fit; smooth y less the network, fit again from there. The
+        first level still contains a part of the cycles, above all at the end of the sample."""
+        y = np.asarray(y, dtype=float).ravel()
+        self.level_ = None
+        everything = slice(None)
+        if self.level is None:
+            return self._fit_to(encode(everything), y)
+        if t is None:
+            raise ValueError("a level needs a time index")
+        t = np.asarray(t, dtype=float).ravel()
+        if self.level == "diff":
+            rows, change, ts, ys, step = differences(t, y)
+            self._fit_to(encode(rows), change - change.mean())         # no drift: a flat level
+            self.level_ = {"method": "diff", "t": ts, "values": ys, "step": step}
+            return self
+        span = self.span
+        if span is None:
+            cycle = self._longest_cycle(t, y)
+            span = (t.max() - t.min()) * 2 / 3 if cycle is None else WIDTH[self.level] * cycle
+        prep = encode(everything)
+
+        def level_of(z):
+            times, values = smooth(self.level, t, z, span)
+            return {"method": self.level, "span": float(span), "t": times, "values": values}
+        level = level_of(y)
+        self._fit_to(prep, y - np.interp(t, level["t"], level["values"]))
+        first, restart = self.diagnostics_, self.best_restart_
+        level = level_of(y - self._predict_prepared(prep))
+        start, n_restarts = self._start, self.n_restarts
+        try:
+            self._start, self.n_restarts = self.get_params(), 1
+            self._fit_to(prep, y - np.interp(t, level["t"], level["values"]))
+        finally:
+            self._start, self.n_restarts = start, n_restarts
+        self.diagnostics_["first_pass"], self.best_restart_ = first, restart
+        self.level_ = level
+        return self
+
+    def _fit_to(self, prep, y):
+        prep["y"] = self._standardise(y)
+        self._prep_train = prep
+        return self._fit_prepared(prep)
+
+    def _add_level(self, t, fitted):
+        """The level at t (flat outside the sample) plus the network."""
+        level = getattr(self, "level_", None)
+        if level is None:
+            return fitted
+        t = np.asarray(t, dtype=float).ravel()
+        if level["method"] == "diff":
+            return undo_differences(t, fitted, level["t"], level["values"], level["step"])
+        return np.interp(t, level["t"], level["values"]) + fitted
+
+    def _less_level(self, t, y):
+        level = getattr(self, "level_", None)
+        if level is None:
+            return y
+        if level["method"] == "diff":
+            raise ValueError("refit_head is not available with level='diff'")
+        return np.asarray(y, dtype=float).ravel() - np.interp(np.asarray(t, dtype=float).ravel(),
+                                                              level["t"], level["values"])
+
+    def _level_params(self):
+        return {} if getattr(self, "level_", None) is None else {"level": dict(self.level_)}
+
+    def _set_level(self, params):
+        self.level_ = params.get("level")
+        self.level = None if self.level_ is None else self.level_["method"]
 
     # ------------------------------------------------------------ restarts
     def _standardise(self, y):
