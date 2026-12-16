@@ -3,6 +3,7 @@
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
 """Behaviour tests. The recovery tests use the default training settings: they are not
 tuned to pass, and a failure there is a finding about the model or its defaults."""
+import copy
 import math
 
 import numpy as np
@@ -304,3 +305,34 @@ def test_refit_head_on_training_data_reproduces_fit(general, ridge):
     fitted = m.coef_.numpy().copy()
     m.refit_head(X, y)
     np.testing.assert_allclose(m.coef_.numpy(), fitted, rtol=1e-6, atol=1e-6 * y.std())
+
+
+@pytest.mark.parametrize("general", [True, False])
+@pytest.mark.parametrize("lbfgs", [True, False])
+def test_saving_the_best_iterate_into_a_buffer_changes_nothing(general, lbfgs):
+    """Against a deep copy of the whole state at every improvement: the same objective, loss
+    path and coefficients for the same seed. Without the polish the objective returned is the
+    lowest one on the path, so the parameters restored are those of the best step."""
+    rng = np.random.default_rng(4)
+    t = np.arange(240.0)
+    y = np.sin(2 * np.pi * t / 24) + 0.2 * rng.normal(size=240)
+    base = Twist if general else SeasonalTwist
+
+    class DeepCopy(base):
+        @staticmethod
+        def _save(net, into=None):
+            return copy.deepcopy(net.state_dict())
+
+        @staticmethod
+        def _restore(net, saved):
+            net.load_state_dict(saved)
+
+    kw = dict(n_restarts=2, n_steps=150, lr=0.05, lbfgs=lbfgs, seed=1, screen_steps=None)
+    kw.update(dict(hidden=(4, 2)) if general else dict(periods=[24], harmonics=2))
+    new, old = (cls(**kw).fit(t, y, **({"time": 0} if general else {})) for cls in (base, DeepCopy))
+    for a, b in zip(new.diagnostics_["restarts"], old.diagnostics_["restarts"]):
+        assert a["objective"] == b["objective"]
+        np.testing.assert_array_equal(a["loss_path"], b["loss_path"])
+        if not lbfgs:
+            assert a["objective"] == pytest.approx(min(a["loss_path"]), rel=1e-9)
+    np.testing.assert_array_equal(new.coef_.numpy(), old.coef_.numpy())

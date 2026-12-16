@@ -4,7 +4,6 @@
 """Training shared by both TWIST models: standardised y, two-stage Adam, L-BFGS polish,
 restarts and diagnostics."""
 
-import copy
 import math
 
 import numpy as np
@@ -70,6 +69,23 @@ class _TwistBase:
         return obj, mse, c
 
     # ------------------------------------------------------------ one restart
+    @staticmethod
+    @torch.no_grad()
+    def _save(net, into=None):
+        """Copy of the parameters, written over the copy `into` if given. The buffers of a
+        network never change in training."""
+        if into is None:
+            return [p.detach().clone() for p in net.parameters()]
+        for kept, p in zip(into, net.parameters()):
+            kept.copy_(p)
+        return into
+
+    @staticmethod
+    @torch.no_grad()
+    def _restore(net, saved):
+        for p, kept in zip(net.parameters(), saved):
+            p.copy_(kept)
+
     def _train_one(self, net, prep):
         """A complete run: all Adam steps, then the L-BFGS polish."""
         st = self._start_training(net)
@@ -103,7 +119,7 @@ class _TwistBase:
             st["path_mse"].append(mse.item())
             st["path_obj"].append(obj.item())
             if obj.item() < st["best"][0]:   # keep the best iterate, not the last one
-                st["best"] = (obj.item(), copy.deepcopy(net.state_dict()))
+                st["best"] = (obj.item(), self._save(net, st["best"][1]))
             obj.backward()
             if st["step"] < st["stage1_steps"]:   # stage 1: exponents and shifts held fixed
                 for p in params:
@@ -122,7 +138,7 @@ class _TwistBase:
         """Best iterate, L-BFGS polish (if polish) and the final objective."""
         net, params = st["net"], st["params"]
         if st["best"][1] is not None:
-            net.load_state_dict(st["best"][1])
+            self._restore(net, st["best"][1])
         before_polish = self._restart_summary(net)       # state after Adam, for diagnostics
         lbfgs_gain = self._polish(net, prep, params) if polish and self.lbfgs and params else 0.0
         with torch.set_grad_enabled(self.alias_penalty > 0):   # the alias term needs dg/dt
@@ -139,7 +155,7 @@ class _TwistBase:
             return self._objective(net, prep)[0]
         with torch.set_grad_enabled(self.alias_penalty > 0):
             before = value().item()
-        saved = copy.deepcopy(net.state_dict())
+        saved = self._save(net)
         opt = torch.optim.LBFGS(params, lr=1.0, max_iter=self.lbfgs_iter, history_size=20,
                                 line_search_fn="strong_wolfe", tolerance_grad=1e-12,
                                 tolerance_change=1e-15)
@@ -157,7 +173,7 @@ class _TwistBase:
             after = math.nan
         if np.isfinite(after) and after < before:
             return before - after
-        net.load_state_dict(saved)
+        self._restore(net, saved)
         return 0.0
 
     # ------------------------------------------------------------ restarts

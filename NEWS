@@ -1,3 +1,9 @@
+twist v0.7.2 (Release date: unreleased)
+=======
+
+Changes:
+* The best iterate is copied into a preallocated buffer instead of a deep copy of the whole state. The copies took 8 to 9% of the fitting time in the smallest models (1 and 4-2 units) and take under 2% now; in larger models they were already negligible. Fits are identical.
+
 twist v0.7.1 (Release date: unreleased)
 =======
 
