@@ -10,10 +10,11 @@ import torch
 from torch import nn
 
 from .base import _TwistBase
-from .layers import DTYPE, FirstLayer, PowerLayer, get_positivity
+from .layers import DTYPE, FirstLayer, PowerLayer, design, get_positivity, ridge_head
 
 
 MAX_GRID = 2 ** 22  # longest grid for the starting periodogram
+OFF = 1e-3         # a unit with a smaller amplitude (in sds of y) is switched off
 MINUTE = 1e-7      # a starting share or weight that is zero in effect (the maps need > 0)
 
 
@@ -81,6 +82,9 @@ class TwistNet(nn.Module):
             bound(first.raw_s, first.pos, 1e-4, 10.0)
         for layer in self.layers[1:]:
             bound(layer.raw_w, layer.pos, 1e-9, 1e3)
+        if hasattr(self, "log_gate"):
+            self.log_gate.clamp_(math.log(1e-9), math.log(1e3))
+            self.log_noise.clamp_(math.log(1e-6), 0.0)
 
     def exponent_params(self):
         return [p for layer in self.layers for p in layer.exponent_params()]
@@ -162,14 +166,24 @@ class Twist(_TwistBase):
         the parameters within wide limits. It fits more closely, and overfits more easily.
     lr : float or None
         Adam's learning rate (default 0.01) or Rprop's first step (default 1e-4).
+    unit_penalty : float
+        Penalty on the amplitude of every unit, which switches off the units that are not
+        needed (needs optimizer='rprop'). With 1, a unit stays on if its amplitude is above the
+        largest one that a periodogram of white noise would show by chance; 0 (default): no
+        penalty. The units that stay are refitted without it.
     n_steps, stage1_fraction, clip, n_restarts, seed, alias_penalty,
     lbfgs, lbfgs_iter : training settings, see README.
     """
 
     def __init__(self, hidden=(16, 8), sharing=None, positivity="exp", eps=0.01, init="auto",
                  max_cycles=10.0, init_shift=0.02, lambda_mu=0.0, lambda_dev=0.0,
-                 floor=1e-300, ridge=1e-4, **train_kw):
+                 floor=1e-300, ridge=1e-4, unit_penalty=0.0, **train_kw):
         super().__init__(ridge=ridge, **train_kw)
+        if unit_penalty < 0:
+            raise ValueError("unit_penalty must not be negative")
+        if unit_penalty > 0 and self.optimizer != "rprop":
+            raise ValueError("unit_penalty needs optimizer='rprop'")
+        self.unit_penalty = unit_penalty
         self.hidden = tuple(int(h) for h in hidden)
         self.sharing = list(sharing) if sharing is not None else None
         self._check_sharing()
@@ -261,6 +275,65 @@ class Twist(_TwistBase):
         return min(self.hidden) // 2 if n_feat > 0 else min(self.hidden)
 
     def _build(self, rng, prep, restart=0):
+        net = self._new_net(rng, prep, restart)
+        if self.unit_penalty > 0:      # a gate per unit and the noise level, see _head_objective
+            with torch.no_grad():
+                c, fitted = ridge_head(net(prep), prep["y"], self.ridge)
+                noise = torch.sqrt(torch.mean((prep["y"] - fitted) ** 2))
+                net.log_gate = nn.Parameter(torch.log(self._unit_amplitudes(c).clamp(1e-6, 1e3)))
+                net.log_noise = nn.Parameter(torch.log(noise.clamp(1e-6, 1.0)))
+        return net
+
+    @staticmethod
+    def _unit_amplitudes(c):
+        a, e = c[1:].chunk(2)
+        return torch.hypot(a, e)
+
+    def _head_objective(self, g, net, prep):
+        """With unit_penalty, the head minimises rmse + lam * sum_k r_k, r_k the amplitude of
+        unit k (a square-root group lasso, whose lam does not depend on the noise level; the
+        ridge aside). It is written as the minimum over the noise level s and gates w_k of
+            (mse + ridge * sum r_k^2) / (2 s) + s / 2 + lam / 2 * sum(r_k^2 / w_k + w_k),
+        which is smooth and leaves a ridge problem for the coefficients.
+        lam: for white noise with sd s, P(r > 2 s lam) = exp(-n lam^2) at one frequency, so over
+        n / 2 of them a noise peak passes with a chance of at most 5%."""
+        if self.unit_penalty == 0:
+            return super()._head_objective(g, net, prep)
+        y = prep["y"]
+        n = len(y)
+        lam = self.unit_penalty * math.sqrt(math.log(n / (2 * 0.05)) / n)
+        s, w = net.log_noise.exp(), net.log_gate.exp()
+        X, root = design(g)[:, 1:], torch.sqrt(w).repeat(2)
+        mean = X.mean(0)
+        Z, yc = (X - mean) * root, y - y.mean()
+        u = torch.linalg.solve(Z.T @ Z / n + torch.diag(self.ridge * root ** 2 + s * lam), Z.T @ yc / n)
+        c = u * root
+        mse = torch.mean((yc - Z @ u) ** 2)
+        obj = (mse + self.ridge * (c ** 2).sum()) / (2 * s) + s / 2 + lam / 2 * ((u ** 2).sum() + w.sum())
+        return obj, mse, torch.cat([(y.mean() - mean @ c)[None], c])
+
+    def _finish(self, st, prep, polish=True):
+        run = super()._finish(st, prep, polish)
+        if self.unit_penalty > 0:      # the units that stay on, without the shrinkage
+            on = self._unit_amplitudes(run["coef_std"]) > OFF
+            with torch.no_grad():
+                g = run["net"](prep)
+                c = self._solve_head(g, prep["y"], on)
+                run["mse_std"] = torch.mean((prep["y"] - design(g) @ c) ** 2).item()
+            run["coef_std"] = c
+        return run
+
+    def _solve_head(self, g, y, on=None):
+        """The head for the units that are on; those switched off keep zero coefficients."""
+        if on is None:
+            if self.unit_penalty == 0:
+                return super()._solve_head(g, y)
+            on = self._unit_amplitudes(self.coef_) > 0
+        c = torch.zeros(1 + 2 * g.shape[1], dtype=DTYPE)
+        c[torch.cat([torch.ones(1, dtype=torch.bool), on, on])] = ridge_head(g[:, on], y, self.ridge)[0]
+        return c
+
+    def _new_net(self, rng, prep, restart):
         if getattr(self, "_start", None) is not None:
             self.init_used_ = "start"
             return self._net_from_params(self._start, prep["x"].shape[1] // 2, "t" in prep)
@@ -487,6 +560,7 @@ class Twist(_TwistBase):
         out = self.get_params()
         out["exponents"] = [l["d"] for l in out["layers"]]
         out["sharing"] = self.sharing
+        out["units_on"] = np.hypot(out["a"], out["e"]) > 0
         out["init_used"] = getattr(self, "init_used_", None)
         if out["layers"][0]["s"] is not None:
             out["shifts_original_units"] = out["layers"][0]["s"] * self.t_range_

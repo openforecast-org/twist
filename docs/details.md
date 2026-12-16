@@ -94,6 +94,15 @@ cycles even a small share scrambles the phase. The other units start as in `"spr
   log-exponent (`lambda_exponent`, default 0), the layer ridges above, and an aliasing penalty
   (`alias_penalty`). Because `y` is standardised, penalty weights do not depend on its units.
   Predictions and `diagnostics_["mse"]` are in the original units.
+* **Switching units off** (`unit_penalty`, in `Twist` with Rprop). The objective becomes
+  `rmse + lam * sum_k r_k`, with `r_k` the amplitude of unit k and
+  `lam = unit_penalty * sqrt(log(n / 0.1) / n)`. In white noise with standard deviation s, a
+  given frequency has an amplitude above `2 s lam` with probability `exp(-n lam^2)` (for
+  `unit_penalty=1`, 0.1 / n), so over the n / 2 frequencies noise passes with a chance of at
+  most 5%. Autocorrelated errors, and the search over exponents and shifts, make it more likely.
+  Using the RMSE, not the MSE, makes `lam` free of the noise level. The units that stay on are
+  refitted with the ridge alone. Units with the same phase share an amplitude at no extra cost,
+  so duplicates stay on. See `verification/switch_off.py`.
 * **Training.**
   1. Full-batch Adam with gradient clipping (`lr=0.01`, `n_steps=2000`, `clip=10`). For the
      first `stage1_fraction` (25%) of the steps, exponents and shifts are held fixed.

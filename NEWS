@@ -1,3 +1,10 @@
+twist v0.9.0 (Release date: unreleased)
+=======
+
+Changes:
+* `unit_penalty=1` in `Twist()` (with `optimizer="rprop"`) penalises the amplitude of every unit, so that units which do not beat the largest chance peak of a periodogram of white noise switch off. The rest are refitted without the penalty. The noise level need not be known. The default is 0, no penalty. With one layer of 16 units, the holdout error over eight series and five origins was 26% lower on average than that of the default model, and at most 4% higher on any series. A network of the best size, chosen with hindsight, was still about twice as good on two short, smooth series. Identical units share one amplitude at no cost, so more of them stay on than are needed.
+* `report()` has `units_on`, the units with non-zero head coefficients.
+
 twist v0.8.0 (Release date: unreleased)
 =======
 

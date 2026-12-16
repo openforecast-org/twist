@@ -370,3 +370,45 @@ def test_rprop_limits_leave_fixed_exponents_alone():
     t = np.arange(200.0)
     m = Twist(hidden=(3, 2), n_restarts=1, n_steps=30, optimizer="rprop", fix_exponents=[1]).fit(t, np.sin(t / 6), time=0)
     np.testing.assert_array_equal(m.get_params()["layers"][1]["d"], [1.0, 1.0])
+
+
+def test_unit_penalty_switches_off_the_units_that_are_not_needed():
+    rng = np.random.default_rng(0)
+    t = np.arange(400.0)
+    y = np.sin(2 * np.pi * t / 25) + 0.3 * rng.normal(size=400)
+    kw = dict(hidden=(8,), n_restarts=2, n_steps=800, optimizer="rprop")
+    plain, m = Twist(**kw).fit(t[:300], y[:300], time=0), Twist(unit_penalty=1.0, **kw).fit(t[:300], y[:300], time=0)
+    on = m.report()["units_on"]
+    assert plain.report()["units_on"].all() and 1 <= on.sum() < 8
+    truth = np.sin(2 * np.pi * t[300:] / 25)
+    assert np.mean((m.predict(t[300:]) - truth) ** 2) < np.mean((plain.predict(t[300:]) - truth) ** 2)
+    # the reported error is that of the returned fit, and a refit on the same data changes nothing
+    c = m.coef_.clone()
+    np.testing.assert_allclose(np.mean((y[:300] - m.predict(t[:300])) ** 2), m.diagnostics_["mse"], rtol=1e-10)
+    m.refit_head(t[:300], y[:300])
+    np.testing.assert_allclose(m.coef_, c, rtol=1e-6, atol=1e-10)
+    assert np.array_equal(m.report()["units_on"], on)
+
+
+def test_unit_penalty_objective_is_rmse_plus_the_sum_of_amplitudes():
+    """At the best gates and noise level the objective is rmse + lam * sum of amplitudes."""
+    t = np.arange(200.0)
+    y = np.sin(t / 5) + 0.2 * np.random.default_rng(1).normal(size=200)
+    m = Twist(hidden=(3,), n_restarts=1, n_steps=1, ridge=0.0, optimizer="rprop", unit_penalty=1.0).fit(t, y, time=0)
+    prep, net = m._prep_train, m.net_
+    with torch.no_grad():
+        g = net(prep)
+        for _ in range(3000):      # alternate: coefficients, then gates and noise level
+            obj, mse, c = m._head_objective(g, net, prep)
+            net.log_gate.copy_(torch.log(m._unit_amplitudes(c).clamp(min=1e-12)))
+            net.log_noise.copy_(0.5 * torch.log(mse))
+    lam = np.sqrt(np.log(200 / 0.1) / 200)
+    expected = float(torch.sqrt(mse) + lam * m._unit_amplitudes(c).sum())
+    assert float(obj) == pytest.approx(expected, rel=1e-6)
+
+
+def test_unit_penalty_arguments():
+    with pytest.raises(ValueError, match="rprop"):
+        Twist(unit_penalty=1.0)
+    with pytest.raises(ValueError, match="negative"):
+        Twist(unit_penalty=-1.0, optimizer="rprop")

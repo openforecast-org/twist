@@ -60,12 +60,16 @@ class _TwistBase:
     def _extra_penalty(self, net):
         return torch.zeros((), dtype=DTYPE)
 
-    def _objective(self, net, prep):
-        """Objective on standardised y: MSE + penalties. Returns (objective, mse, coef)."""
-        g = net(prep)
+    def _head_objective(self, g, net, prep):
+        """Solve the head for the phases g. Returns (its objective, mse, coef)."""
         c, fitted = ridge_head(g, prep["y"], self.ridge)
         mse = torch.mean((prep["y"] - fitted) ** 2)
-        obj = mse + self._extra_penalty(net)
+        return mse, mse, c
+
+    def _objective(self, net, prep):
+        """Objective on standardised y: MSE + penalties. Returns (objective, mse, coef)."""
+        obj, mse, c = self._head_objective(net(prep), net, prep)
+        obj = obj + self._extra_penalty(net)
         if self.lambda_exponent > 0:
             obj = obj + self.lambda_exponent * (net.log_exponents_all() ** 2).sum()
         if self.alias_penalty > 0:
@@ -280,6 +284,9 @@ class _TwistBase:
         with torch.no_grad():
             return (design(self.net_(prep)) @ self.coef_).numpy()
 
+    def _solve_head(self, g, y):
+        return ridge_head(g, y, self.ridge)[0]
+
     def _refit_head_prepared(self, prep, y):
         """Re-solve the head for the current hidden parameters on (inputs, y).
 
@@ -290,7 +297,7 @@ class _TwistBase:
         y = np.asarray(y, dtype=float).ravel()
         mean, sd = float(y.mean()), float(y.std()) or 1.0
         with torch.no_grad():
-            c, _ = ridge_head(self.net_(prep), torch.tensor((y - mean) / sd, dtype=DTYPE), self.ridge)
+            c = self._solve_head(self.net_(prep), torch.tensor((y - mean) / sd, dtype=DTYPE))
             c = c * sd
             c[0] += mean
         self.coef_ = c
