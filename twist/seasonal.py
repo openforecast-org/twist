@@ -12,6 +12,7 @@ from torch import nn
 
 from .base import _TwistBase
 from .layers import DTYPE, TWO_PI
+from .level import WIDTH, stl_window
 
 
 def _warp(u, d):
@@ -175,13 +176,15 @@ class SeasonalTwist(_TwistBase):
         equally well; screen_steps=None finishes every restart. The unfinished
         restarts appear in diagnostics_["restarts"] with finished=False.
     level : None, 'lowess', 'supsmu' or 'diff'
-        For y whose level changes over time. A smoother (greybox package): y = level + network,
-        fitted by smoothing y, fitting the network to the rest, smoothing y less the network
-        and fitting once more; forecasts keep the last level. 'diff': the network is fitted to
-        the differences of y, which have to be one time step apart, without a drift.
+        For y whose level changes over time. A smoother (greybox package): y = level + network.
+        y is smoothed, the network is fitted to the rest, y less the network is smoothed, and
+        the head is solved once more (no training); forecasts keep the last level. 'diff': the
+        network is fitted to the differences of y, which have to be one time step apart,
+        without a drift.
     span : float or None
-        Width of the smoother's window in units of the time index. None: the longest period,
-        times 1.75 for lowess, which gives less weight to distant points.
+        Width of the smoother's window in units of the time index. None: from the longest
+        period, as the trend window of R's stl(s.window="periodic") for lowess (the next odd
+        number of observations from 1.5 periods), and one period for supsmu.
     Training parameters (ridge, lr, n_steps, clip, n_restarts, seed, lambda_exponent,
     alias_penalty, fix_exponents, lbfgs, lbfgs_iter) are as for twist.Twist. There is no
     stage 1 here: the exponents and shifts are the only trained parameters (the head is
@@ -252,8 +255,14 @@ class SeasonalTwist(_TwistBase):
         t = np.asarray(t, dtype=float).ravel()
         return self._fit_with_level(lambda i: self._prep(t[i]), t, y)
 
-    def _longest_cycle(self, t, y):
-        return max(self.periods)
+    _fit_again = False     # no better than solving the head again (verification/seasonal_level.py)
+
+    def _default_span(self, t, y):
+        longest = max(self.periods)
+        if self.level == "supsmu":
+            return WIDTH["supsmu"] * longest
+        step = float(np.median(np.diff(np.unique(t))))
+        return stl_window(longest / step, len(t)) * step
 
     def predict(self, t):
         return self._add_level(t, self._predict_prepared(self._prep(t)))

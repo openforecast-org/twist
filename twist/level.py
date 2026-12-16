@@ -53,6 +53,13 @@ def longest_cycle(t, y, min_cycles=3, min_period=3.5, chance=0.002):
     return None
 
 
+def stl_window(period, n):
+    """The trend window, in observations, of R's stl(s.window="periodic"): the next odd number
+    from 1.5 periods (a little more for small n)."""
+    window = max(3, math.ceil(1.5 * period / (1 - 1.5 / (10 * n + 1))))
+    return window + 1 - window % 2
+
+
 def smooth(method, t, y, span):
     """The level at the sorted distinct times: (times, level). span: width in units of t."""
     try:

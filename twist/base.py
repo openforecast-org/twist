@@ -208,14 +208,18 @@ class _TwistBase:
         return 0.0
 
     # ------------------------------------------------------------ level
-    def _longest_cycle(self, t, y):
-        return longest_cycle(t, y)
+    _fit_again = True      # train the network again after the second smoothing
+
+    def _default_span(self, t, y):
+        cycle = longest_cycle(t, y)
+        return (t.max() - t.min()) * 2 / 3 if cycle is None else WIDTH[self.level] * cycle
 
     def _fit_with_level(self, encode, t, y):
         """Fit the network to y less its level; encode(rows) gives the inputs of these rows.
 
-        With a smoother: smooth y, fit; smooth y less the network, fit again from there. The
-        first level still contains a part of the cycles, above all at the end of the sample."""
+        With a smoother: smooth y, fit; smooth y less the network, and fit again from there, or
+        only solve the head again if not _fit_again. The first level still contains a part of
+        the cycles, above all at the end of the sample."""
         y = np.asarray(y, dtype=float).ravel()
         self.level_ = None
         everything = slice(None)
@@ -229,10 +233,7 @@ class _TwistBase:
             self._fit_to(encode(rows), change - change.mean())         # no drift: a flat level
             self.level_ = {"method": "diff", "t": ts, "values": ys, "step": step}
             return self
-        span = self.span
-        if span is None:
-            cycle = self._longest_cycle(t, y)
-            span = (t.max() - t.min()) * 2 / 3 if cycle is None else WIDTH[self.level] * cycle
+        span = self._default_span(t, y) if self.span is None else self.span
         prep = encode(everything)
 
         def level_of(z):
@@ -242,6 +243,12 @@ class _TwistBase:
         self._fit_to(prep, y - np.interp(t, level["t"], level["values"]))
         first, restart = self.diagnostics_, self.best_restart_
         level = level_of(y - self._predict_prepared(prep))
+        if not self._fit_again:
+            rest = y - np.interp(t, level["t"], level["values"])
+            self._refit_head_prepared(prep, rest)
+            self.diagnostics_["mse"] = float(np.mean((rest - self._predict_prepared(prep)) ** 2))
+            self.level_ = level
+            return self
         start, n_restarts = self._start, self.n_restarts
         try:
             self._start, self.n_restarts = self.get_params(), 1

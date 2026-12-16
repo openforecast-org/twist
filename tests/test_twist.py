@@ -448,7 +448,11 @@ def test_level_span_and_flat_forecast():
         m = Twist(level=level, **kw).fit(t, y, time=0)
         assert m.level_["span"] == pytest.approx(24 * width, rel=0.02)
         s = SeasonalTwist(periods=[24, 168], harmonics=1, n_restarts=1, n_steps=20, level=level).fit(t, y)
-        assert s.level_["span"] == 168 * width
+        assert s.level_["span"] == (253 if level == "lowess" else 168)
+        rest = y - np.interp(t, s.level_["t"], s.level_["values"])
+        assert s.diagnostics_["mse"] == pytest.approx(np.mean((y - s.predict(t)) ** 2))
+        c = s.coef_.clone()                           # the head is solved for the final level
+        np.testing.assert_allclose(s._refit_head_prepared(s._prep_train, rest).coef_, c, rtol=1e-8, atol=1e-10)
         assert Twist(level=level, span=100, **kw).fit(t, y, time=0).level_["span"] == 100
         ahead = np.arange(700.0, 900.0)
         network = m._predict_prepared(m._encode(None, ahead))
@@ -502,3 +506,9 @@ def test_longest_cycle_ignores_alternating_observations():
     y = np.random.default_rng(0).normal(size=300)
     assert longest_cycle(t, 3 * (-1) ** t + y) is None
     assert longest_cycle(t, 3 * np.sin(np.pi * t / 2 + 1) + y) == pytest.approx(4, rel=0.01)     # quarters
+
+
+def test_stl_window_is_that_of_r():
+    from twist.level import stl_window
+    # R: stl(x, "periodic")$win["t"] for these frequencies, n = 1000
+    assert [stl_window(p, 1000) for p in (4, 7, 12, 14, 24, 168)] == [7, 11, 19, 23, 37, 253]

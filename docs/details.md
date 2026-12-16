@@ -118,6 +118,10 @@ cycles even a small share scrambles the phase. The other units start as in `"spr
   by their values, not by their changes, so a feature that acts on the level of `y` makes the
   forecasts drift away (6 standard deviations in one case). In-sample errors are not comparable
   between levels: a smoother sees both sides of every observation. See `verification/level.py`.
+  `SeasonalTwist` knows its longest period m, so nothing has to be found: the window of `lowess`
+  is that of the trend in R's `stl(s.window="periodic")`, the next odd number from 1.5 m, and
+  that of `supsmu` is m. The network is trained once; after the second smoothing only the head
+  is solved again, which was as good as training again. See `verification/seasonal_level.py`.
 * **Training.**
   1. Full-batch Adam with gradient clipping (`lr=0.01`, `n_steps=2000`, `clip=10`). For the
      first `stage1_fraction` (25%) of the steps, exponents and shifts are held fixed.
