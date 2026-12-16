@@ -119,7 +119,7 @@ cycles even a small share scrambles the phase. The other units start as in `"spr
   (0.037 for m = 168), so the ridge and `unit_penalty` act on the amplitude of the changes a
   unit makes; otherwise they would shrink slow cycles far more than fast ones.
   Differences suit short horizons: forecasts start from a single observation with its noise, and
-  a small error in the slope of a slow unit adds up over the horizon. In the comparisons they
+  an error in the slope of a slow unit would add up over the horizon (not tested). In the comparisons they
   were worse on average than lowess, and than no level in `Twist`.
   In-sample errors are not comparable
   between levels: a smoother sees both sides of every observation. See `verification/level.py`.
