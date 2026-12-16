@@ -62,6 +62,26 @@ class TwistNet(nn.Module):
         for layer in self.layers:
             layer.project_()
 
+    @torch.no_grad()
+    def limit_(self, n):
+        """Limits that no sensible fit on n observations needs to cross: exponents in [0.1, 10],
+        shifts in [1e-4, 10], mixing weights from 1e-9, weights in [1e-9, 1e3] and amplitudes
+        in [1e-3, 2 pi n], far above the fastest visible cycle."""
+        def bound(raw, pos, low, high):
+            raw.copy_(pos.inverse(pos(raw).clamp(low, high)))
+        low, high = math.log(0.1), math.log(10.0)
+        for layer in self.layers:
+            if layer.mu.requires_grad:                 # not held fixed
+                layer.mu.clamp_(low, high)
+                layer.dev.copy_((layer.mu + layer.dev).clamp(low, high) - layer.mu)
+        first = self.layers[0]
+        first.raw_p.copy_(first.pos.inverse(first.mixing().clamp(min=1e-9)))
+        bound(first.raw_A, first.pos, 1e-3, 2 * math.pi * n)
+        if first.time_input:
+            bound(first.raw_s, first.pos, 1e-4, 10.0)
+        for layer in self.layers[1:]:
+            bound(layer.raw_w, layer.pos, 1e-9, 1e3)
+
     def exponent_params(self):
         return [p for layer in self.layers for p in layer.exponent_params()]
 
@@ -137,7 +157,12 @@ class Twist(_TwistBase):
         layer (True), none (False), or the listed hidden layers, e.g. [1].
     ridge : float
         Ridge on the head coefficients (y standardised).
-    lr, n_steps, stage1_fraction, clip, n_restarts, seed, alias_penalty,
+    optimizer : 'adam' or 'rprop'
+        Rprop steps by the signs of the gradients, with a step size per parameter, and keeps
+        the parameters within wide limits. It fits more closely, and overfits more easily.
+    lr : float or None
+        Adam's learning rate (default 0.01) or Rprop's first step (default 1e-4).
+    n_steps, stage1_fraction, clip, n_restarts, seed, alias_penalty,
     lbfgs, lbfgs_iter : training settings, see README.
     """
 

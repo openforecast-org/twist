@@ -96,6 +96,9 @@ class SeasonalNet(nn.Module):
     def project_(self):
         pass
 
+    def limit_(self, n):
+        pass                           # u^d <= 1 whatever d is
+
     def exponent_params(self):
         return [self.delta]
 

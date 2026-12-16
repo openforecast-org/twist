@@ -99,6 +99,11 @@ cycles even a small share scrambles the phase. The other units start as in `"spr
      first `stage1_fraction` (25%) of the steps, exponents and shifts are held fixed.
      `SeasonalTwist` has no stage 1: its only trained parameters are the exponents and
      shifts, so all of its steps are active.
+     `optimizer="rprop"` replaces Adam by Rprop (first step `lr=1e-4`), which steps by the signs
+     of the gradients with a step size per parameter and keeps the parameters of `Twist` within
+     wide limits. It trains much better with fast cycles, where Adam's steps are too large, but
+     with 16-8 units it overfits: lower in-sample errors in all nine test cases and holdout
+     errors 43% higher over five origins (branch `optimiser-steps`).
   2. An L-BFGS polish (`lbfgs=True`, `lbfgs_iter=200`), kept only if the objective improves.
 * **Restart screening** (`SeasonalTwist`). All restarts run for `screen_steps=200` Adam steps,
   then only the `n_finish=2` with the lowest objective are finished. From the same 20 starts

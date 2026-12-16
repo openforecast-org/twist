@@ -1,3 +1,10 @@
+twist v0.8.0 (Release date: unreleased)
+=======
+
+Changes:
+* `optimizer="rprop"` in both models trains with Rprop instead of Adam, which stays the default. Rprop takes a step size per parameter from the signs of the gradients, and in `Twist()` the parameters are kept within wide limits (exponents between 0.1 and 10), without which it could forecast NaN. It fits `Twist()` more closely, in particular with fast cycles, but with the default network it overfits: the holdout error was 43% higher over nine cases and five origins. In `SeasonalTwist()` it makes little difference.
+* `lr=None` (the default) means 0.01 for Adam, as before, and a first step of 1e-4 for Rprop.
+
 twist v0.7.2 (Release date: unreleased)
 =======
 

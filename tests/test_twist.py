@@ -336,3 +336,37 @@ def test_saving_the_best_iterate_into_a_buffer_changes_nothing(general, lbfgs):
         if not lbfgs:
             assert a["objective"] == pytest.approx(min(a["loss_path"]), rel=1e-9)
     np.testing.assert_array_equal(new.coef_.numpy(), old.coef_.numpy())
+
+
+@pytest.mark.parametrize("positivity", ["exp", "softplus"])
+def test_rprop_fits_more_closely_and_keeps_parameters_within_limits(positivity):
+    """Fast cycle next to features, where Adam's steps are too large for the fast units."""
+    rng = np.random.default_rng(5)
+    t, x = np.arange(600.0), rng.uniform(-1, 1, 600)
+    y = np.sin(2 * np.pi * t / 12) + 0.5 * x + 0.2 * rng.normal(size=600)
+    X = np.column_stack([x, t])
+    kw = dict(hidden=(8, 4), n_restarts=2, n_steps=400, lbfgs=False, positivity=positivity)
+    adam, rprop = (Twist(optimizer=o, **kw).fit(X[:500], y[:500], time=1) for o in ("adam", "rprop"))
+    assert rprop.diagnostics_["mse"] < adam.diagnostics_["mse"]
+    for run in rprop.runs_:
+        for layer in run["net"].layers:
+            d = layer.exponents().detach().numpy()
+            assert np.all((d > 0.0999) & (d < 10.001))
+        s = run["net"].layers[0].shifts().detach().numpy()
+        assert np.all((s > 0.99e-4) & (s < 10.001))
+    assert np.isfinite(rprop.predict(X)).all()
+
+
+def test_rprop_in_the_seasonal_model_and_optimizer_names():
+    t = np.arange(24 * 20.0)
+    y = np.sin(2 * np.pi * (((t + 3) % 24) / 24) ** 1.6)
+    m = SeasonalTwist(periods=[24], harmonics=1, n_restarts=10, n_steps=400, optimizer="rprop").fit(t, y)
+    assert m.diagnostics_["mse"] < 1e-8 * np.var(y)
+    with pytest.raises(ValueError, match="optimizer"):
+        Twist(optimizer="sgd")
+
+
+def test_rprop_limits_leave_fixed_exponents_alone():
+    t = np.arange(200.0)
+    m = Twist(hidden=(3, 2), n_restarts=1, n_steps=30, optimizer="rprop", fix_exponents=[1]).fit(t, np.sin(t / 6), time=0)
+    np.testing.assert_array_equal(m.get_params()["layers"][1]["d"], [1.0, 1.0])

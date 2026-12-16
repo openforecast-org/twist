@@ -12,6 +12,9 @@ import torch
 from .layers import DTYPE, FloorCounter, design, ridge_head
 
 
+FIRST_STEP = {"adam": 0.01, "rprop": 1e-4}      # default lr
+
+
 class _TwistBase:
     """Subclasses provide:
         _build(rng, prep, restart) -> network with forward(prep) -> phases (n, K),
@@ -21,10 +24,13 @@ class _TwistBase:
         _restart_summary(net) -> dict
     """
 
-    def __init__(self, ridge=1e-6, lr=0.01, n_steps=2000, stage1_fraction=0.25, clip=10.0,
+    def __init__(self, ridge=1e-6, lr=None, n_steps=2000, stage1_fraction=0.25, clip=10.0,
                  n_restarts=20, lambda_exponent=0.0, alias_penalty=0.0, fix_exponents=False,
                  lbfgs=True, lbfgs_iter=200, seed=0, verbose=False,
-                 screen_steps=None, n_finish=2):
+                 screen_steps=None, n_finish=2, optimizer="adam"):
+        if optimizer not in FIRST_STEP:
+            raise ValueError("optimizer must be 'adam' or 'rprop'")
+        self.optimizer = optimizer
         self.ridge = ridge
         self.lr = lr
         self.n_steps = n_steps
@@ -104,8 +110,22 @@ class _TwistBase:
             n1 = 0      # stage 1 would freeze everything (e.g. SeasonalTwist): skip it, so
             #             all n_steps are active
         return dict(net=net, params=params, stage1_frozen=frozen, stage1_steps=n1,
-                    opt=torch.optim.Adam(params, lr=self.lr), step=0, best=(math.inf, None),
+                    opt=self._optimiser(params), step=0, best=(math.inf, None),
                     path_mse=[], path_obj=[], nonfinite=False)
+
+    def _optimiser(self, params):
+        lr = FIRST_STEP[self.optimizer] if self.lr is None else self.lr
+        if self.optimizer == "adam":
+            return torch.optim.Adam(params, lr=lr)
+        # the loss uses all the data, so the sign of a gradient is not noisy and can set the step
+        return torch.optim.Rprop(params, lr=lr, etas=(0.5, 1.2), step_sizes=(1e-9, 1.0))
+
+    def _project(self, net, prep):
+        """Back to the allowed values after a step. Rprop's steps grow while a sign lasts, so a
+        parameter that hardly matters would run away without limits."""
+        net.project_()
+        if self.optimizer == "rprop":
+            net.limit_(len(prep["y"]))
 
     def _advance(self, st, prep, until):
         """Adam steps until step `until` (or a non-finite objective or gradient)."""
@@ -131,7 +151,7 @@ class _TwistBase:
                 break
             torch.nn.utils.clip_grad_norm_(live, self.clip)
             opt.step()
-            net.project_()
+            self._project(net, prep)
             st["step"] += 1
 
     def _finish(self, st, prep, polish=True):
@@ -167,7 +187,7 @@ class _TwistBase:
             return obj
         try:
             opt.step(closure)
-            net.project_()
+            self._project(net, prep)
             after = value().item()
         except RuntimeError:          # e.g. a singular solve on a wild line-search step
             after = math.nan
