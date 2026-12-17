@@ -89,12 +89,12 @@ def split(terms, C):
 class Search:
     """One path of growing models on (t, y)."""
 
-    def __init__(self, t, y, periods):
+    def __init__(self, t, y, periods, start=None):
         self.t, self.y, self.periods = t, y, list(map(float, periods))
         self.span = stl_window(max(periods), len(t))
         self.rest = y - np.interp(t, *smooth("lowess", t, y, self.span))
         self.terms = [{c: 1} for c in range(len(periods))]
-        self.fit(None)
+        self.fit(start)
 
     def fit(self, start):
         h, x = split(self.terms, len(self.periods))
@@ -131,6 +131,7 @@ class Search:
             best = max(best, (float(np.sum((U.T @ r) ** 2)), k), key=lambda b: b[0])
         if best[1] is None:
             return False
+        self.gain = best[0]                      # of the sum of squares, at the old warps
         self.terms = self.terms + [best[1]]
         self.fit(self.m.get_params())
         return True
