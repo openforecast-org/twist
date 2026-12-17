@@ -102,7 +102,9 @@ cycles even a small share scrambles the phase. The other units start as in `"spr
   most 5%. Autocorrelated errors, and the search over exponents and shifts, make it more likely.
   Using the RMSE, not the MSE, makes `lam` free of the noise level. The units that stay on are
   refitted with the ridge alone. Units with the same phase share an amplitude at no extra cost,
-  so duplicates stay on. See `verification/switch_off.py`.
+  so the penalty leaves duplicates on. They are dropped after training, one at a time: the unit
+  whose removal raises the MSE least, while this is below `2 lam^2 MSE`, what a noise peak of
+  amplitude `2 s lam` explains. See `verification/switch_off.py` and `duplicates.py`.
 * **Level** (`level`, `span`). With `"lowess"` or `"supsmu"`, `y = level + network`, the level
   with a coefficient of 1: smooth `y`, fit the network to the rest, smooth `y` less the network,
   and fit once more from there (one restart; the first fit is in

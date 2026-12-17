@@ -539,3 +539,18 @@ def test_stl_window_is_that_of_r():
     from twist.level import stl_window
     # R: stl(x, "periodic")$win["t"] for these frequencies, n = 1000
     assert [stl_window(p, 1000) for p in (4, 7, 12, 14, 24, 168)] == [7, 11, 19, 23, 37, 253]
+
+
+@pytest.mark.parametrize("pairs", [None, (torch.arange(1, 500), torch.arange(499))])
+def test_duplicate_units_are_dropped(pairs):
+    t = torch.arange(500, dtype=torch.float64)
+    g = torch.stack([t / 4, t / 4 + 1, t / 4 + 2, t / 11, t / 2], 1)     # three times the same cycle
+    y = torch.sin(g[:, 0]) + 0.5 * torch.cos(g[:, 3])
+    y = y + 0.02 * torch.tensor(np.random.default_rng(0).normal(size=500))
+    if pairs is not None:
+        y = y[pairs[0]] - y[pairs[1]]
+    m = Twist(hidden=(5,), optimizer="rprop", unit_penalty=1.0)
+    on = m._drop_units(g, y, torch.ones(5, dtype=torch.bool), pairs)
+    assert on[:3].sum() == 1 and on[3:].tolist() == [True, False]
+    one = torch.tensor([False, False, False, False, True])               # never the last one
+    assert m._drop_units(g, y, one, pairs).tolist() == one.tolist()

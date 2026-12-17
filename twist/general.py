@@ -163,7 +163,8 @@ class Twist(_TwistBase):
         Penalty on the amplitude of every unit, which switches off the units that are not
         needed (needs optimizer='rprop'). With 1, a unit stays on if its amplitude is above the
         largest one that a periodogram of white noise would show by chance; 0 (default): no
-        penalty. The units that stay are refitted without it.
+        penalty. Units that the others can replace are then dropped, and the rest refitted
+        without the penalty.
     level : None, 'lowess', 'supsmu' or 'diff'
         For y whose level changes over time. A smoother (greybox package): y = level + network,
         fitted by smoothing y, fitting the network to the rest, smoothing y less the network
@@ -307,7 +308,7 @@ class Twist(_TwistBase):
             return super()._head_objective(g, net, prep)
         y = prep["y"]
         n = len(y)
-        lam = self.unit_penalty * math.sqrt(math.log(n / (2 * 0.05)) / n)
+        lam = self._noise_level(n)
         s, w = net.log_noise.exp(), net.log_gate.exp()
         X, root = design(g, prep.get("pairs")), torch.sqrt(w).repeat(2)
         # columns in units of the amplitudes r_k (see _unit_amplitudes)
@@ -328,10 +329,43 @@ class Twist(_TwistBase):
             with torch.no_grad():
                 g = run["net"](prep)
                 on = self._unit_amplitudes(run["coef_std"], g, prep) > OFF
+                on = self._drop_units(g, prep["y"], on, pairs)
                 c = self._solve_head(g, prep["y"], on, pairs)
                 run["mse_std"] = torch.mean((prep["y"] - design(g, pairs) @ c) ** 2).item()
             run["coef_std"] = c
         return run
+
+    def _noise_level(self, n):
+        """lam of the penalty, see _head_objective."""
+        return self.unit_penalty * math.sqrt(math.log(n / (2 * 0.05)) / n)
+
+    def _drop_units(self, g, y, on, pairs=None):
+        """Switch off units that the others can replace, such as duplicates, which the penalty
+        leaves on: one at a time, that whose removal raises the MSE least (the head solved
+        again), while this is below 2 lam^2 MSE, what a chance peak of amplitude 2 s lam in
+        white noise explains."""
+        X = design(g, pairs)
+        n, K = len(y), g.shape[1]
+        v = torch.ones(K, dtype=DTYPE) if pairs is None else wave_power(X)
+        G, b = X.T @ X / n, X.T @ y / n
+        A = G + self.ridge * torch.diag(torch.cat([torch.zeros(1, dtype=DTYPE), v, v]))
+
+        def mse(units):
+            i = torch.tensor([0] + [1 + k for k in units] + [1 + K + k for k in units])
+            c = torch.linalg.solve(A[i][:, i], b[i])
+            return (torch.mean(y ** 2) - 2 * b[i] @ c + c @ G[i][:, i] @ c).item()
+
+        units = torch.nonzero(on)[:, 0].tolist()
+        now = mse(units)
+        limit = 2 * self._noise_level(n) ** 2 * now
+        while len(units) > 1:
+            after, k = min((mse([j for j in units if j != k]), k) for k in units)
+            if after - now > limit:
+                break
+            units, now = [j for j in units if j != k], after
+        on = torch.zeros(K, dtype=torch.bool)
+        on[units] = True
+        return on
 
     def _solve_head(self, g, y, on=None, pairs=None):
         """The head for the units that are on; those switched off keep zero coefficients."""

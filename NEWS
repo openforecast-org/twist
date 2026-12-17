@@ -1,3 +1,9 @@
+twist v0.13.0 (Release date: unreleased)
+=======
+
+Changes:
+* `unit_penalty` in `Twist()` drops units that the others can replace, such as duplicates. After training, units are removed one at a time while the MSE rises by less than what the largest chance peak of a periodogram of white noise explains. Over eight series and five origins the holdout error is 0.9% lower on average and at most 0.1% higher on any series, with about half the units on three series and none dropped on Taylor's demand in levels. At single origins it was up to 9% higher.
+
 twist v0.12.0 (Release date: unreleased)
 =======
 
