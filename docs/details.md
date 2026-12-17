@@ -105,6 +105,9 @@ cycles even a small share scrambles the phase. The other units start as in `"spr
   so the penalty leaves duplicates on. They are dropped after training, one at a time: the unit
   whose removal raises the MSE least, while this is below `2 lam^2 MSE`, what a noise peak of
   amplitude `2 s lam` explains. See `verification/switch_off.py` and `duplicates.py`.
+  **Autocorrelated errors.** `lam` assumes white noise. In a similar search for harmonics the same
+  limit added false terms to 4-7% of the series with an autocorrelation of 0.3 and to 55-62% with
+  0.8 (`verification/limit_size.py`), so units that stay on are not evidence of a cycle.
 * **Level** (`level`, `span`). With `"lowess"` or `"supsmu"`, `y = level + network`, the level
   with a coefficient of 1: smooth `y`, fit the network to the rest, smooth `y` less the network,
   and fit once more from there (one restart; the first fit is in

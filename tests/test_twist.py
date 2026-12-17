@@ -554,3 +554,60 @@ def test_duplicate_units_are_dropped(pairs):
     assert on[:3].sum() == 1 and on[3:].tolist() == [True, False]
     one = torch.tensor([False, False, False, False, True])               # never the last one
     assert m._drop_units(g, y, one, pairs).tolist() == one.tolist()
+
+
+# ------------------------------------------------------------ harmonics="auto"
+def daily_weekly(n=840, seed=0):
+    t = np.arange(float(n))
+    day, week = 2 * np.pi * ((t % 24) / 24) ** 1.5, 2 * np.pi * t / 168
+    y = np.sin(day) + 0.6 * np.cos(2 * day) + 0.5 * np.sin(week) + 0.5 * np.sin(day + week)
+    return t, y + 0.2 * np.random.default_rng(seed).normal(size=n)
+
+
+def test_auto_finds_the_harmonics_and_a_cross_term():
+    t, y = daily_weekly()
+    m = SeasonalTwist(periods=[24, 168], harmonics="auto").fit(t, y)
+    for term in ({0: 1}, {1: 1}, {0: 2}, {0: 1, 1: 1}):
+        assert term in m.term_labels
+    assert len(m.term_labels) <= 7
+    assert abs(m.report()["exponents"][0] - 1.5) < 0.15
+    assert set(m.diagnostics_["search"]["mse"]) == {"warped", "plain"}
+    ahead = np.arange(840.0, 900.0)
+    again = SeasonalTwist().set_params(m.get_params())
+    np.testing.assert_allclose(again.predict(ahead), m.predict(ahead), rtol=1e-8)
+    order = np.random.default_rng(1).permutation(840)            # the order of the rows does not matter
+    other = SeasonalTwist(periods=[24, 168], harmonics="auto").fit(t[order], y[order])
+    assert other.term_labels == m.term_labels
+    np.testing.assert_allclose(other.predict(ahead), m.predict(ahead), atol=1e-3)
+    terms = m.multipliers                                        # a second fit searches again
+    assert m.fit(t, y).multipliers == terms
+
+
+@pytest.mark.parametrize("warp", ["power", "tan"])
+def test_the_search_computes_the_same_head_and_fit_as_the_model(warp):
+    """Also after averaging the observations at the same position in the cycles."""
+    from twist.search import Path
+    t, y = daily_weekly(500)
+    m = SeasonalTwist(periods=[24, 168], harmonics="auto", warp=warp, level=None)
+    p = Path(t, y, m, lambda z: np.zeros(len(z)), True)
+    p.grow()
+    assert len(p.u) == 168
+    key = "d" if warp == "power" else "k"
+    N = np.array(p.terms)
+    net = m._net_from_params({"warp": warp, "m": [24, 168], "N": N, "t0": p.theta[:2] * [24, 168], key: np.exp(p.theta[2:])})
+    m.net_ = net
+    m._refit_head_prepared(m._prep(t), y)
+    ahead = np.arange(500.0, 600.0)
+    np.testing.assert_allclose(p.forecast(ahead), m.predict(ahead), atol=1e-8)
+
+
+def test_auto_arguments_and_short_samples():
+    with pytest.raises(ValueError, match="auto"):
+        SeasonalTwist(harmonics="all")
+    with pytest.raises(ValueError, match="diff"):
+        SeasonalTwist(harmonics="auto", level="diff")
+    t, y = daily_weekly(400)                                     # under three weeks
+    m = SeasonalTwist(periods=[24, 168], harmonics="auto").fit(t, y)
+    assert m.term_labels == [{0: 1}, {1: 1}] and m.diagnostics_["search"]["mse"] is None
+    given = SeasonalTwist(periods=[24], harmonics="auto", cross_terms=[], fix_exponents=True).fit(t, y)
+    np.testing.assert_array_equal(given.report()["exponents"], [1.0])

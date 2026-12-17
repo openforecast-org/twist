@@ -1,3 +1,10 @@
+twist v0.14.0 (Release date: unreleased)
+=======
+
+Changes:
+* `SeasonalTwist(harmonics="auto")` chooses the harmonics and cross terms. Terms are added one at a time, and their number is the one with the best forecasts of the next longest cycle from four rolling origins. The holdout error on 20 new draws of eight simulated series is 2% lower on average than with the best of 1, 2, 3 and 6 harmonics per cycle (chosen with hindsight; at most 1% higher on any series), and 5% lower than with the default of 3; on Taylor's demand it is 13% and 36% lower. A whole fit took 1 to 2 seconds with 1000 observations, less than a fit with three harmonics. It needs more than three of the longest cycles. The default is still 3.
+* scipy is now a required package (greybox already needed it).
+
 twist v0.13.0 (Release date: unreleased)
 =======
 

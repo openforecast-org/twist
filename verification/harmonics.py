@@ -12,11 +12,15 @@ clocks with multipliers 1 and 2. The level (lowess) is held fixed in the search.
            without an improvement. Then a search on the whole sample up to that number.
   limit    one search on the whole sample, while the MSE falls by more than 2 log(n / 0.1) / n
   1, 2, 3, 6  harmonics per clock, no cross terms
+  auto     harmonics="auto" of the package (from 0.14.0): as rolling, with a faster search that is
+           done both with the warps trained as it goes and without warps, see twist/search.py
 The structure found is fitted as usual, with lowess and restarts.
 Fixed in advance. "rolling" passes if its holdout RMSE relative to the best fixed number on each
 series (with hindsight) is at most 1.05 in geometric mean and 1.10 on each series, and it beats 3
 harmonics on average. "limit" is used instead if, relative to "rolling", it is at most 1.01 in
-geometric mean and 1.05 on each.
+geometric mean and 1.05 on each. "auto": relative to "rolling" at most 1.01 and 1.05, and the limits
+of "rolling" against the fixed numbers. "auto" was developed after the first run, so it is also
+compared with the fixed numbers on 20 new draws of each simulated series ("fresh").
 
 Usage:  nice -n 19 python verification/harmonics.py run WORKERS | summary      (run resumes)
 """
@@ -40,10 +44,15 @@ from twist.level import smooth, stl_window  # noqa: E402
 
 FILE = os.path.join(HERE, "results", "harmonics.json")
 FIXED = ["1", "2", "3", "6"]
-ARMS = FIXED + ["rolling", "limit"]
+FIRST = FIXED + ["rolling", "limit"]
+ARMS = FIRST + ["auto"]
+FRESH = range(10, 30)
 CASES = {"plain": 10, "warped": 10, "sharp": 10, "cross": 10, "warped-ar": 10, "sharp-ar": 10,
          "warped-walk": 10, "monthly": 10, "taylor": 5}
 MOST, PATIENCE, ORIGINS = 20, 4, 4
+D1, D2, W1 = [[0, 1]], [[0, 2]], [[1, 1]]
+TRUE = {"plain": [D1, W1], "warped": [D1, D2, W1], "monthly": [D1, D2], "cross": [D1, D2, W1, [[0, 1], [1, 1]], [[0, 2], [1, -1]]],
+        "sharp": [D1, D2, [[0, 3]], [[0, 4]], [[0, 5]], W1, [[1, 2]]]}
 
 
 def data(case, o):
@@ -180,6 +189,9 @@ def job(spec):
     y, yh, periods = data(case, o)
     t = np.arange(float(len(y)))
     tic = time.time()
+    if arm == "auto":
+        m = SeasonalTwist(periods=periods, harmonics="auto").fit(t, y)
+        return result(spec, y, yh, m, time.time() - tic, 0.0)
     if arm in FIXED:
         terms = [{c: k} for c, m in enumerate(periods) for k in range(1, int(arm) + 1) if 2 * k <= m]
     else:
@@ -187,14 +199,20 @@ def job(spec):
     search = time.time() - tic
     h, x = split(terms, len(periods))
     m = SeasonalTwist(periods=periods, harmonics=h, cross_terms=x, n_restarts=10).fit(t, y)
+    return result(spec, y, yh, m, search, time.time() - tic - search)
+
+
+def result(spec, y, yh, m, search, fit):
+    case, o, arm = spec
     e = (m.predict(np.arange(len(y), len(y) + len(yh))) - yh) / np.std(y)
     return {"case": case, "o": o, "arm": arm, "holdout": float(np.sqrt(np.mean(e ** 2))), "search": search,
-            "fit": time.time() - tic - search, "terms": [[[c, n] for c, n in k.items()] for k in terms],
+            "fit": fit, "terms": [[[c, n] for c, n in k.items()] for k in m.term_labels],
             "d": m.report()["exponents"].tolist()}
 
 
 def all_jobs():
-    return [(c, o, a) for c, k in CASES.items() for o in range(k) for a in ARMS]
+    return ([(c, o, a) for c, k in CASES.items() for o in range(k) for a in ARMS]
+            + [(c, o, a) for c in CASES if c != "taylor" for o in FRESH for a in FIXED + ["auto"]])
 
 
 def run(workers):
@@ -209,21 +227,40 @@ def run(workers):
 
 def summary():
     q = {(r["case"], r["o"], r["arm"]): r for r in json.load(open(FILE))}
-    print("holdout RMSE in sds of y, geometric mean\n| series | " + " | ".join(ARMS)
-          + " | rolling to best fixed | limit to rolling | terms: rolling | limit | search, s: rolling | limit | fit, s |\n" + "|---" * (8 + len(ARMS)) + "|")
+    print("holdout RMSE in sds of y, geometric mean\n| series | " + " | ".join(FIRST)
+          + " | rolling to best fixed | limit to rolling | terms: rolling | limit | search, s: rolling | limit | fit, s |\n" + "|---" * (8 + len(FIRST)) + "|")
     best, third, lim = [], [], []
     for c, k in CASES.items():
-        v = {a: N.gm([q[c, o, a]["holdout"] for o in range(k)]) for a in ARMS}
+        v = {a: N.gm([q[c, o, a]["holdout"] for o in range(k)]) for a in FIRST}
         best.append(v["rolling"] / min(v[a] for a in FIXED))
         third.append(v["rolling"] / v["3"])
         lim.append(v["limit"] / v["rolling"])
         mean = lambda a, f: np.mean([f(q[c, o, a]) for o in range(k)])  # noqa: E731
-        print(f"| {c} | " + " | ".join(f"{v[a]:.3f}" for a in ARMS) + f" | {best[-1]:.3f} | {lim[-1]:.3f} | "
+        print(f"| {c} | " + " | ".join(f"{v[a]:.3f}" for a in FIRST) + f" | {best[-1]:.3f} | {lim[-1]:.3f} | "
               + " | ".join(f"{mean(a, lambda r: len(r['terms'])):.1f}" for a in ("rolling", "limit")) + " | "
               + " | ".join(f"{mean(a, lambda r: r['search']):.0f}" for a in ("rolling", "limit"))
               + f" | {mean('3', lambda r: r['fit']):.0f} |")
     print(f"rolling to the best fixed: mean {N.gm(best):.3f}, worst {max(best):.3f}; to 3: {N.gm(third):.3f}")
     print(f"limit to rolling: mean {N.gm(lim):.3f}, worst {max(lim):.3f}")
+    for name, arms, draws in (("same draws", ARMS, lambda c: range(CASES[c])), ("fresh", FIXED + ["auto"], lambda c: FRESH)):
+        rel = {"best fixed": [], "3": [], "rolling": []}
+        print(f"\nauto, {name}\n| series | " + " | ".join(arms) + " | auto to best fixed | terms | seconds (3 harmonics) | structure found |\n" + "|---" * (5 + len(arms)) + "|")
+        for c in CASES:
+            O = draws(c)
+            if (c, O[0], "auto") not in q:
+                continue
+            v = {a: N.gm([q[c, o, a]["holdout"] for o in O]) for a in arms}
+            rel["best fixed"].append(v["auto"] / min(v[a] for a in FIXED))
+            rel["3"].append(v["auto"] / v["3"])
+            if "rolling" in v:
+                rel["rolling"].append(v["auto"] / v["rolling"])
+            r = [q[c, o, "auto"] for o in O]
+            true = TRUE.get(c.split("-")[0])
+            found = "" if true is None else f"{sum(sorted(map(sorted, x['terms'])) == sorted(true) for x in r)}/{len(O)}"
+            print(f"| {c} | " + " | ".join(f"{v[a]:.3f}" for a in arms) + f" | {rel['best fixed'][-1]:.3f} | "
+                  f"{np.mean([len(x['terms']) for x in r]):.1f} | {np.mean([x['search'] for x in r]):.1f} "
+                  f"({np.mean([q[c, o, '3']['fit'] for o in O]):.1f}) | {found} |")
+        print("; ".join(f"to {k}: mean {N.gm(x):.3f}, worst {max(x):.3f}" for k, x in rel.items() if x))
 
 
 if __name__ == "__main__":

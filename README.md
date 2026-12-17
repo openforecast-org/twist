@@ -41,14 +41,17 @@ import numpy as np
 from twist import SeasonalTwist
 
 t = np.arange(len(y))                                  # hours
-s = SeasonalTwist(periods=[24, 168], harmonics=[3, 2])
+s = SeasonalTwist(periods=[24, 168], harmonics="auto")
 s.fit(t, y)
 forecast = s.predict(np.arange(len(y), len(y) + 168))  # the week ahead
+s.term_labels                                          # the harmonics and cross terms chosen
 s.report()["exponents"]                                # one warp exponent per clock
 ```
 
-The defaults are the recommended settings. You choose the periods, in the units of `t`, and the
-harmonics of each (see [Choosing the cycles and harmonics](#choosing-the-cycles-and-harmonics)).
+You choose the periods, in the units of `t`. **We recommend `harmonics="auto"`**, which chooses the
+harmonics and cross terms by how well they forecast (see
+[Choosing the cycles and harmonics](#choosing-the-cycles-and-harmonics)). The default is three
+harmonics per cycle. The other defaults are the recommended settings.
 By default a changing level is taken out with lowess (see
 [Changing level](#changing-level-lowess-supsmu-and-differences)).
 
@@ -173,7 +176,18 @@ are described in [`docs/details.md`](docs/details.md); an editable figure is in
 
 ## Choosing the cycles and harmonics
 
-For `SeasonalTwist`:
+For `SeasonalTwist`. **With `harmonics="auto"`**, terms are added one at a time, the most useful
+first: the next harmonics of each cycle, and cross terms of two cycles. Their number is the one
+with the lowest average MSE when the next longest cycle is forecast from four rolling origins.
+
+* It needs more than three of the longest cycles. With less, it uses one harmonic per cycle.
+* It chooses a model that forecasts well, not necessarily the true structure: in simulations it
+  found exactly the right terms in about two thirds of the series, and otherwise mostly added a few.
+* It costs little: 1 to 2 seconds with 1,000 hourly observations. With a cycle that is not a
+  whole number of observations, or a very long one, it takes longer.
+* `diagnostics_["search"]` has the validation MSE for every number of terms.
+
+**If you set the harmonics yourself**, e.g. `harmonics=[3, 2], cross_terms=[{0: 1, 1: 1}]`:
 
 > These rules come from reasoning about the design. They have not yet been tested on data.
 

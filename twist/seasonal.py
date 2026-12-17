@@ -12,7 +12,8 @@ from torch import nn
 
 from .base import _TwistBase
 from .layers import DTYPE, TWO_PI
-from .level import WIDTH, stl_window
+from .level import WIDTH, smooth, stl_window
+from .search import choose_terms
 
 
 def _warp(u, d):
@@ -145,8 +146,12 @@ class SeasonalTwist(_TwistBase):
     periods : sequence of numbers
         One clock per entry, with that period (in units of the time index). Repeat a
         period to give a cycle more than one clock, e.g. (24, 24, 168).
-    harmonics : int, or one int / list of ints per clock
-        Whole-number multipliers for each clock alone: 3 means 1, 2, 3.
+    harmonics : int, one int / list of ints per clock, or 'auto'
+        Whole-number multipliers for each clock alone: 3 means 1, 2, 3. 'auto': fit chooses the
+        harmonics and cross terms (next to those in cross_terms) by their forecasts of the next
+        longest cycle from four rolling origins, see twist/search.py. It needs more than three of
+        the longest cycles, or one harmonic per clock is used. The trace is in
+        diagnostics_["search"]. Not available with level='diff'.
     cross_terms : list of dicts {clock_index: multiplier}
         Terms combining clocks, e.g. [{0: 1, 1: 1}, {0: 1, 1: -1}].
         Every term gives one phase, which enters the head as a sine-cosine pair.
@@ -196,8 +201,14 @@ class SeasonalTwist(_TwistBase):
                  level="lowess", **train_kw):
         super().__init__(screen_steps=screen_steps, n_finish=n_finish, level=level, **train_kw)
         self.periods = [float(p) for p in periods]
-        self.multipliers, self.term_labels = build_multipliers(len(self.periods), harmonics,
-                                                               cross_terms)
+        self.auto = isinstance(harmonics, str)
+        if self.auto and harmonics != "auto":
+            raise ValueError("harmonics must be whole numbers or 'auto'")
+        if self.auto and level == "diff":
+            raise ValueError("harmonics='auto' is not available with level='diff'")
+        self.multipliers, self.term_labels = build_multipliers(
+            len(self.periods), 1 if self.auto else harmonics, cross_terms)
+        self.fixed_terms = self.multipliers         # where the search of 'auto' starts
         self.off_grid = off_grid
         self.shift_units = shift_units
         if warp not in WARPS:
@@ -252,9 +263,33 @@ class SeasonalTwist(_TwistBase):
         if start is not None and (list(map(float, start["m"])) != self.periods
                                   or np.asarray(start["N"]).tolist() != self.multipliers):
             raise ValueError("start must have the model's periods and multipliers")
-        self._start = start
         t = np.asarray(t, dtype=float).ravel()
+        if self.auto and start is None:
+            return self._fit_auto(t, np.asarray(y, dtype=float).ravel())
+        self._start = start
         return self._fit_with_level(lambda i: self._prep(t[i]), t, y)
+
+    def _fit_auto(self, t, y):
+        def level_of(t, z):
+            if self.level is None:
+                return np.zeros(len(z))
+            span = self._default_span(t, z) if self.span is None else self.span
+            return np.interp(t, *smooth(self.level, t, z, span))
+        path, record = choose_terms(self, t, y, level_of)
+        self.multipliers = path.terms
+        self.term_labels = [{c: n for c, n in enumerate(row) if n} for row in path.terms]
+        C, K, kept = len(self.periods), len(path.terms), (self.n_restarts, self.n_steps)
+        self._start = {"warp": self.warp, "m": self.periods, "N": path.terms,
+                       "t0": path.theta[:C] * np.array(self.periods),
+                       self._shape_key(self.warp): np.exp(path.theta[C:]),
+                       "c0": 0.0, "a": np.zeros(K), "e": np.zeros(K)}
+        try:                          # the search has trained the warps: only the polish is left
+            self.n_restarts, self.n_steps = 1, 0
+            self._fit_with_level(lambda i: self._prep(t[i]), t, y)
+        finally:
+            self.n_restarts, self.n_steps = kept
+        self.diagnostics_["search"] = record
+        return self
 
     _fit_again = False     # no better than solving the head again (verification/seasonal_level.py)
 
