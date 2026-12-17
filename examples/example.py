@@ -4,7 +4,7 @@
 """Fit both TWIST models to simulated data and plot the fit and the diagnostics.
 
 Run from the repository root:  python examples/example.py
-Writes examples/twist_general.png and examples/twist_seasonal.png.
+Writes examples/twist_cross_section.png and examples/twist_seasonal.png.
 """
 import math
 import os
@@ -54,31 +54,35 @@ def diagnostics_panels(axes, model, exponent_of):
            xlabel="phase unit k", ylabel="radians")
 
 
-# ------------------------------------------------------------------ general model
+# ------------------------------------------------------------------ cross-section: Twist
 rng = np.random.default_rng(0)
-n, d_true = 200, 1.5
-t = np.arange(n, dtype=float)
-y = np.sin(2 * np.pi * 3 * (t / (n - 1)) ** d_true) + 0.1 * rng.normal(size=n)
+X = rng.uniform(size=(500, 4))                  # the last two features have no effect
+effect = lambda X: 8 * (X[:, 0] - 0.5) * (X[:, 1] - 0.5)  # noqa: E731
+y = effect(X) + 0.3 * rng.normal(size=500)
+new = rng.uniform(size=(500, 4))
 
-gen = Twist(hidden=(1,), verbose=True)          # default training settings
-gen.fit(t[:, None], y, time=0)
-rep = gen.report()
-print(f"general: d = {rep['exponents'][0]}, shift (time units) = {rep['shifts_original_units']}, "
-      f"max phase step / pi = {rep['diagnostics']['max_phase_step_over_pi']:.3f}")
+cs = Twist().fit(X, y)
+mse = cs.diagnostics_["search"]["mse"]
+print(f"cross-section: {cs.hidden[0]} units, d = {np.round(cs.report()['exponents'][0], 2)}, "
+      f"error of the new means = {np.sqrt(np.mean((cs.predict(new) - effect(new)) ** 2)):.3f}")
 
-t_new = np.arange(n + 40, dtype=float)
-fig, axes = plt.subplots(2, 2, figsize=(11, 7), constrained_layout=True)
-ax = axes[0, 0]
-ax.scatter(t, y, s=6, color=GREY, label="data")
-ax.plot(t_new, gen.predict(t_new[:, None]), color=BLUE, lw=2, label="TWIST fit / forecast")
-ax.axvline(n - 0.5, color=INK, lw=0.8, ls=":")
-ax.legend(frameon=False, loc="lower left")
-ax.set(title=f"General TWIST on sin(w t^{d_true}): fitted d = {rep['exponents'][0][0]:.3f}",
-       xlabel="t", ylabel="y")
-diagnostics_panels([axes[0, 1], axes[1, 0], axes[1, 1]], gen, lambda r: r["exponents"][0][0])
-fig.savefig(os.path.join(OUT, "twist_general.png"), dpi=130)
+fig, axes = plt.subplots(1, 3, figsize=(13, 4), constrained_layout=True)
+axes[0].plot(mse, color=BLUE, marker="o")
+axes[0].axhline(0.09, color=INK, lw=0.8, ls=":")
+axes[0].set(title="Cross-validation (dotted: noise variance)", xlabel="number of units", ylabel="MSE")
+axes[1].scatter(cs.predict(new), effect(new), s=6, color=BLUE)
+axes[1].axline((0, 0), slope=1, color=INK, lw=0.8, ls=":")
+axes[1].set(title="New observations", xlabel="prediction", ylabel="true mean")
+x = np.linspace(0, 1, 100)
+for level, colour in ((0.1, BLUE), (0.9, ORANGE)):
+    grid = np.column_stack([x, np.full(100, level), np.full((100, 2), 0.5)])
+    axes[2].plot(x, cs.predict(grid), color=colour, lw=2, label=f"feature 1 = {level}")
+    axes[2].plot(x, effect(grid), color=INK, lw=0.8, ls=":")
+axes[2].legend(frameon=False)
+axes[2].set(title="Interaction (dotted: truth)", xlabel="feature 0", ylabel="prediction")
+fig.savefig(os.path.join(OUT, "twist_cross_section.png"), dpi=130)
 
-# ------------------------------------------------------------------ seasonal model
+# ------------------------------------------------------------------ time series: TwistTS
 T, d_day = 24 * 7 * 8, 1.8
 t = np.arange(T, dtype=float)
 u_day = (t % 24) / 24
@@ -97,9 +101,9 @@ ax.scatter(t[last], y[last], s=6, color=GREY, label="data (last week)")
 ax.plot(t_new, sea.predict(t_new), color=BLUE, lw=2, label="TWIST fit / forecast")
 ax.axvline(T - 0.5, color=INK, lw=0.8, ls=":")
 ax.legend(frameon=False, loc="lower left")
-ax.set(title=f"Seasonal TWIST: fitted daily d = {srep['exponents'][0]:.3f} (true {d_day})",
+ax.set(title=f"TwistTS: fitted daily d = {srep['exponents'][0]:.3f} (true {d_day})",
        xlabel="hour", ylabel="y")
 diagnostics_panels([axes[0, 1], axes[1, 0], axes[1, 1]], sea, lambda r: r["exponents"][0])
 axes[1, 0].set_title("Fitted daily-clock exponent d by restart")
 fig.savefig(os.path.join(OUT, "twist_seasonal.png"), dpi=130)
-print("wrote", os.path.join(OUT, "twist_general.png"), "and", os.path.join(OUT, "twist_seasonal.png"))
+print("wrote", os.path.join(OUT, "twist_cross_section.png"), "and", os.path.join(OUT, "twist_seasonal.png"))

@@ -1,7 +1,7 @@
 # Copyright 2026 OpenForecast Ltd
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
-"""Seasonal TWIST: warped calendar clocks with whole-number harmonics."""
+"""TWIST for time series: warped calendar clocks with whole-number harmonics."""
 
 import math
 import warnings
@@ -13,7 +13,7 @@ from torch import nn
 
 from .base import _TwistBase
 from .layers import DTYPE, TWO_PI
-from .level import WIDTH, smooth, stl_window
+from .level import LEVELS, last_before, neighbours, smooth, stl_window
 from .search import choose_terms
 
 
@@ -140,7 +140,7 @@ def build_multipliers(n_clocks, harmonics, cross_terms):
 
 
 class TwistTS(_TwistBase):
-    """Seasonal TWIST for regularly sampled series with fixed calendar cycles.
+    """TWIST for regularly sampled series with fixed calendar cycles.
 
     Parameters
     ----------
@@ -199,8 +199,13 @@ class TwistTS(_TwistBase):
 
     def __init__(self, periods=(24,), harmonics="auto", cross_terms=(), off_grid=False,
                  shift_units="period", warp="power", screen_steps=200, n_finish=2,
-                 level="lowess", **train_kw):
-        super().__init__(screen_steps=screen_steps, n_finish=n_finish, level=level, **train_kw)
+                 level="lowess", span=None, **train_kw):
+        super().__init__(screen_steps=screen_steps, n_finish=n_finish, **train_kw)
+        if level not in LEVELS:
+            raise ValueError("level must be None, 'lowess', 'supsmu' or 'diff'")
+        if span is not None and not span > 0:
+            raise ValueError("span must be positive")
+        self.level, self.span = level, span
         self.periods = [float(p) for p in periods]
         self.auto = isinstance(harmonics, str)
         if self.auto and harmonics != "auto":
@@ -268,7 +273,7 @@ class TwistTS(_TwistBase):
         if self.auto and start is None:
             return self._fit_auto(t, np.asarray(y, dtype=float).ravel())
         self._start = start
-        return self._fit_with_level(lambda i: self._prep(t[i]), t, y)
+        return self._fit_with_level(t, y)
 
     def _set_terms(self, multipliers):
         self.multipliers = multipliers
@@ -292,20 +297,76 @@ class TwistTS(_TwistBase):
                        "c0": 0.0, "a": np.zeros(K), "e": np.zeros(K)}
         try:                          # the search has trained the warps: only the polish is left
             self.n_restarts, self.n_steps = 1, 0
-            self._fit_with_level(lambda i: self._prep(t[i]), t, y)
+            self._fit_with_level(t, y)
         finally:
             self.n_restarts, self.n_steps = kept
         self.diagnostics_["search"] = record
         return self
 
-    _fit_again = False     # no better than solving the head again (verification/seasonal_level.py)
-
+    # ------------------------------------------------------------ level
     def _default_span(self, t, y):
         longest = max(self.periods)
         if self.level == "supsmu":
-            return WIDTH["supsmu"] * longest
+            return longest
         step = float(np.median(np.diff(np.unique(t))))
         return stl_window(longest / step, len(t)) * step
+
+    def _fit_with_level(self, t, y):
+        """Fit the network to y less its level. With a smoother: smooth y, fit, smooth y less the
+        network and solve the head again. The first level still contains a part of the cycles,
+        above all at the end of the sample. Training again was no better
+        (verification/seasonal_level.py)."""
+        y = np.asarray(y, dtype=float).ravel()
+        self.level_ = None
+        prep = self._prep(t)
+        if self.level is None:
+            return self._fit_to(prep, y)
+        if self.level == "diff":
+            # y(t) - y(t-1) = drift + g(t) - g(t-1), g the network
+            now, before = neighbours(t)
+            prep["pairs"] = torch.as_tensor(now), torch.as_tensor(before)
+            self._fit_to(prep, y[now] - y[before])
+            self.coef_[0] = 0.0                                        # no drift: a flat level
+            order = np.argsort(t, kind="stable")
+            self.level_ = {"method": "diff", "t": t[order],
+                           "values": (y - self._predict_prepared(prep))[order]}
+            return self
+        span = self._default_span(t, y) if self.span is None else self.span
+        times, values = smooth(self.level, t, y, span)
+        self._fit_to(prep, y - np.interp(t, times, values))
+        times, values = smooth(self.level, t, y - self._predict_prepared(prep), span)
+        rest = y - np.interp(t, times, values)
+        self._refit_head_prepared(prep, rest)
+        self.diagnostics_["mse"] = float(np.mean((rest - self._predict_prepared(prep)) ** 2))
+        self.level_ = {"method": self.level, "span": float(span), "t": times, "values": values}
+        return self
+
+    def _add_level(self, t, fitted):
+        """The level at t plus the network. The level is flat outside the sample; with
+        differences it is y less the network at the observation before t."""
+        level = self.level_
+        if level is None:
+            return fitted
+        t = np.asarray(t, dtype=float).ravel()
+        if level["method"] == "diff":
+            return last_before(t, level["t"], level["values"]) + fitted
+        return np.interp(t, level["t"], level["values"]) + fitted
+
+    def _less_level(self, t, y):
+        level = self.level_
+        if level is None:
+            return y
+        if level["method"] == "diff":
+            raise ValueError("refit_head is not available with level='diff'")
+        return np.asarray(y, dtype=float).ravel() - np.interp(np.asarray(t, dtype=float).ravel(),
+                                                              level["t"], level["values"])
+
+    def _level_params(self):
+        return {} if self.level_ is None else {"level": dict(self.level_)}
+
+    def _set_level(self, params):
+        self.level_ = params.get("level")
+        self.level = None if self.level_ is None else self.level_["method"]
 
     def predict(self, t):
         return self._add_level(t, self._predict_prepared(self._prep(t)))

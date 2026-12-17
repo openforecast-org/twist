@@ -10,7 +10,6 @@ import numpy as np
 import torch
 
 from .layers import DTYPE, FloorCounter, design, ridge_head
-from .level import LEVELS, WIDTH, last_before, longest_cycle, neighbours, smooth
 
 
 FIRST_STEP = {"adam": 0.01, "rprop": 1e-4}      # default lr
@@ -28,16 +27,10 @@ class _TwistBase:
     def __init__(self, ridge=1e-6, lr=None, n_steps=2000, stage1_fraction=0.25, clip=10.0,
                  n_restarts=20, lambda_exponent=0.0, alias_penalty=0.0, fix_exponents=False,
                  lbfgs=True, lbfgs_iter=200, seed=0, verbose=False,
-                 screen_steps=None, n_finish=2, optimizer="adam", level=None, span=None):
+                 screen_steps=None, n_finish=2, optimizer="adam"):
         if optimizer not in FIRST_STEP:
             raise ValueError("optimizer must be 'adam' or 'rprop'")
-        if level not in LEVELS:
-            raise ValueError("level must be None, 'lowess', 'supsmu' or 'diff'")
-        if span is not None and not span > 0:
-            raise ValueError("span must be positive")
         self.optimizer = optimizer
-        self.level = level
-        self.span = span
         self.ridge = ridge
         self.lr = lr
         self.n_steps = n_steps
@@ -67,16 +60,11 @@ class _TwistBase:
     def _extra_penalty(self, net):
         return torch.zeros((), dtype=DTYPE)
 
-    def _head_objective(self, g, net, prep):
-        """Solve the head for the phases g. Returns (its objective, mse, coef)."""
-        c, fitted = ridge_head(g, prep["y"], self.ridge, prep.get("pairs"))
-        mse = torch.mean((prep["y"] - fitted) ** 2)
-        return mse, mse, c
-
     def _objective(self, net, prep):
         """Objective on standardised y: MSE + penalties. Returns (objective, mse, coef)."""
-        obj, mse, c = self._head_objective(net(prep), net, prep)
-        obj = obj + self._extra_penalty(net)
+        c, fitted = ridge_head(net(prep), prep["y"], self.ridge, prep.get("pairs"))
+        mse = torch.mean((prep["y"] - fitted) ** 2)
+        obj = mse + self._extra_penalty(net)
         if self.lambda_exponent > 0:
             obj = obj + self.lambda_exponent * (net.log_exponents_all() ** 2).sum()
         if self.alias_penalty > 0:
@@ -207,95 +195,10 @@ class _TwistBase:
         self._restore(net, saved)
         return 0.0
 
-    # ------------------------------------------------------------ level
-    _fit_again = True      # train the network again after the second smoothing
-
-    def _default_span(self, t, y):
-        cycle = longest_cycle(t, y)
-        return (t.max() - t.min()) * 2 / 3 if cycle is None else WIDTH[self.level] * cycle
-
-    def _fit_with_level(self, encode, t, y):
-        """Fit the network to y less its level; encode(rows) gives the inputs of these rows.
-
-        With a smoother: smooth y, fit; smooth y less the network, and fit again from there, or
-        only solve the head again if not _fit_again. The first level still contains a part of
-        the cycles, above all at the end of the sample."""
-        y = np.asarray(y, dtype=float).ravel()
-        self.level_ = None
-        everything = slice(None)
-        if self.level is None:
-            return self._fit_to(encode(everything), y)
-        if t is None:
-            raise ValueError("a level needs a time index")
-        t = np.asarray(t, dtype=float).ravel()
-        if self.level == "diff":
-            # y(t) - y(t-1) = drift + g(t) - g(t-1), g the network
-            now, before = neighbours(t)
-            prep = encode(everything)
-            prep["pairs"] = torch.as_tensor(now), torch.as_tensor(before)
-            self._fit_to(prep, y[now] - y[before])
-            self.coef_[0] = 0.0                                        # no drift: a flat level
-            order = np.argsort(t, kind="stable")
-            self.level_ = {"method": "diff", "t": t[order],
-                           "values": (y - self._predict_prepared(prep))[order]}
-            return self
-        span = self._default_span(t, y) if self.span is None else self.span
-        prep = encode(everything)
-
-        def level_of(z):
-            times, values = smooth(self.level, t, z, span)
-            return {"method": self.level, "span": float(span), "t": times, "values": values}
-        level = level_of(y)
-        self._fit_to(prep, y - np.interp(t, level["t"], level["values"]))
-        first, restart = self.diagnostics_, self.best_restart_
-        level = level_of(y - self._predict_prepared(prep))
-        if not self._fit_again:
-            rest = y - np.interp(t, level["t"], level["values"])
-            self._refit_head_prepared(prep, rest)
-            self.diagnostics_["mse"] = float(np.mean((rest - self._predict_prepared(prep)) ** 2))
-            self.level_ = level
-            return self
-        start, n_restarts = self._start, self.n_restarts
-        try:
-            self._start, self.n_restarts = self.get_params(), 1
-            self._fit_to(prep, y - np.interp(t, level["t"], level["values"]))
-        finally:
-            self._start, self.n_restarts = start, n_restarts
-        self.diagnostics_["first_pass"], self.best_restart_ = first, restart
-        self.level_ = level
-        return self
-
     def _fit_to(self, prep, y):
         prep["y"] = self._standardise(y)
         self._prep_train = prep
         return self._fit_prepared(prep)
-
-    def _add_level(self, t, fitted):
-        """The level at t plus the network. The level is flat outside the sample; with
-        differences it is y less the network at the observation before t."""
-        level = getattr(self, "level_", None)
-        if level is None:
-            return fitted
-        t = np.asarray(t, dtype=float).ravel()
-        if level["method"] == "diff":
-            return last_before(t, level["t"], level["values"]) + fitted
-        return np.interp(t, level["t"], level["values"]) + fitted
-
-    def _less_level(self, t, y):
-        level = getattr(self, "level_", None)
-        if level is None:
-            return y
-        if level["method"] == "diff":
-            raise ValueError("refit_head is not available with level='diff'")
-        return np.asarray(y, dtype=float).ravel() - np.interp(np.asarray(t, dtype=float).ravel(),
-                                                              level["t"], level["values"])
-
-    def _level_params(self):
-        return {} if getattr(self, "level_", None) is None else {"level": dict(self.level_)}
-
-    def _set_level(self, params):
-        self.level_ = params.get("level")
-        self.level = None if self.level_ is None else self.level_["method"]
 
     # ------------------------------------------------------------ restarts
     def _standardise(self, y):
@@ -381,9 +284,6 @@ class _TwistBase:
         with torch.no_grad():
             return (design(self.net_(prep)) @ self.coef_).numpy()
 
-    def _solve_head(self, g, y):
-        return ridge_head(g, y, self.ridge)[0]
-
     def _refit_head_prepared(self, prep, y):
         """Re-solve the head for the current hidden parameters on (inputs, y).
 
@@ -394,7 +294,7 @@ class _TwistBase:
         y = np.asarray(y, dtype=float).ravel()
         mean, sd = float(y.mean()), float(y.std()) or 1.0
         with torch.no_grad():
-            c = self._solve_head(self.net_(prep), torch.tensor((y - mean) / sd, dtype=DTYPE))
+            c = ridge_head(self.net_(prep), torch.tensor((y - mean) / sd, dtype=DTYPE), self.ridge)[0]
             c = c * sd
             c[0] += mean
         self.coef_ = c

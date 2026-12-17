@@ -10,7 +10,7 @@ from torch import nn
 from torch.func import functional_call
 
 from helpers import (general_model, random_general_inputs, random_general_params,
-                     random_seasonal_params, seasonal_model, stack)
+                     random_seasonal_params, seasonal_model)
 
 torch.set_num_threads(1)
 
@@ -35,16 +35,16 @@ def _gradcheck(model, prep):
     assert torch.autograd.gradcheck(f, tuple(values))
 
 
-@pytest.mark.parametrize("config", [(0, True, (3,)), (1, True, (4, 2)), (2, False, (3, 2, 2))], ids=str)
+@pytest.mark.parametrize("config", [(1, (3,)), (2, (4, 2)), (2, (3, 2, 2))], ids=str)
 @pytest.mark.parametrize("draw", range(3))
 def test_gradcheck_general(config, draw):
     rng = np.random.default_rng(10 + draw)
     params = random_general_params(rng, *config)
     params["layers"][0]["A"] = np.exp(rng.uniform(0, 2, len(params["layers"][0]["A"])))
-    Xf, t = random_general_inputs(rng, params, n=30, beyond=False)
-    m = general_model(params, lambda_exponent=1e-2, alias_penalty=1.0, lambda_mu=1e-2,
+    X = random_general_inputs(rng, params, n=30, beyond=False)
+    m = general_model(params, lambda_exponent=1e-2, lambda_mu=1e-2,
                       lambda_dev=1e-2, ridge=1e-4)
-    prep = m._encode(Xf, t)
+    prep = m._encode(X)
     prep["y"] = torch.tensor(rng.normal(size=30), dtype=torch.float64)
     _gradcheck(m, prep)
 

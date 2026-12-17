@@ -6,12 +6,12 @@ import numpy as np
 
 from twist import TwistTS, Twist
 
-GENERAL_CONFIGS = [  # (n_features, has_time, hidden)
-    (1, False, (3,)),
-    (0, True, (4,)),
-    (0, True, (5, 3)),
-    (2, True, (4, 3)),
-    (1, True, (6, 4, 2)),
+GENERAL_CONFIGS = [  # (n_features, hidden)
+    (1, (3,)),
+    (3, (4,)),
+    (1, (5, 3)),
+    (2, (4, 3)),
+    (3, (6, 4, 2)),
 ]
 
 
@@ -20,45 +20,30 @@ def random_d(rng, size):
     return np.exp(rng.uniform(-0.7, 0.7, size))
 
 
-def random_general_params(rng, F, has_time, hidden, shared_later=False):
-    n_in = 2 * F + (1 if has_time else 0)
+def random_general_params(rng, F, hidden, shared_later=False):
     layers = []
     for i, H in enumerate(hidden):
         last = i == len(hidden) - 1
         b = np.zeros(H) if last else rng.uniform(0, 2, H)
         if i == 0:
-            layers.append({"p": rng.dirichlet(np.ones(n_in), H), "A": np.exp(rng.uniform(0, 4, H)),
-                           "d": random_d(rng, H), "b": b,
-                           "s": np.exp(rng.uniform(-4, -0.5, H)) if has_time else None})
+            layers.append({"p": rng.dirichlet(np.ones(2 * F), H), "A": np.exp(rng.uniform(0, 4, H)),
+                           "d": random_d(rng, H), "b": b})
         else:
             d = np.full(H, random_d(rng, 1)[0]) if shared_later else random_d(rng, H)
             layers.append({"w": rng.lognormal(0, 1, (H, hidden[i - 1])) / hidden[i - 1],
                            "d": d, "b": b})
     K = hidden[-1]
     return {"eps": 0.01,
-            "feat_lo": rng.normal(0, 1, F) - 2 if F else None,
-            "feat_hi": rng.normal(0, 1, F) + 2 if F else None,
-            "t_lo": 10.0 if has_time else None, "t_hi": 110.0 if has_time else None,
+            "feat_lo": rng.normal(0, 1, F) - 2,
+            "feat_hi": rng.normal(0, 1, F) + 2,
+            "t_lo": None,                  # for the reference, which also covers a time index
             "layers": layers, "c0": rng.normal(), "a": rng.normal(size=K), "e": rng.normal(size=K)}
 
 
 def random_general_inputs(rng, params, n=60, beyond=True):
-    """Features partly outside the training range; times up to 50% past the end."""
-    Xf = t = None
-    if params["feat_lo"] is not None:
-        lo, hi = params["feat_lo"], params["feat_hi"]
-        span = hi - lo
-        Xf = lo + span * rng.uniform(-0.3 if beyond else 0, 1.3 if beyond else 1, (n, len(lo)))
-    if params["t_lo"] is not None:
-        top = 1.5 if beyond else 1.0
-        t = params["t_lo"] + (params["t_hi"] - params["t_lo"]) * np.sort(rng.uniform(0, top, n))
-        t[0] = params["t_lo"]
-    return Xf, t
-
-
-def stack(Xf, t):
-    cols = ([] if Xf is None else [Xf]) + ([] if t is None else [t[:, None]])
-    return np.hstack(cols)
+    """Features, partly outside the training range if beyond."""
+    lo, hi = params["feat_lo"], params["feat_hi"]
+    return lo + (hi - lo) * rng.uniform(-0.3 if beyond else 0, 1.3 if beyond else 1, (n, len(lo)))
 
 
 def general_model(params, sharing="individual", **kw):

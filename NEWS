@@ -1,3 +1,12 @@
+twist v0.17.0 (Release date: unreleased)
+=======
+
+Changes:
+* `Twist()` is for cross-sectional data only. The arguments `time` (of `fit()` and `set_params()`), `level`, `span`, `init`, `init_shift` and `alias_penalty` are gone; use `TwistTS()` for time series. Fits with features only and given widths are unchanged. Parameters saved from a model with a time index are refused.
+* `Twist()` has `hidden="auto"` by default: one layer, grown unit by unit, with the number of units chosen by five-fold cross-validation. `hidden=(16, 8)` gives the previous default. Over 15 data sets (8 real, 7 simulated, ten random splits each) the holdout RMSE is 30% lower on average than with the previous default and 9% lower than with `unit_penalty=1`, and lower than both on every set. A fit took 0.4 to 9 seconds on average per set instead of 27 to 66. On the 8 real sets it was 4% lower than with a GAM and 8% lower than with a random forest, which is within the uncertainty.
+* `unit_penalty` is gone, replaced by `hidden="auto"`, and so is `units_on` in `report()`.
+* The scripts in `verification/` that give `Twist()` a time index or `unit_penalty` (auto_start, design_checks, duplicates, growth, level, network_size, self_recovery, switch_off) need version 0.16.0.
+
 twist v0.16.0 (Release date: unreleased)
 =======
 

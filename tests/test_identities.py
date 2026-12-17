@@ -10,7 +10,7 @@ import pytest
 import torch
 
 from helpers import (general_model, random_general_inputs, random_general_params,
-                     random_seasonal_params, seasonal_model, stack)
+                     random_seasonal_params, seasonal_model)
 
 TOL = 1e-10
 torch.set_num_threads(1)
@@ -24,38 +24,35 @@ def _rel(a, b):
 @pytest.mark.parametrize("draw", range(5))
 def test_layer_collapse(draw):
     rng = np.random.default_rng(draw)
-    params = random_general_params(rng, 1, True, (5, 4, 3))
+    params = random_general_params(rng, 2, (5, 4, 3))
     params["layers"][1]["d"] = np.ones(4)
     params["layers"][1]["b"] = np.zeros(4)
     collapsed = copy.deepcopy(params)
     W2, W3 = params["layers"][1]["w"], params["layers"][2]["w"]
     collapsed["layers"] = [params["layers"][0], dict(params["layers"][2], w=W3 @ W2)]
-    Xf, t = random_general_inputs(rng, params)
-    X = stack(Xf, t)
+    X = random_general_inputs(rng, params)
     assert _rel(general_model(params).predict(X), general_model(collapsed).predict(X)) < TOL
 
 
 # ---------------------------------------------------------------- reparameterisation
 @pytest.mark.parametrize("draw", range(5))
 def test_first_layer_matches_old_form(draw):
-    """A (sum p x_new)^d + b  ==  (sum w x_old)^d + b, with x_old = theta, pi - theta, tau + s
-    and w = A^(1/d) p / pi for angles, A^(1/d) p / (1 + s) for time."""
+    """A (sum p x_new)^d + b  ==  (sum w x_old)^d + b, with x_old = theta, pi - theta
+    and w = A^(1/d) p / pi."""
     rng = np.random.default_rng(draw)
-    params = random_general_params(rng, 2, True, (4, 2))
-    Xf, t = random_general_inputs(rng, params)
+    params = random_general_params(rng, 2, (4, 2))
+    X = random_general_inputs(rng, params)
     m = general_model(params)
-    h_new = m.hidden_values(stack(Xf, t))[0]
+    h_new = m.hidden_values(X)[0]
     L0 = params["layers"][0]
     lo, hi = params["feat_lo"], params["feat_hi"]
-    xs = np.clip(0.99 * (2 * (Xf - lo) / (hi - lo) - 1), -0.99, 0.99)
+    xs = np.clip(0.99 * (2 * (X - lo) / (hi - lo) - 1), -0.99, 0.99)
     th = np.arccos(xs)
-    tau = (t - params["t_lo"]) / (params["t_hi"] - params["t_lo"])
     scale = L0["A"] ** (1 / L0["d"])
-    w_ang = scale[:, None] * L0["p"][:, :-1] / math.pi
-    w_t = scale * L0["p"][:, -1] / (1 + L0["s"])
-    old_inputs = np.empty((len(t), 4))
+    w_ang = scale[:, None] * L0["p"] / math.pi
+    old_inputs = np.empty((len(X), 4))
     old_inputs[:, 0::2], old_inputs[:, 1::2] = th, math.pi - th
-    z_old = old_inputs @ w_ang.T + w_t * (tau[:, None] + L0["s"])
+    z_old = old_inputs @ w_ang.T
     h_old = z_old ** L0["d"] + L0["b"]
     assert _rel(h_new, h_old) < TOL
 
@@ -64,20 +61,20 @@ def test_first_layer_matches_old_form(draw):
 @pytest.mark.parametrize("draw", range(5))
 def test_pair_equals_shifted_sine(draw):
     rng = np.random.default_rng(draw)
-    params = random_general_params(rng, 0, True, (5, 3))
-    t = np.linspace(10, 160, 80)
+    params = random_general_params(rng, 1, (5, 3))
+    X = random_general_inputs(rng, params)
     m = general_model(params)
-    g = m.phases(t[:, None])
+    g = m.phases(X)
     R, phi = np.hypot(params["a"], params["e"]), np.arctan2(params["e"], params["a"])
     y_single = params["c0"] + (R * np.sin(g + phi)).sum(1)
-    assert _rel(m.predict(t[:, None]), y_single) < TOL
+    assert _rel(m.predict(X), y_single) < TOL
 
 
 # ---------------------------------------------------------------- permutation
 @pytest.mark.parametrize("layer", [0, 1, 2])
 def test_permutation_of_units(layer):
     rng = np.random.default_rng(layer)
-    params = random_general_params(rng, 1, True, (5, 4, 3))
+    params = random_general_params(rng, 2, (5, 4, 3))
     perm = rng.permutation(len(params["layers"][layer]["d"]))
     q = copy.deepcopy(params)
     for key, v in q["layers"][layer].items():
@@ -87,7 +84,7 @@ def test_permutation_of_units(layer):
         q["layers"][layer + 1]["w"] = q["layers"][layer + 1]["w"][:, perm]
     else:
         q["a"], q["e"] = q["a"][perm], q["e"][perm]
-    X = stack(*random_general_inputs(rng, params))
+    X = random_general_inputs(rng, params)
     assert _rel(general_model(params).predict(X), general_model(q).predict(X)) < TOL
 
 
@@ -127,17 +124,17 @@ def test_seasonal_continuity_at_boundary(d, delta):
 # ---------------------------------------------------------------- mirror and clipping
 def test_mirror_and_clipping():
     rng = np.random.default_rng(5)
-    params = random_general_params(rng, 3, True, (4, 2))
+    params = random_general_params(rng, 3, (4, 2))
     m = general_model(params)
-    Xf, t = random_general_inputs(rng, params)
-    prep = m._encode(Xf, t)
+    X = random_general_inputs(rng, params)
+    prep = m._encode(X)
     x = prep["x"].numpy()
     # inputs are theta/pi and (pi - theta)/pi: the angles sum to pi
     assert np.max(np.abs(math.pi * (x[:, 0::2] + x[:, 1::2]) - math.pi)) < 1e-14
     assert np.all(x > 0) and np.all(x < 1)
     lo, hi = params["feat_lo"], params["feat_hi"]
-    X_out = stack(np.vstack([lo - 5 * (hi - lo), hi + 7 * (hi - lo)]), t[:2])
-    X_edge = stack(np.vstack([lo, hi]), t[:2])
+    X_out = np.vstack([lo - 5 * (hi - lo), hi + 7 * (hi - lo)])
+    X_edge = np.vstack([lo, hi])
     np.testing.assert_array_equal(m.predict(X_out), m.predict(X_edge))
 
 
@@ -145,14 +142,13 @@ def test_mirror_and_clipping():
 @pytest.mark.parametrize("draw", range(10))
 def test_positivity_random_parameters(draw):
     rng = np.random.default_rng(100 + draw)
-    params = random_general_params(rng, int(rng.integers(0, 3)), True, (6, 4, 3))
-    Xf, t = random_general_inputs(rng, params)
+    params = random_general_params(rng, int(rng.integers(1, 4)), (6, 4, 3))
+    X = random_general_inputs(rng, params)
     m = general_model(params)
-    for h in m.hidden_values(stack(Xf, t)):
+    for h in m.hidden_values(X):
         assert np.all(h > 0)
-    prep = m._encode(Xf, t)
-    prep["y"] = torch.tensor(rng.normal(size=len(t)), dtype=torch.float64)
-    m.alias_penalty = 1.0
+    prep = m._encode(X)
+    prep["y"] = torch.tensor(rng.normal(size=len(X)), dtype=torch.float64)
     obj, _, _ = m._objective(m.net_, prep)
     obj.backward()
     for p in m.net_.parameters():

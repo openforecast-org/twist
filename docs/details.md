@@ -5,7 +5,7 @@ This page holds the details that the README leaves out. The notation follows the
 In the code the head coefficients are `c0`, `a` and `e`, and the seasonal multipliers
 `n_{i,j}` are `N`.
 
-## General model (`twist.Twist`)
+## Cross-sectional model (`twist.Twist`)
 
 **Inputs.**
 
@@ -13,9 +13,6 @@ In the code the head coefficients are `c0`, `a` and `e`, and the seasonal multip
   at prediction time) and enters as two inputs, `theta / pi` and `(pi - theta) / pi`, with
   `theta = arccos(x)`. The mirror lets positive weights express both increasing and
   decreasing dependence.
-* A time index is scaled to `tau` in `[0, 1]` over the training sample and is not clipped.
-  First-layer unit `j` sees `(tau + s_j) / (1 + s_j)`, where `s_j > 0` is a learned origin
-  shift.
 
 Every first-layer input therefore lies in `(0, 1]` on the training data.
 
@@ -32,38 +29,48 @@ Every first-layer input therefore lies in `(0, 1]` on the training data.
   `fix_exponents` holds them at 1 in every layer (`True`) or in listed layers (`[1]`).
   `lambda_mu` and `lambda_dev` are optional ridges on the layer means and deviations.
 * The positivity map (`positivity`) is `"exp"` (default), `"softplus"` or a
-  `twist.Positivity`. It is used for `A`, `w`, `s` and, normalised, for `p`.
+  `twist.Positivity`. It is used for `A`, `w` and, normalised, for `p`.
 
-**Starting amplitudes.** `init="spread"` starts the units between 0.5 and `max_cycles`
-cycles over the data (default 10). `init="periodogram"` uses the largest periodogram peaks of
-`y`, one for each unit of the narrowest hidden layer, and passes them through the later layers
-unmixed. `"auto"` (default) uses the periodogram whenever there is a time index. The
-periodogram is computed on a regular grid with the median gap as its step: duplicates are
-averaged and gaps filled with the mean of `y`, so missing rows and clock changes do no harm.
+**Growing the layer** (`hidden="auto"`, the default; `twist/growth.py`). One hidden layer, built
+unit by unit:
 
-With features next to time, the peaks are those of `y` less a rough additive effect of the
-features (least squares on `cos(k theta)`, `k` up to 3). They go to half as many units as the
-narrowest hidden layer has. Those units start with a feature share of about 1e-7, since at many
-cycles even a small share scrambles the phase. The other units start as in `"spread"`. Results
-(`verification/auto_start.py`):
+1. A new unit starts as the pattern that explains most of the residuals, next to the units that
+   are there: a wave of 1/4 to 3 cycles in the angle of one feature, plain or bent
+   (`d` = 0.5, 1, 2), or a wave in the angles of two features, added or subtracted.
+2. All units are trained again by Levenberg-Marquardt on their weights and exponents, with the
+   head solved at every value (variable projection, Kaufman's approximation). Weights may be
+   exactly zero; exponents stay in [0.1, 10].
+3. The number of units is the one with the lowest MSE in five-fold cross-validation. The folds are
+   random and scaled on their own training rows. Growth stops after 4 units without an
+   improvement, or at 30. Then the layer is grown on the whole sample. No units is a possible
+   answer: the mean of `y`.
 
-* Cycles far above `max_cycles` are found: 45 of 60 restarts on three simulated hourly series,
-  against 0 of 60 with `"spread"`.
-* On the noise-free 4-2 recovery network fewer restarts reach 1e-4 of the variance (4 of 20
-  against 15), and `init="spread"` is the better choice for signals with only slow movement.
-* Raising `max_cycles` to the aliasing limit instead does not work: it found the cycle in 1 of
-  40 restarts and lost two thirds of the successes on slow signals (branch `spread-range`).
-* With one row or 20% of the rows missing, or a clock change, fits are as good as on complete
-  data (`verification/design_checks.py`).
-* With time alone, the units of a wider first layer beyond the narrowest layer's width start
-  with weights of about 1e-7 in the next layer and add almost nothing: 16-8 starts as 8
-  frequencies. Giving only half the phases a frequency, so that the others mix the spare units,
-  fitted worse in all four Taylor cases. One wide hidden layer fits better than two layers.
-* Restarts differ only by up to half a frequency bin in those units. With time alone they can all
-  end at the same fit (Taylor's demand in differences, 16-8), and then an ensemble of restarts
-  gains nothing.
+There are no random starts; `seed` only sets the folds. The trace is in
+`diagnostics_["search"]["mse"]`. Cross-validation assumes exchangeable rows: for time series or
+grouped rows it is too optimistic.
 
-## Seasonal model (`twist.TwistTS`)
+In `verification/cross_section.py` (eight real and seven simulated data sets, ten random splits
+each, 80% for training), the ratio of the holdout RMSE to that of the alternatives is, as a
+geometric mean over the data sets with its 95% interval:
+
+| to | all 15 | 8 real | 7 simulated | better on |
+|---|---|---|---|---|
+| one layer of 16 with `unit_penalty=1` (up to 0.16.0) | 0.91 (0.87-0.95) | 0.92 (0.85-0.99) | 0.90 (0.85-0.96) | 15 of 15 |
+| 16-8 with Adam (the previous default) | 0.70 (0.60-0.81) | 0.66 (0.49-0.90) | 0.73 (0.69-0.79) | 15 of 15 |
+| linear regression | 0.69 (0.56-0.84) | 0.73 (0.53-1.02) | 0.63 (0.46-0.87) | 13 of 15 |
+| GAM without interactions (mgcv) | 0.86 (0.75-0.99) | 0.96 (0.90-1.02) | 0.76 (0.56-1.03) | 11 of 15 |
+| random forest | 0.81 (0.71-0.94) | 0.92 (0.80-1.08) | 0.70 (0.56-0.89) | 12 of 15 |
+
+On the real data alone the differences to the GAM, the random forest and linear regression are
+within the uncertainty. The random forest was better on three real sets (Boston, cpus, mpg). The GAM had no
+interactions and the forest was not tuned. The pairs of features and the simulated interactions are
+of the same kind, which favours growth there.
+
+**Given widths** (`hidden=(16, 8)`). The units start between 0.5 and `max_cycles` cycles over the
+data (default 10) with random weights, and are trained by gradients with restarts, see
+[Training](#both-models).
+
+## Time-series model (`twist.TwistTS`)
 
 * `u_j = ((t + t0_j) mod m_j) / m_j`, `w_j = u_j^d_j` (exactly 0 at `u_j = 0`), and
   `g_i = 2 pi * sum_j n_{i,j} w_j` with fixed whole numbers `n_{i,j}`.
@@ -92,46 +99,28 @@ cycles even a small share scrambles the phase. The other units start as in `"spr
   the solve. The intercept is not penalised.
 * **Loss.** Mean squared error on standardised `y`, plus optional penalties: a ridge on every
   log-exponent (`lambda_exponent`, default 0), the layer ridges above, and an aliasing penalty
-  (`alias_penalty`). Because `y` is standardised, penalty weights do not depend on its units.
+  (`alias_penalty`, in `TwistTS`). Because `y` is standardised, penalty weights do not depend on its units.
   Predictions and `diagnostics_["mse"]` are in the original units.
-* **Switching units off** (`unit_penalty`, in `Twist` with Rprop). The objective becomes
-  `rmse + lam * sum_k r_k`, with `r_k` the amplitude of unit k and
-  `lam = unit_penalty * sqrt(log(n / 0.1) / n)`. In white noise with standard deviation s, a
-  given frequency has an amplitude above `2 s lam` with probability `exp(-n lam^2)` (for
-  `unit_penalty=1`, 0.1 / n), so over the n / 2 frequencies noise passes with a chance of at
-  most 5%. Autocorrelated errors, and the search over exponents and shifts, make it more likely.
-  Using the RMSE, not the MSE, makes `lam` free of the noise level. The units that stay on are
-  refitted with the ridge alone. Units with the same phase share an amplitude at no extra cost,
-  so the penalty leaves duplicates on. They are dropped after training, one at a time: the unit
-  whose removal raises the MSE least, while this is below `2 lam^2 MSE`, what a noise peak of
-  amplitude `2 s lam` explains. See `verification/switch_off.py` and `duplicates.py`.
-  **Autocorrelated errors.** `lam` assumes white noise. In a similar search for harmonics the same
-  limit added false terms to 4-7% of the series with an autocorrelation of 0.3 and to 55-62% with
-  0.8 (`verification/limit_size.py`), so units that stay on are not evidence of a cycle.
-* **Level** (`level`, `span`). With `"lowess"` or `"supsmu"`, `y = level + network`, the level
-  with a coefficient of 1: smooth `y`, fit the network to the rest, smooth `y` less the network,
-  and fit once more from there (one restart; the first fit is in
-  `diagnostics_["first_pass"]`). Outside the sample the level is flat. `lowess` runs without its
+* **Level** (`level`, `span`, in `TwistTS`). With `"lowess"` or `"supsmu"`, `y = level + network`, the level
+  with a coefficient of 1: smooth `y`, fit the network to the rest, smooth `y` less the network
+  and solve the head again, which was as good
+  as training again. Outside the sample the level is flat. `lowess` runs without its
   robust iterations, which would take seasonal peaks for outliers. On a sine, a window of one
   cycle leaves 45% of it in the level with `lowess` and nothing with `supsmu`; 1.75 cycles leave
-  2% with `lowess`, and forecast better than one cycle in the comparison. `Twist` finds the
-  longest cycle from the periodogram of the differences of `y`; without one, the window is two
-  thirds of the sample. With 1000 hours, a weekly cycle on a random walk was found in 13% of
-  simulated series, so set `span` where the cycle is known.
+  2% with `lowess`, and forecast better than one cycle in the comparison.
   With `"diff"`, the network is differenced too: `y(t) - y(t-1) = drift + g(t) - g(t-1)`, over
   the observations one time step apart. The drift is estimated and then left out, so forecasts
   are `y(T) + g(T+h) - g(T)`. Differencing multiplies a cycle of period m by `2 sin(pi / m)`
-  (0.037 for m = 168), so the ridge and `unit_penalty` act on the amplitude of the changes a
-  unit makes; otherwise they would shrink slow cycles far more than fast ones.
+  (0.037 for m = 168), so the ridge acts on the amplitude of the changes a
+  unit makes; otherwise it would shrink slow cycles far more than fast ones.
   Differences suit short horizons: forecasts start from a single observation with its noise, and
   an error in the slope of a slow unit would add up over the horizon (not tested). In the comparisons they
-  were worse on average than lowess, and than no level in `Twist`.
+  were worse on average than lowess.
   In-sample errors are not comparable
   between levels: a smoother sees both sides of every observation. See `verification/level.py`.
-  `TwistTS` uses `"lowess"` by default. It knows its longest period m, so nothing has to be found: the window of `lowess`
+  `"lowess"` is the default. With m the longest period, the window of `lowess`
   is that of the trend in R's `stl(s.window="periodic")`, the next odd number from 1.5 m, and
-  that of `supsmu` is m. The network is trained once; after the second smoothing only the head
-  is solved again, which was as good as training again. See `verification/seasonal_level.py`.
+  that of `supsmu` is m. See `verification/seasonal_level.py`.
 * **Training.**
   1. Full-batch Adam with gradient clipping (`lr=0.01`, `n_steps=2000`, `clip=10`). For the
      first `stage1_fraction` (25%) of the steps, exponents and shifts are held fixed.
@@ -158,7 +147,5 @@ cycles even a small share scrambles the phase. The other units start as in `"spr
   re-solves the head on new data.
 * **Diagnostics** (`model.diagnostics_`, `model.report()`): the loss path and final
   parameters of every restart, the range of each phase, the floor hits under `z`, and the
-  largest phase change per time step compared with `pi`. A change above `pi` means aliasing.
-  In the general model it is the derivative of each phase with respect to time alone, times
-  the gap to the next time point; in the seasonal model it is the advance within the current
-  cycle.
+  (`TwistTS`) largest phase change per time step, within a cycle, compared with `pi`. A change
+  above `pi` means aliasing.
