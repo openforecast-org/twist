@@ -5,7 +5,7 @@
 recovered?  Simulated hourly series, two years, daily / weekly / yearly warped clocks
 (d != 1 everywhere, so every t0 changes the fit and is identified modulo its period).
 
-Usage:  python verification/t0_movement.py ARM      (ARM: a label; extra SeasonalTwist
+Usage:  python verification/t0_movement.py ARM      (ARM: a label; extra TwistTS
                                                      keyword arguments as key=value)
         python verification/t0_movement.py summary
 """
@@ -20,7 +20,7 @@ import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from twist import SeasonalTwist  # noqa: E402
+from twist import TwistTS  # noqa: E402
 
 torch.set_num_threads(1)
 OUT = os.path.join(os.path.dirname(__file__), "results")
@@ -35,7 +35,7 @@ def simulate():
     params = {"m": np.array(PERIODS), "t0": TRUE["t0"], "d": TRUE["d"], "N": np.array(rows),
               "c0": 0.0, "a": rng.normal(0, 1, len(rows)), "e": rng.normal(0, 1, len(rows))}
     t = np.arange(2 * 8766.0)
-    y = SeasonalTwist(periods=[1]).set_params(params).predict(t)
+    y = TwistTS(periods=[1]).set_params(params).predict(t)
     return t, y + 0.1 * np.std(y) * rng.normal(size=t.size)
 
 
@@ -47,7 +47,7 @@ def circ(a, b, m):
 def run(arm, kw):
     t, y = simulate()
     tic = time.time()
-    m = SeasonalTwist(level=None, periods=PERIODS, harmonics=HARM, **{"screen_steps": None, **kw}).fit(t, y)
+    m = TwistTS(level=None, periods=PERIODS, harmonics=HARM, **{"screen_steps": None, **kw}).fit(t, y)
     starts = m.start_shifts(t)
     rows = []
     for r, s in zip(m.diagnostics_["restarts"], starts):

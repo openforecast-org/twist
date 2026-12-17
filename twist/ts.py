@@ -139,7 +139,7 @@ def build_multipliers(n_clocks, harmonics, cross_terms):
     return rows, labels
 
 
-class SeasonalTwist(_TwistBase):
+class TwistTS(_TwistBase):
     """Seasonal TWIST for regularly sampled series with fixed calendar cycles.
 
     Parameters

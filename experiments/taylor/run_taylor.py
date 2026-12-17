@@ -5,7 +5,7 @@
 
 Training: the first 3696 observations; holdout: the last 336 (one week), one origin.
 Models, each on y and on its first differences (forecasts summed back from the last value):
-  SeasonalTwist (clocks 48 and 336) and Fourier regression with the same terms, for three
+  TwistTS (clocks 48 and 336) and Fourier regression with the same terms, for three
   designs: 'ro' (harmonics chosen by rolling origin for Fourier), 'informed' (chosen from how
   the model works), 'small' (one harmonic per clock). Plus seasonal naive with m = 336.
 
@@ -43,7 +43,7 @@ def weekly_list(k):
 
 
 def design_terms(kind, sel=None):
-    """(harmonics per clock, cross terms) for SeasonalTwist(periods=[48, 336])."""
+    """(harmonics per clock, cross terms) for TwistTS(periods=[48, 336])."""
     if kind == "small":
         return [[1], [1]], []
     if kind == "informed":
@@ -126,7 +126,7 @@ def select():
 
 # ---------------------------------------------------------------- fits
 def fit(design, target):
-    from twist import SeasonalTwist
+    from twist import TwistTS
     x, xx = load()
     sel = json.load(open(os.path.join(OUT, "selection.json")))[target] if design == "ro" else None
     harmonics, cross = design_terms(design, sel)
@@ -141,7 +141,7 @@ def fit(design, target):
     holder = {}
 
     def twist_fit(t, y, tn):
-        m = SeasonalTwist(level=None, periods=[DAY, WEEK], harmonics=harmonics, cross_terms=cross).fit(t, y)
+        m = TwistTS(level=None, periods=[DAY, WEEK], harmonics=harmonics, cross_terms=cross).fit(t, y)
         holder["m"] = m
         return m.predict(t), m.predict(tn)
     tic = time.time()

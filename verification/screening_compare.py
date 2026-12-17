@@ -1,7 +1,7 @@
 # Copyright 2026 OpenForecast Ltd
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
-"""Validation of restart screening in SeasonalTwist: screened fits (screen_steps=200,
+"""Validation of restart screening in TwistTS: screened fits (screen_steps=200,
 n_finish=2, the defaults) against full fits (screen_steps=None) from the same 20 starts.
 
 The settings were chosen on verification/screening.py (seeds 0-2); here the seeds are 10-12
@@ -26,7 +26,7 @@ import torch  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 for d in (os.path.join(HERE, "..", "experiments", "taylor"), HERE, os.path.join(HERE, "..")):
     sys.path.insert(0, d)
-from twist import SeasonalTwist  # noqa: E402
+from twist import TwistTS  # noqa: E402
 from seasonal_series import series  # noqa: E402
 
 FILE = os.path.join(HERE, "results", "screening_compare.json")
@@ -42,7 +42,7 @@ def job(spec):
     if kind == "sim":
         t, y, cfg, _ = series(name)
         tic = time.time()
-        m = SeasonalTwist(level=None, **cfg, seed=seed, **ARMS[arm]).fit(t, y)
+        m = TwistTS(level=None, **cfg, seed=seed, **ARMS[arm]).fit(t, y)
         out["seconds"] = time.time() - tic
         out.update(mse=float(m.diagnostics_["mse"]), var=float(np.var(y)), d=m.get_params()["d"].tolist())
         return out
@@ -53,7 +53,7 @@ def job(spec):
 
     def fit(t, y, tn):
         tic = time.time()
-        m = SeasonalTwist(level=None, periods=[C.R.DAY, C.R.WEEK], harmonics=C.harmonics(K), seed=seed, **ARMS[arm]).fit(t, y)
+        m = TwistTS(level=None, periods=[C.R.DAY, C.R.WEEK], harmonics=C.harmonics(K), seed=seed, **ARMS[arm]).fit(t, y)
         info.update(seconds=time.time() - tic, mse=float(m.diagnostics_["mse"]), var=float(np.var(y)),
                     d=m.get_params()["d"].tolist())
         return m.predict(t), m.predict(tn)

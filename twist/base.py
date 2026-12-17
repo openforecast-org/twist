@@ -118,7 +118,7 @@ class _TwistBase:
         params = [p for p in net.parameters() if p.requires_grad]
         n1 = int(round(self.stage1_fraction * self.n_steps))
         if all(id(p) in frozen for p in params):
-            n1 = 0      # stage 1 would freeze everything (e.g. SeasonalTwist): skip it, so
+            n1 = 0      # stage 1 would freeze everything (e.g. TwistTS): skip it, so
             #             all n_steps are active
         return dict(net=net, params=params, stage1_frozen=frozen, stage1_steps=n1,
                     opt=self._optimiser(params), step=0, best=(math.inf, None),

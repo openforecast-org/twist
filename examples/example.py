@@ -17,7 +17,7 @@ import matplotlib.ticker
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from twist import SeasonalTwist, Twist  # noqa: E402
+from twist import TwistTS, Twist  # noqa: E402
 
 BLUE, ORANGE, GREY, INK = "#257de0", "#f47230", "#b8b8b8", "#3d3d3d"
 OUT = os.path.dirname(os.path.abspath(__file__))
@@ -85,7 +85,7 @@ u_day = (t % 24) / 24
 y = (np.sin(2 * np.pi * u_day ** d_day) + 0.5 * np.cos(4 * np.pi * u_day ** d_day)
      + 0.6 * np.sin(2 * np.pi * t / 168) + 0.15 * rng.normal(size=T))
 
-sea = SeasonalTwist(periods=[24, 168], harmonics=[3, 2], verbose=True).fit(t, y)
+sea = TwistTS(periods=[24, 168], harmonics=[3, 2], verbose=True).fit(t, y)
 srep = sea.report()
 print(f"seasonal: d = {srep['exponents']} (true daily {d_day}, weekly 1), t0 = {srep['t0']}")
 

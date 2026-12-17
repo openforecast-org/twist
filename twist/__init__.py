@@ -5,8 +5,8 @@
 
 from .general import Twist, TwistNet
 from .layers import POSITIVITY, FirstLayer, Positivity, PowerLayer, ridge_head
-from .seasonal import SeasonalNet, SeasonalTwist
+from .ts import SeasonalNet, TwistTS
 
-__all__ = ["Twist", "TwistNet", "SeasonalTwist", "SeasonalNet", "PowerLayer", "FirstLayer",
+__all__ = ["Twist", "TwistNet", "TwistTS", "SeasonalNet", "PowerLayer", "FirstLayer",
            "Positivity", "POSITIVITY", "ridge_head"]
-__version__ = "0.15.0"
+__version__ = "0.16.0"

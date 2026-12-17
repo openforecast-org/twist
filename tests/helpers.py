@@ -4,7 +4,7 @@
 """Random natural parameters and inputs for the verification tests."""
 import numpy as np
 
-from twist import SeasonalTwist, Twist
+from twist import TwistTS, Twist
 
 GENERAL_CONFIGS = [  # (n_features, has_time, hidden)
     (1, False, (3,)),
@@ -86,4 +86,4 @@ def random_seasonal_params(rng, periods, N):
 
 
 def seasonal_model(params, **kw):
-    return SeasonalTwist(periods=list(params["m"]), harmonics=[[]] * len(params["m"]), **kw).set_params(params)
+    return TwistTS(periods=list(params["m"]), harmonics=[[]] * len(params["m"]), **kw).set_params(params)

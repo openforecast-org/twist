@@ -1,7 +1,7 @@
 # Copyright 2026 OpenForecast Ltd
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
-"""SeasonalTwist(harmonics="auto"): harmonics and cross terms chosen by rolling-origin validation.
+"""TwistTS(harmonics="auto"): harmonics and cross terms chosen by rolling-origin validation.
 
 Terms are added one at a time, that which lowers the in-sample MSE most first. This is done in two
 ways: "warped" looks for the next term with the warps trained so far, "plain" without warps (they
@@ -149,7 +149,7 @@ class Path:
         return True
 
     def forecast(self, t):
-        """The level is smoothed and the head solved once more, as in SeasonalTwist.fit."""
+        """The level is smoothed and the head solved once more, as in TwistTS.fit."""
         N, X = np.array(self.terms, dtype=float), self.waves(self.theta, self.terms)
         new, last = (_waves(_clocks(self.theta, _positions(z, self.m), self.warp), N) for z in (t, self.last))
         c0, c = _head(X, self.y, self.share, self.ridge)

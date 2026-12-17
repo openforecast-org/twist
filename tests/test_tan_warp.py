@@ -12,8 +12,8 @@ import torch
 from torch.func import functional_call
 
 from helpers import random_seasonal_params
-from twist import SeasonalTwist
-from twist.seasonal import _warp_tan
+from twist import TwistTS
+from twist.ts import _warp_tan
 
 TOL = 1e-10
 torch.set_num_threads(1)
@@ -29,7 +29,7 @@ def _tan_params(rng, periods, N, k):
 
 
 def _model(params, **kw):
-    return SeasonalTwist(periods=list(params["m"]), harmonics=[[]] * len(params["m"]),
+    return TwistTS(periods=list(params["m"]), harmonics=[[]] * len(params["m"]),
                          warp="tan", **kw).set_params(params)
 
 
@@ -149,7 +149,7 @@ def test_gradcheck_tan_including_boundary_points(draw):
 
 
 def test_power_is_still_the_default_and_params_round_trip():
-    assert SeasonalTwist().warp == "power"
+    assert TwistTS().warp == "power"
     rng = np.random.default_rng(1)
     params = _tan_params(rng, [24.0, 168.0], [[1, 0], [0, 1]], 0.5)
     p = _model(params).get_params()
@@ -157,16 +157,16 @@ def test_power_is_still_the_default_and_params_round_trip():
     np.testing.assert_allclose(p["k"], params["k"])
     np.testing.assert_allclose(p["t0"], params["t0"])
     with pytest.raises(ValueError):
-        SeasonalTwist(warp="cubic")
+        TwistTS(warp="cubic")
     with pytest.raises(ValueError):
-        SeasonalTwist(periods=[24.0, 168.0], harmonics=[[]] * 2)._net_from_params(params)
+        TwistTS(periods=[24.0, 168.0], harmonics=[[]] * 2)._net_from_params(params)
 
 
 def test_tan_restarts_start_away_from_the_identity():
     """At k = 1 every restart would start at the same function; they start at k = 1/2."""
     t = np.arange(0.0, 24 * 7)
     y = np.sin(2 * np.pi * t / 24)
-    m = SeasonalTwist(level=None, periods=[24.0], harmonics=2, warp="tan", n_restarts=2, n_steps=0,
+    m = TwistTS(level=None, periods=[24.0], harmonics=2, warp="tan", n_restarts=2, n_steps=0,
                       lbfgs=False).fit(t, y)
     for r in m.diagnostics_["restarts"]:
         assert abs(r["exponents"][0] - 0.5) < 1e-12

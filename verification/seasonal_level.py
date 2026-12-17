@@ -1,7 +1,7 @@
 # Copyright 2026 OpenForecast Ltd
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
-"""How should SeasonalTwist take out a changing level with lowess?
+"""How should TwistTS take out a changing level with lowess?
   none     no level
   simple   lowess of y with the trend window of R's stl(s.window="periodic"), 1.5 periods of the
            longest cycle, then one fit to the rest
@@ -32,7 +32,7 @@ import numpy as np  # noqa: E402
 import torch  # noqa: E402
 from greybox import lowess  # noqa: E402
 
-from twist import SeasonalTwist  # noqa: E402
+from twist import TwistTS  # noqa: E402
 
 FILE = os.path.join(HERE, "results", "seasonal_level.json")
 ARMS = ["none", "simple", "again", "joint", "two fits", "diff"]
@@ -70,14 +70,14 @@ def job(spec):
     kw = dict(periods=periods, harmonics=H, n_restarts=10)
     tic = time.time()
     if arm in ("none", "two fits", "diff"):
-        f = SeasonalTwist(level={"two fits": "lowess", "diff": "diff", "none": None}[arm], **kw).fit(t, y).predict(th)
+        f = TwistTS(level={"two fits": "lowess", "diff": "diff", "none": None}[arm], **kw).fit(t, y).predict(th)
     else:
         level = smooth(y, m)
         if arm == "joint":
             Z = np.column_stack([g(2 * np.pi * k * t / p) for p in periods for k in range(1, H + 1) for g in (np.sin, np.cos)])
             rest = np.column_stack([z - smooth(z, m) for z in Z.T])
             level = smooth(y - Z @ np.linalg.lstsq(rest, y - level, rcond=None)[0], m)
-        net = SeasonalTwist(level=None, **kw).fit(t, y - level)
+        net = TwistTS(level=None, **kw).fit(t, y - level)
         if arm == "again":
             level = smooth(y - net.predict(t), m)
             net.refit_head(t, y - level)

@@ -29,19 +29,19 @@ runs the tests (a few minutes on one core).
 
 | Your data | Model |
 |---|---|
-| A regularly sampled series with known cycles (day, week, year), no features | `SeasonalTwist` |
+| A regularly sampled series with known cycles (day, week, year), no features | `TwistTS` |
 | Features, with or without a time index; or cycles with unknown or drifting frequency | `Twist` |
 
 ## How to use it
 
-### `SeasonalTwist`
+### `TwistTS`
 
 ```python
 import numpy as np
-from twist import SeasonalTwist
+from twist import TwistTS
 
 t = np.arange(len(y))                                  # hours
-s = SeasonalTwist(periods=[24, 168])
+s = TwistTS(periods=[24, 168])
 s.fit(t, y)
 forecast = s.predict(np.arange(len(y), len(y) + 168))  # the week ahead
 s.term_labels                                          # the harmonics and cross terms chosen
@@ -108,26 +108,26 @@ and forecasts keep its last value: there is no trend.
 
 | `level` | What it does | When |
 |---|---|---|
-| `"lowess"` | `y = level + network`, the level from a lowess smoother | the default in `SeasonalTwist`; the first one to try in `Twist` |
+| `"lowess"` | `y = level + network`, the level from a lowess smoother | the default in `TwistTS`; the first one to try in `Twist` |
 | `"supsmu"` | the same with Friedman's super smoother | an alternative to lowess |
 | `"diff"` | the changes of `y` are fitted by the changes of the network | short horizons |
 | `None` | no level | the default in `Twist`; `y` with a constant level |
 
 ```python
-s = SeasonalTwist(periods=[24, 168])                              # lowess
-s = SeasonalTwist(periods=[24, 168], level=None)                  # no level
+s = TwistTS(periods=[24, 168])                              # lowess
+s = TwistTS(periods=[24, 168], level=None)                  # no level
 m = Twist(hidden=(16,), optimizer="rprop", unit_penalty=1,
           level="lowess", span=1.75 * 168)                        # longest cycle: 168
 ```
 
 **How lowess is used.** `y` is smoothed, the network is fitted to the rest, and then `y` less the
 network is smoothed again, because a part of the cycles stays in the first level, above all at
-the end of the sample. `SeasonalTwist` then only solves the head again; `Twist` trains once more.
+the end of the sample. `TwistTS` then only solves the head again; `Twist` trains once more.
 
 **The window (`span`).** It is in the units of the time index and has to be wider than the
 longest cycle, or the level takes over a part of that cycle.
 
-* `SeasonalTwist` takes it from the longest period, as the trend window of R's
+* `TwistTS` takes it from the longest period, as the trend window of R's
   `stl(s.window="periodic")`: the next odd number of observations from 1.5 periods, e.g. 253 for
   168. With a yearly cycle the window is 1.5 years, so the level can only follow slow changes;
   set `span` yourself if it has to be faster.
@@ -135,12 +135,12 @@ longest cycle, or the level takes over a part of that cycle.
   cycle on top of a random walk, so **set `span` if you know the cycle**.
 * For `"supsmu"` the window is one cycle in both models.
 
-**Does it help?** In `SeasonalTwist`, lowess cut the holdout error by about half on average over
+**Does it help?** In `TwistTS`, lowess cut the holdout error by about half on average over
 simulated series and Taylor's electricity demand, and cost almost nothing when the level was
 constant. In `Twist` it helped with a random walk and with demand on time alone, and did harm on
 most of the other series, where the network managed without it.
 Differences were worse than lowess on average in both, but were the best for the first day of
-Taylor's demand in `SeasonalTwist`.
+Taylor's demand in `TwistTS`.
 
 With `"diff"`, the first observation has no fitted value (`NaN`).
 
@@ -153,7 +153,7 @@ weights can express both increasing and decreasing effects. A time index is scal
 of the inputs with its own exponent per unit; later layers share one exponent each. The last
 hidden layer gives the phases `g_i`. With one layer, the first is also the last.
 
-**Seasonal model (`SeasonalTwist`).** It is for regularly sampled series with fixed calendar
+**Seasonal model (`TwistTS`).** It is for regularly sampled series with fixed calendar
 cycles. The figure shows it on hourly data:
 
 ![How the seasonal TWIST model works on hourly data](docs/twist_hourly_explainer.png)
@@ -176,7 +176,7 @@ are described in [`docs/details.md`](docs/details.md); an editable figure is in
 
 ## Choosing the cycles and harmonics
 
-For `SeasonalTwist`. **With `harmonics="auto"`** (the default), terms are added one at a time, the most useful
+For `TwistTS`. **With `harmonics="auto"`** (the default), terms are added one at a time, the most useful
 first: the next harmonics of each cycle, and cross terms of two cycles. Their number is the one
 with the lowest average MSE when the next longest cycle is forecast from four rolling origins.
 
@@ -221,8 +221,8 @@ period (the 12th daily one) has nearly collinear sine and cosine, so keep the he
 above zero if you use it.
 
 ```python
-SeasonalTwist(periods=[24, 168, 8766], harmonics=1)                 # minimum hourly design
-SeasonalTwist(periods=[24, 168, 8766],
+TwistTS(periods=[24, 168, 8766], harmonics=1)                 # minimum hourly design
+TwistTS(periods=[24, 168, 8766],
               harmonics=[range(1, 5), [h for h in range(1, 10) if h % 7], [1, 2]],
               cross_terms=[{0: 1, 1: 1}])
 ```

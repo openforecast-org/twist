@@ -4,7 +4,7 @@
 """Check: does a restart's loss early in Adam predict whether it ends in the right basin?
 If so, many restarts could be run for a few steps and only the best few finished.
 
-Series of verification/seasonal_series.py; SeasonalTwist on default settings, every restart
+Series of verification/seasonal_series.py; TwistTS on default settings, every restart
 finished (screen_steps=None), 20 finished (screen_steps=None), 20 restarts, seeds 0, 1, 2. For each restart: its MSE after s
 Adam steps (from the loss path)
 and whether it succeeded at the end: MSE within 1% of the best over all seeds of the series
@@ -28,7 +28,7 @@ import torch  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
-from twist import SeasonalTwist  # noqa: E402
+from twist import TwistTS  # noqa: E402
 from seasonal_series import SERIES, record, series  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(__file__), "results")
@@ -41,7 +41,7 @@ def job(spec):
     torch.set_num_threads(1)
     name, seed = spec
     t, y, cfg, truth = series(name)
-    m = SeasonalTwist(level=None, **cfg, seed=seed, screen_steps=None).fit(t, y)
+    m = TwistTS(level=None, **cfg, seed=seed, screen_steps=None).fit(t, y)
     rows = []
     for r in m.diagnostics_["restarts"]:
         row = record(r["mse"], r["exponents"], r["t0"], truth)

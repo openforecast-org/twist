@@ -41,14 +41,14 @@ def origins(n):
 def twist_job(args):
     import torch
     torch.set_num_threads(1)
-    from twist import SeasonalTwist
+    from twist import TwistTS
     K, target, origin = args
     x, xx = R.load()
     data = x if origin == "full" else x[:origin]
     truth = xx if origin == "full" else x[origin:origin + R.H]
 
     def fit(t, y, tn):
-        m = SeasonalTwist(level=None, periods=[R.DAY, R.WEEK], harmonics=harmonics(K)).fit(t, y)
+        m = TwistTS(level=None, periods=[R.DAY, R.WEEK], harmonics=harmonics(K)).fit(t, y)
         return m.predict(t), m.predict(tn)
     _, fc = R.forecast_on(target, fit, data)
     return {"K": K, "target": target, "origin": origin, "rmse": R.rmse(fc, truth)}

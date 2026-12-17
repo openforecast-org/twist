@@ -63,7 +63,7 @@ cycles even a small share scrambles the phase. The other units start as in `"spr
   end at the same fit (Taylor's demand in differences, 16-8), and then an ensemble of restarts
   gains nothing.
 
-## Seasonal model (`twist.SeasonalTwist`)
+## Seasonal model (`twist.TwistTS`)
 
 * `u_j = ((t + t0_j) mod m_j) / m_j`, `w_j = u_j^d_j` (exactly 0 at `u_j = 0`), and
   `g_i = 2 pi * sum_j n_{i,j} w_j` with fixed whole numbers `n_{i,j}`.
@@ -88,7 +88,7 @@ cycles even a small share scrambles the phase. The other units start as in `"spr
 
 * **Head.** Each phase enters as a sine and cosine pair. The coefficients are solved by ridge
   least squares (`ridge`, default `1e-4` in `Twist` and `1e-6`
-  in `SeasonalTwist`) at every step, and training differentiates through
+  in `TwistTS`) at every step, and training differentiates through
   the solve. The intercept is not penalised.
 * **Loss.** Mean squared error on standardised `y`, plus optional penalties: a ridge on every
   log-exponent (`lambda_exponent`, default 0), the layer ridges above, and an aliasing penalty
@@ -128,14 +128,14 @@ cycles even a small share scrambles the phase. The other units start as in `"spr
   were worse on average than lowess, and than no level in `Twist`.
   In-sample errors are not comparable
   between levels: a smoother sees both sides of every observation. See `verification/level.py`.
-  `SeasonalTwist` uses `"lowess"` by default. It knows its longest period m, so nothing has to be found: the window of `lowess`
+  `TwistTS` uses `"lowess"` by default. It knows its longest period m, so nothing has to be found: the window of `lowess`
   is that of the trend in R's `stl(s.window="periodic")`, the next odd number from 1.5 m, and
   that of `supsmu` is m. The network is trained once; after the second smoothing only the head
   is solved again, which was as good as training again. See `verification/seasonal_level.py`.
 * **Training.**
   1. Full-batch Adam with gradient clipping (`lr=0.01`, `n_steps=2000`, `clip=10`). For the
      first `stage1_fraction` (25%) of the steps, exponents and shifts are held fixed.
-     `SeasonalTwist` has no stage 1: its only trained parameters are the exponents and
+     `TwistTS` has no stage 1: its only trained parameters are the exponents and
      shifts, so all of its steps are active.
      `optimizer="rprop"` replaces Adam by Rprop (first step `lr=1e-4`), which steps by the signs
      of the gradients with a step size per parameter and keeps the parameters of `Twist` within
@@ -143,7 +143,7 @@ cycles even a small share scrambles the phase. The other units start as in `"spr
      with 16-8 units it overfits: lower in-sample errors in all nine test cases and holdout
      errors 43% higher over five origins (branch `optimiser-steps`).
   2. An L-BFGS polish (`lbfgs=True`, `lbfgs_iter=200`), kept only if the objective improves.
-* **Restart screening** (`SeasonalTwist`). All restarts run for `screen_steps=200` Adam steps,
+* **Restart screening** (`TwistTS`). All restarts run for `screen_steps=200` Adam steps,
   then only the `n_finish=2` with the lowest objective are finished. From the same 20 starts
   this gave the same fit as finishing all of them in 26 of 27 cases, 5 to 7.5 times faster. The
   exception was Taylor's demand in differences with too few harmonics (MSE 3% higher, holdout

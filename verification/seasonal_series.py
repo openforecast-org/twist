@@ -10,7 +10,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
-from twist import SeasonalTwist  # noqa: E402
+from twist import TwistTS  # noqa: E402
 import seasonal_kink  # noqa: E402
 import self_recovery  # noqa: E402
 import smooth_warp  # noqa: E402
@@ -30,7 +30,7 @@ def series(name):
         return t, y, dict(periods=t0_movement.PERIODS, harmonics=t0_movement.HARM), truth
     if name.startswith("sea"):
         params, t, cfg = self_recovery.seasonal_truth(name)
-        y = SeasonalTwist(periods=[1]).set_params(params).predict(t)
+        y = TwistTS(periods=[1]).set_params(params).predict(t)
         return t, y, cfg, params
     t, y, _, _, params = smooth_warp.simulate("power", int(name[-1]))
     t, y = t[:smooth_warp.T_FIT], y[:smooth_warp.T_FIT]

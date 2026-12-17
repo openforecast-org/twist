@@ -11,7 +11,7 @@ import pytest
 import torch
 
 from twist.general import on_grid
-from twist import SeasonalTwist, Twist
+from twist import TwistTS, Twist
 
 torch.set_num_threads(1)
 
@@ -95,7 +95,7 @@ def test_seasonal_fixed_exponents_matches_harmonic_regression():
     y = (np.sin(2 * np.pi * t / 24) + 0.4 * np.cos(4 * np.pi * t / 24)
          + 0.6 * np.sin(2 * np.pi * t / 168 + 1) + 0.2 * rng.normal(size=t.size))
     terms = [(1, 0), (2, 0), (3, 0), (0, 1), (0, 2), (1, 1)]      # (n_daily, n_weekly)
-    m = SeasonalTwist(level=None, periods=[24, 168], harmonics=[3, 2], cross_terms=[{0: 1, 1: 1}],
+    m = TwistTS(level=None, periods=[24, 168], harmonics=[3, 2], cross_terms=[{0: 1, 1: 1}],
                       fix_exponents=True, ridge=0.0, n_restarts=2, n_steps=200).fit(t, y)
     assert np.all(m.report()["exponents"] == 1.0)
 
@@ -135,7 +135,7 @@ def test_seasonal_recovers_warp():
     u = (t % 24) / 24
     d_true = 1.8
     y = np.sin(2 * np.pi * u ** d_true) + 0.5 * np.cos(4 * np.pi * u ** d_true) + 0.1 * rng.normal(size=t.size)
-    m = SeasonalTwist(level=None, periods=[24], harmonics=3).fit(t, y)           # default settings
+    m = TwistTS(level=None, periods=[24], harmonics=3).fit(t, y)           # default settings
     rep = m.report()
     print(f"\nseasonal: d={rep['exponents']}, t0={rep['t0']}, restarts="
           f"{[np.round(r['exponents'], 3).tolist() for r in rep['diagnostics']['restarts']]}")
@@ -170,8 +170,8 @@ def test_get_set_params_roundtrip():
     m2 = Twist(hidden=(6, 3)).set_params(m.get_params(), features=[0, 2], time=1)
     np.testing.assert_allclose(m2.predict(X), m.predict(X), atol=1e-12)
     t = np.arange(200.0)
-    s = SeasonalTwist(periods=[24, 168], harmonics=[2, 1], n_restarts=1, n_steps=50).fit(t, np.sin(t / 3))
-    s2 = SeasonalTwist(periods=[1]).set_params(s.get_params())
+    s = TwistTS(periods=[24, 168], harmonics=[2, 1], n_restarts=1, n_steps=50).fit(t, np.sin(t / 3))
+    s2 = TwistTS(periods=[1]).set_params(s.get_params())
     np.testing.assert_allclose(s2.predict(t), s.predict(t), atol=1e-12)
 
 
@@ -195,7 +195,7 @@ def test_aliasing_measures_time_derivative_only():
 
 def test_seasonal_rejects_fractional_multipliers():
     with pytest.raises(ValueError):
-        SeasonalTwist(periods=[24], harmonics=[[1, 1.5]])
+        TwistTS(periods=[24], harmonics=[[1, 1.5]])
 
 
 def test_seasonal_has_no_idle_stage():
@@ -204,7 +204,7 @@ def test_seasonal_has_no_idle_stage():
     rng = np.random.default_rng(0)
     t = np.arange(24 * 20.0)
     y = np.sin(2 * np.pi * ((t % 24) / 24) ** 1.6) + 0.1 * rng.normal(size=t.size)
-    m = SeasonalTwist(level=None, periods=[24], harmonics=2, n_restarts=1, n_steps=40, lbfgs=False).fit(t, y)
+    m = TwistTS(level=None, periods=[24], harmonics=2, n_restarts=1, n_steps=40, lbfgs=False).fit(t, y)
     assert m.diagnostics_["stage1_steps"] == 0
     assert len(m.diagnostics_["loss_path"]) == 40
     assert m.diagnostics_["loss_path"][1] != m.diagnostics_["loss_path"][0]
@@ -217,8 +217,8 @@ def test_screening_finishes_only_the_best_restarts():
     t = np.arange(24 * 20.0)
     y = np.sin(2 * np.pi * ((t % 24) / 24) ** 1.6) + 0.1 * rng.normal(size=t.size)
     kw = dict(periods=[24], harmonics=2, n_restarts=5, n_steps=60)
-    full = SeasonalTwist(level=None, **kw, screen_steps=None).fit(t, y).diagnostics_["restarts"]
-    scr = SeasonalTwist(level=None, **kw, screen_steps=20, n_finish=2).fit(t, y).diagnostics_["restarts"]
+    full = TwistTS(level=None, **kw, screen_steps=None).fit(t, y).diagnostics_["restarts"]
+    scr = TwistTS(level=None, **kw, screen_steps=20, n_finish=2).fit(t, y).diagnostics_["restarts"]
     best = np.argsort([min(r["loss_path"][:20]) for r in full], kind="stable")[:2]
     assert sorted(best) == [i for i, r in enumerate(scr) if r["finished"]]
     for a, b in zip(full, scr):
@@ -301,7 +301,7 @@ def test_refit_head_on_training_data_reproduces_fit(general, ridge):
         m = Twist(hidden=(6, 4), **kw).fit(X, y, time=1)
     else:
         X = t
-        m = SeasonalTwist(level=None, periods=[24], harmonics=2, **kw).fit(X, y)
+        m = TwistTS(level=None, periods=[24], harmonics=2, **kw).fit(X, y)
     fitted = m.coef_.numpy().copy()
     m.refit_head(X, y)
     np.testing.assert_allclose(m.coef_.numpy(), fitted, rtol=1e-6, atol=1e-6 * y.std())
@@ -316,7 +316,7 @@ def test_saving_the_best_iterate_into_a_buffer_changes_nothing(general, lbfgs):
     rng = np.random.default_rng(4)
     t = np.arange(240.0)
     y = np.sin(2 * np.pi * t / 24) + 0.2 * rng.normal(size=240)
-    base = Twist if general else SeasonalTwist
+    base = Twist if general else TwistTS
 
     class DeepCopy(base):
         @staticmethod
@@ -360,7 +360,7 @@ def test_rprop_fits_more_closely_and_keeps_parameters_within_limits(positivity):
 def test_rprop_in_the_seasonal_model_and_optimizer_names():
     t = np.arange(24 * 20.0)
     y = np.sin(2 * np.pi * (((t + 3) % 24) / 24) ** 1.6)
-    m = SeasonalTwist(level=None, periods=[24], harmonics=1, n_restarts=10, n_steps=400, optimizer="rprop").fit(t, y)
+    m = TwistTS(level=None, periods=[24], harmonics=1, n_restarts=10, n_steps=400, optimizer="rprop").fit(t, y)
     assert m.diagnostics_["mse"] < 1e-8 * np.var(y)
     with pytest.raises(ValueError, match="optimizer"):
         Twist(optimizer="sgd")
@@ -435,9 +435,9 @@ def test_level_helps_with_a_random_walk_and_survives_get_params(level):
     np.testing.assert_allclose(np.mean(rest ** 2), m.diagnostics_["mse"], rtol=1e-3)
     again = Twist(**kw).set_params(m.get_params(), time=0)
     np.testing.assert_allclose(again.predict(t), m.predict(t), rtol=1e-10)
-    s = SeasonalTwist(periods=[24], harmonics=1, n_restarts=2, n_steps=100, screen_steps=None, level=level)
+    s = TwistTS(periods=[24], harmonics=1, n_restarts=2, n_steps=100, screen_steps=None, level=level)
     assert error(s.fit(t[:600], y[:600])) < error(plain)
-    s2 = SeasonalTwist(periods=[24], harmonics=1).set_params(s.get_params())
+    s2 = TwistTS(periods=[24], harmonics=1).set_params(s.get_params())
     np.testing.assert_allclose(s2.predict(t), s.predict(t), rtol=1e-10)
 
 
@@ -447,7 +447,7 @@ def test_level_span_and_flat_forecast():
     for level, width in (("lowess", 1.75), ("supsmu", 1.0)):
         m = Twist(level=level, **kw).fit(t, y, time=0)
         assert m.level_["span"] == pytest.approx(24 * width, rel=0.02)
-        s = SeasonalTwist(periods=[24, 168], harmonics=1, n_restarts=1, n_steps=20, level=level).fit(t, y)
+        s = TwistTS(periods=[24, 168], harmonics=1, n_restarts=1, n_steps=20, level=level).fit(t, y)
         assert s.level_["span"] == (253 if level == "lowess" else 168)
         rest = y - np.interp(t, s.level_["t"], s.level_["values"])
         assert s.diagnostics_["mse"] == pytest.approx(np.mean((y - s.predict(t)) ** 2))
@@ -517,12 +517,12 @@ def test_longest_cycle():
 
 
 def test_level_arguments():
-    for cls in (Twist, SeasonalTwist):
+    for cls in (Twist, TwistTS):
         with pytest.raises(ValueError, match="level"):
             cls(level="spline")
         with pytest.raises(ValueError, match="span"):
             cls(level="lowess", span=0)
-    assert SeasonalTwist().level == "lowess" and Twist().level is None
+    assert TwistTS().level == "lowess" and Twist().level is None
     with pytest.raises(ValueError, match="time index"):
         Twist(level="diff").fit(np.arange(10.0), np.arange(10.0))
 
@@ -566,17 +566,17 @@ def daily_weekly(n=840, seed=0):
 
 def test_auto_finds_the_harmonics_and_a_cross_term():
     t, y = daily_weekly()
-    m = SeasonalTwist(periods=[24, 168], harmonics="auto").fit(t, y)
+    m = TwistTS(periods=[24, 168], harmonics="auto").fit(t, y)
     for term in ({0: 1}, {1: 1}, {0: 2}, {0: 1, 1: 1}):
         assert term in m.term_labels
     assert len(m.term_labels) <= 7
     assert abs(m.report()["exponents"][0] - 1.5) < 0.15
     assert set(m.diagnostics_["search"]["mse"]) == {"warped", "plain"}
     ahead = np.arange(840.0, 900.0)
-    again = SeasonalTwist().set_params(m.get_params())
+    again = TwistTS().set_params(m.get_params())
     np.testing.assert_allclose(again.predict(ahead), m.predict(ahead), rtol=1e-8)
     order = np.random.default_rng(1).permutation(840)            # the order of the rows does not matter
-    other = SeasonalTwist(periods=[24, 168], harmonics="auto").fit(t[order], y[order])
+    other = TwistTS(periods=[24, 168], harmonics="auto").fit(t[order], y[order])
     assert other.term_labels == m.term_labels
     np.testing.assert_allclose(other.predict(ahead), m.predict(ahead), atol=1e-3)
     terms = m.multipliers                                        # a second fit searches again
@@ -589,7 +589,7 @@ def test_the_search_computes_the_same_head_and_fit_as_the_model(warp, level):
     """Also after averaging the observations at the same position in the cycles."""
     from twist.search import Path
     t, y = daily_weekly(500)
-    m = SeasonalTwist(periods=[24, 168], harmonics="auto", warp=warp, level=level)
+    m = TwistTS(periods=[24, 168], harmonics="auto", warp=warp, level=level)
     p = Path(t, y, m, lambda z: np.zeros(len(z)), True)
     p.grow()
     assert len(p.u) == 168
@@ -604,12 +604,12 @@ def test_the_search_computes_the_same_head_and_fit_as_the_model(warp, level):
 
 def test_auto_arguments_and_short_samples():
     with pytest.raises(ValueError, match="auto"):
-        SeasonalTwist(harmonics="all")
+        TwistTS(harmonics="all")
     t, y = daily_weekly(400)                                     # under three weeks
     with pytest.warns(UserWarning, match="three of the longest"):
-        m = SeasonalTwist(periods=[24, 168]).fit(t, y)           # auto is the default
+        m = TwistTS(periods=[24, 168]).fit(t, y)           # auto is the default
     assert m.term_labels == [{0: 1}, {1: 1}] and m.diagnostics_["search"]["mse"] is None
-    given = SeasonalTwist(periods=[24], harmonics="auto", cross_terms=[], fix_exponents=True).fit(t, y)
+    given = TwistTS(periods=[24], harmonics="auto", cross_terms=[], fix_exponents=True).fit(t, y)
     np.testing.assert_array_equal(given.report()["exponents"], [1.0])
 
 
@@ -619,7 +619,7 @@ def test_auto_with_differences():
     from twist.search import Path
     t, y = daily_weekly()
     y = y + np.cumsum(0.1 * np.random.default_rng(3).normal(size=840))
-    m = SeasonalTwist(periods=[24, 168], level="diff").fit(t, y)
+    m = TwistTS(periods=[24, 168], level="diff").fit(t, y)
     assert np.isfinite(m.predict(np.arange(840.0, 1000.0))).all()
     p = Path(t, y, m, None, True)
     for _ in range(3):

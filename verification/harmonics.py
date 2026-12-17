@@ -1,7 +1,7 @@
 # Copyright 2026 OpenForecast Ltd
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
-"""Can SeasonalTwist choose its harmonics and cross terms?
+"""Can TwistTS choose its harmonics and cross terms?
 
 Search: start with one harmonic per clock; add the term that lowers the in-sample MSE most at the
 current warps; train the warps again from where they are; repeat. Candidates: harmonics of a clock
@@ -39,7 +39,7 @@ from multiprocessing import Pool  # noqa: E402
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
-from twist import SeasonalTwist  # noqa: E402
+from twist import TwistTS  # noqa: E402
 from twist.level import smooth, stl_window  # noqa: E402
 
 FILE = os.path.join(HERE, "results", "harmonics.json")
@@ -108,7 +108,7 @@ class Search:
     def fit(self, start):
         h, x = split(self.terms, len(self.periods))
         kw = dict(n_restarts=10) if start is None else dict(n_restarts=1, n_steps=0, screen_steps=None)
-        self.m = SeasonalTwist(periods=self.periods, harmonics=h, cross_terms=x, level=None, **kw)
+        self.m = TwistTS(periods=self.periods, harmonics=h, cross_terms=x, level=None, **kw)
         if start is not None:       # the multipliers of the new model, the warps of the last one
             start = dict(start, N=np.array(self.m.multipliers))
         self.m.fit(self.t, self.rest, start=start)
@@ -190,7 +190,7 @@ def job(spec):
     t = np.arange(float(len(y)))
     tic = time.time()
     if arm == "auto":
-        m = SeasonalTwist(periods=periods, harmonics="auto").fit(t, y)
+        m = TwistTS(periods=periods, harmonics="auto").fit(t, y)
         return result(spec, y, yh, m, time.time() - tic, 0.0)
     if arm in FIXED:
         terms = [{c: k} for c, m in enumerate(periods) for k in range(1, int(arm) + 1) if 2 * k <= m]
@@ -198,7 +198,7 @@ def job(spec):
         terms = {"rolling": rolling, "limit": limit}[arm](t, y, periods)
     search = time.time() - tic
     h, x = split(terms, len(periods))
-    m = SeasonalTwist(periods=periods, harmonics=h, cross_terms=x, n_restarts=10).fit(t, y)
+    m = TwistTS(periods=periods, harmonics=h, cross_terms=x, n_restarts=10).fit(t, y)
     return result(spec, y, yh, m, search, time.time() - tic - search)
 
 

@@ -21,7 +21,7 @@ import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from twist import SeasonalTwist, Twist  # noqa: E402
+from twist import TwistTS, Twist  # noqa: E402
 
 torch.set_num_threads(1)
 OUT = os.path.join(os.path.dirname(__file__), "results")
@@ -126,8 +126,8 @@ def run_model_job(name):
         fit = lambda m, **kw: m.fit(X, y, **cols, **kw)                             # noqa: E731
     else:
         params, X, cfg = seasonal_truth(name)
-        y = SeasonalTwist(periods=[1]).set_params(params).predict(X)
-        make = lambda **kw: SeasonalTwist(level=None, **cfg, screen_steps=None, **kw)                              # noqa: E731
+        y = TwistTS(periods=[1]).set_params(params).predict(X)
+        make = lambda **kw: TwistTS(level=None, **cfg, screen_steps=None, **kw)                              # noqa: E731
         fit = lambda m, **kw: m.fit(X, y, **kw)                                     # noqa: E731
     d_true = true_exps(params)
     var_y = float(np.var(y))

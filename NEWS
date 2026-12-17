@@ -1,3 +1,9 @@
+twist v0.16.0 (Release date: unreleased)
+=======
+
+Changes:
+* `SeasonalTwist()` is now `TwistTS()`: the model for time series, next to `Twist()`. The old name is gone. Its module is `twist/ts.py`. Nothing else has changed.
+
 twist v0.15.0 (Release date: unreleased)
 =======
 

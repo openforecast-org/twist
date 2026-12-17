@@ -27,7 +27,7 @@ import torch  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
-from twist import SeasonalTwist  # noqa: E402
+from twist import TwistTS  # noqa: E402
 from seasonal_kink import CFG, data as kink_data  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(__file__), "results")
@@ -47,7 +47,7 @@ def simulate(warp, draw):
               "N": np.array(rows), "c0": 0.0, "a": rng.normal(size=len(rows)),
               "e": rng.normal(size=len(rows)), **{k: np.array(v) for k, v in TRUTH[warp].items()}}
     t = np.arange(float(T_FIT + T_TEST))
-    signal = SeasonalTwist(periods=PERIODS, harmonics=[[]] * 2, warp=warp).set_params(params).predict(t)
+    signal = TwistTS(periods=PERIODS, harmonics=[[]] * 2, warp=warp).set_params(params).predict(t)
     sd = 0.1 * np.std(signal)
     y = signal + sd * rng.normal(size=t.size)
     return t, y, signal, sd ** 2, params
@@ -58,14 +58,14 @@ def job(spec):
     kind, warp = spec[0], spec[1]
     if kind == "kink":
         t, y = kink_data()
-        m = SeasonalTwist(level=None, **CFG, warp=warp, screen_steps=None).fit(t, y)
+        m = TwistTS(level=None, **CFG, warp=warp, screen_steps=None).fit(t, y)
         rows = [{"end_t0": np.asarray(r["t0"]).tolist(), "shape": np.asarray(r["exponents"]).tolist(),
                  "mse": r["mse"], "on_grid": [on_grid(v) for v in r["t0"]]}
                 for r in m.diagnostics_["restarts"]]
         return {"kind": kind, "warp": warp, "best": m.best_restart_, "restarts": rows}
     truth, draw = spec[2], spec[3]
     t, y, signal, noise_var, params = simulate(truth, draw)
-    m = SeasonalTwist(level=None, periods=PERIODS, harmonics=HARM, warp=warp, screen_steps=None).fit(t[:T_FIT], y[:T_FIT])
+    m = TwistTS(level=None, periods=PERIODS, harmonics=HARM, warp=warp, screen_steps=None).fit(t[:T_FIT], y[:T_FIT])
     pred = m.predict(t[T_FIT:])
     return {"kind": kind, "warp": warp, "truth": truth, "draw": draw, "noise_var": noise_var,
             "mse_fit": float(m.diagnostics_["mse"]),
