@@ -583,20 +583,21 @@ def test_auto_finds_the_harmonics_and_a_cross_term():
     assert m.fit(t, y).multipliers == terms
 
 
+@pytest.mark.parametrize("level", [None, "diff"])
 @pytest.mark.parametrize("warp", ["power", "tan"])
-def test_the_search_computes_the_same_head_and_fit_as_the_model(warp):
+def test_the_search_computes_the_same_head_and_fit_as_the_model(warp, level):
     """Also after averaging the observations at the same position in the cycles."""
     from twist.search import Path
     t, y = daily_weekly(500)
-    m = SeasonalTwist(periods=[24, 168], harmonics="auto", warp=warp, level=None)
+    m = SeasonalTwist(periods=[24, 168], harmonics="auto", warp=warp, level=level)
     p = Path(t, y, m, lambda z: np.zeros(len(z)), True)
     p.grow()
     assert len(p.u) == 168
     key = "d" if warp == "power" else "k"
     N = np.array(p.terms)
-    net = m._net_from_params({"warp": warp, "m": [24, 168], "N": N, "t0": p.theta[:2] * [24, 168], key: np.exp(p.theta[2:])})
-    m.net_ = net
-    m._refit_head_prepared(m._prep(t), y)
+    start = {"warp": warp, "m": [24, 168], "N": N, "t0": p.theta[:2] * [24, 168], key: np.exp(p.theta[2:])}
+    m.n_restarts, m.n_steps, m.lbfgs = 1, 0, False               # the head alone
+    m.fit(t, y, start=start)
     ahead = np.arange(500.0, 600.0)
     np.testing.assert_allclose(p.forecast(ahead), m.predict(ahead), atol=1e-8)
 
@@ -604,10 +605,23 @@ def test_the_search_computes_the_same_head_and_fit_as_the_model(warp):
 def test_auto_arguments_and_short_samples():
     with pytest.raises(ValueError, match="auto"):
         SeasonalTwist(harmonics="all")
-    with pytest.raises(ValueError, match="diff"):
-        SeasonalTwist(harmonics="auto", level="diff")
     t, y = daily_weekly(400)                                     # under three weeks
-    m = SeasonalTwist(periods=[24, 168], harmonics="auto").fit(t, y)
+    with pytest.warns(UserWarning, match="three of the longest"):
+        m = SeasonalTwist(periods=[24, 168]).fit(t, y)           # auto is the default
     assert m.term_labels == [{0: 1}, {1: 1}] and m.diagnostics_["search"]["mse"] is None
     given = SeasonalTwist(periods=[24], harmonics="auto", cross_terms=[], fix_exponents=True).fit(t, y)
     np.testing.assert_array_equal(given.report()["exponents"], [1.0])
+
+
+def test_auto_with_differences():
+    """The search finds the terms in the changes of a random walk with cycles; their number is
+    chosen less reliably, since every forecast starts from one noisy observation."""
+    from twist.search import Path
+    t, y = daily_weekly()
+    y = y + np.cumsum(0.1 * np.random.default_rng(3).normal(size=840))
+    m = SeasonalTwist(periods=[24, 168], level="diff").fit(t, y)
+    assert np.isfinite(m.predict(np.arange(840.0, 1000.0))).all()
+    p = Path(t, y, m, None, True)
+    for _ in range(3):
+        p.grow()
+    assert [2, 0] in p.terms and [1, 1] in p.terms

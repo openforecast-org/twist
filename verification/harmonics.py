@@ -12,7 +12,7 @@ clocks with multipliers 1 and 2. The level (lowess) is held fixed in the search.
            without an improvement. Then a search on the whole sample up to that number.
   limit    one search on the whole sample, while the MSE falls by more than 2 log(n / 0.1) / n
   1, 2, 3, 6  harmonics per clock, no cross terms
-  auto     harmonics="auto" of the package (from 0.14.0): as rolling, with a faster search that is
+  auto     harmonics="auto" of the package (from 0.14.0, the default from 0.15.0): as rolling, with a faster search that is
            done both with the warps trained as it goes and without warps, see twist/search.py
 The structure found is fitted as usual, with lowess and restarts.
 Fixed in advance. "rolling" passes if its holdout RMSE relative to the best fixed number on each

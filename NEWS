@@ -1,3 +1,10 @@
+twist v0.15.0 (Release date: unreleased)
+=======
+
+Changes:
+* `SeasonalTwist()` has `harmonics="auto"` by default. `harmonics=3` gives the previous default.
+* `harmonics="auto"` works with `level="diff"` (the number of terms is then chosen less reliably, because every forecast starts from one noisy observation), takes the structure of `start` in `fit(start=...)`, and warns when the sample is too short for it.
+
 twist v0.14.0 (Release date: unreleased)
 =======
 

@@ -14,6 +14,8 @@ import math
 import numpy as np
 from scipy.optimize import least_squares
 
+from .level import neighbours
+
 ORIGINS, PATIENCE, MOST, STARTS = 4, 4, 20, 10
 
 
@@ -43,7 +45,8 @@ def _head(X, y, share, ridge):
     weighted by their shares of the observations."""
     mean, ym = share @ X, share @ y
     Z = (X - mean) * np.sqrt(share)[:, None]
-    c = np.linalg.solve(Z.T @ Z + ridge * np.eye(X.shape[1]), Z.T @ ((y - ym) * np.sqrt(share)))
+    power = (share @ X ** 2).reshape(2, -1).sum(0)          # 1, or less for differences
+    c = np.linalg.solve(Z.T @ Z + ridge * np.diag(np.tile(power, 2)), Z.T @ ((y - ym) * np.sqrt(share)))
     return ym - mean @ c, c
 
 
@@ -52,16 +55,23 @@ class Path:
 
     All terms repeat with the cycles, so observations at the same position in every cycle are
     replaced by their mean with their share as its weight. The least squares solution is the
-    same, and hourly data with a weekly cycle come down to 168 rows."""
+    same, and hourly data with a weekly cycle come down to 168 rows. With level="diff", the rows
+    are changes, and so are the waves; level is not used."""
 
     def __init__(self, t, y, model, level, plain, theta=None):
         self.raw, self.level, self.plain, self.end = y, level, plain, np.argmax(t)
         self.m = np.array(model.periods)
-        self.u, self.row, count = np.unique(_positions(t, self.m), axis=0, return_inverse=True, return_counts=True)
+        self.C, self.last = len(self.m), t[[self.end]]
+        u, self.diff = _positions(t, self.m), model.level == "diff"
+        if self.diff:
+            now, before = neighbours(t)
+            u, y = np.hstack([u[now], u[before]]), y[now] - y[before]
+        else:
+            y = y - level(y)
+        self.u, self.row, count = np.unique(u, axis=0, return_inverse=True, return_counts=True)
         self.row = self.row.ravel()
-        self.count, self.share = count, count / len(t)
-        self.y = self.means(y - level(y))
-        self.C = len(self.m)
+        self.count, self.share = count, count / len(y)
+        self.y = self.means(y)
         self.warp, self.ridge = model.warp, model.ridge
         self.step = float(np.median(np.diff(np.unique(t))))
         self.straight = np.zeros(2 * self.C)
@@ -77,14 +87,20 @@ class Path:
             theta = [theta]
         self.train(theta)
 
+    def waves(self, theta, terms, warp=None):
+        """Sines and cosines of the terms at the rows of the sample, or their changes."""
+        N, parts = np.array(terms, dtype=float), np.split(self.u, 2, axis=1) if self.diff else [self.u]
+        X = [_waves(_clocks(theta, u, warp or self.warp), N) for u in parts]
+        return X[0] - X[1] if self.diff else X[0]
+
     def means(self, z):
         return np.bincount(self.row, weights=z) / self.count
 
     def train(self, starts):
-        N, root = np.array(self.terms, dtype=float), np.sqrt(self.share)
+        root = np.sqrt(self.share)
 
         def errors(theta):
-            X = _waves(_clocks(theta, self.u, self.warp), N)
+            X = self.waves(theta, self.terms)
             c0, c = _head(X, self.y, self.share, self.ridge)
             return (self.y - c0 - X @ c) * root
         if not self.trained:
@@ -115,33 +131,38 @@ class Path:
         rows = list(self.candidates())
         if not rows:
             return False
-        clocks = _clocks(self.straight if self.plain else self.theta, self.u, "power" if self.plain else self.warp)
-        X = np.column_stack([np.ones(len(self.u)), _waves(clocks, np.array(self.terms, dtype=float))])
+        clock = (self.straight, "power") if self.plain else (self.theta, self.warp)
+        X = np.column_stack([np.ones(len(self.u)), self.waves(clock[0], self.terms, clock[1])])
         root = np.sqrt(self.share)
         Q = np.linalg.qr(X * root[:, None])[0]
         rest = self.y * root - Q @ (Q.T @ (self.y * root))
-        new = _waves(clocks, np.array(rows, dtype=float)) * root[:, None]
+        new = self.waves(clock[0], rows, clock[1]) * root[:, None]
+        size = np.linalg.norm(new, axis=0)
         new = new - Q @ (Q.T @ new)
         gain = []
         for k in range(len(rows)):
-            U, s, _ = np.linalg.svd(new[:, [k, k + len(rows)]], full_matrices=False)
-            gain.append(np.sum((U[:, s > 1e-3].T @ rest) ** 2))
+            pair = [k, k + len(rows)]                        # what is in the model already is left out
+            U, s, _ = np.linalg.svd(new[:, pair], full_matrices=False)
+            gain.append(np.sum((U[:, s > 1e-3 * np.linalg.norm(size[pair])].T @ rest) ** 2))
         self.terms.append(rows[int(np.argmax(gain))])
         self.train([self.theta] + ([np.r_[self.theta[:self.C], np.zeros(self.C)]] if self.plain else []))
         return True
 
     def forecast(self, t):
         """The level is smoothed and the head solved once more, as in SeasonalTwist.fit."""
-        N = np.array(self.terms, dtype=float)
-        X, new = (_waves(_clocks(self.theta, u, self.warp), N) for u in (self.u, _positions(t, self.m)))
+        N, X = np.array(self.terms, dtype=float), self.waves(self.theta, self.terms)
+        new, last = (_waves(_clocks(self.theta, _positions(z, self.m), self.warp), N) for z in (t, self.last))
         c0, c = _head(X, self.y, self.share, self.ridge)
+        if self.diff:
+            return self.raw[self.end] + (new - last) @ c
         level = self.level(self.raw - c0 - (X @ c)[self.row])
         c0, c = _head(X, self.means(self.raw - level), self.share, self.ridge)
         return level[self.end] + c0 + new @ c
 
 
 def choose_terms(model, t, y, level_of):
-    """(the path at the chosen size on the whole sample, record). level_of(t, z): the level of z at the times t."""
+    """(the path at the chosen size on the whole sample, record). level_of(t, z): the level of z
+    at the times t."""
     longest, step = max(model.periods), float(np.median(np.diff(np.unique(t))))
     stop = t.max() + step                                   # the first time after the sample
     by = min(longest, (stop - t.min() - 3 * longest) / (ORIGINS - 1))
@@ -154,6 +175,7 @@ def choose_terms(model, t, y, level_of):
         path = new(slice(None), False, None)
         return path, {"mse": None, "reason": "fewer than three of the longest cycles"}
     ends = [stop - longest - k * by for k in reversed(range(ORIGINS))]
+    ends = [e for e in ends if np.any((t >= e - 0.5 * step) & (t < e + longest - 0.5 * step))]   # gaps
     starts, first = [], None
     for e in ends:                  # every origin starts from the warps of the one before it
         first = new(t < e - 0.5 * step, False, first)

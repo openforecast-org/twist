@@ -4,6 +4,7 @@
 """Seasonal TWIST: warped calendar clocks with whole-number harmonics."""
 
 import math
+import warnings
 from numbers import Integral
 
 import numpy as np
@@ -146,12 +147,12 @@ class SeasonalTwist(_TwistBase):
     periods : sequence of numbers
         One clock per entry, with that period (in units of the time index). Repeat a
         period to give a cycle more than one clock, e.g. (24, 24, 168).
-    harmonics : int, one int / list of ints per clock, or 'auto'
-        Whole-number multipliers for each clock alone: 3 means 1, 2, 3. 'auto': fit chooses the
+    harmonics : 'auto', int, or one int / list of ints per clock
+        Whole-number multipliers for each clock alone: 3 means 1, 2, 3. 'auto' (default): fit chooses the
         harmonics and cross terms (next to those in cross_terms) by their forecasts of the next
         longest cycle from four rolling origins, see twist/search.py. It needs more than three of
-        the longest cycles, or one harmonic per clock is used. The trace is in
-        diagnostics_["search"]. Not available with level='diff'.
+        the longest cycles, or one harmonic per clock is used, with a warning. The trace is in
+        diagnostics_["search"]. fit(start=...) takes the structure of start instead.
     cross_terms : list of dicts {clock_index: multiplier}
         Terms combining clocks, e.g. [{0: 1, 1: 1}, {0: 1, 1: -1}].
         Every term gives one phase, which enters the head as a sine-cosine pair.
@@ -196,7 +197,7 @@ class SeasonalTwist(_TwistBase):
     solved), so holding them fixed would leave nothing to train; stage1_fraction is ignored.
     """
 
-    def __init__(self, periods=(24,), harmonics=3, cross_terms=(), off_grid=False,
+    def __init__(self, periods=(24,), harmonics="auto", cross_terms=(), off_grid=False,
                  shift_units="period", warp="power", screen_steps=200, n_finish=2,
                  level="lowess", **train_kw):
         super().__init__(screen_steps=screen_steps, n_finish=n_finish, level=level, **train_kw)
@@ -204,8 +205,6 @@ class SeasonalTwist(_TwistBase):
         self.auto = isinstance(harmonics, str)
         if self.auto and harmonics != "auto":
             raise ValueError("harmonics must be whole numbers or 'auto'")
-        if self.auto and level == "diff":
-            raise ValueError("harmonics='auto' is not available with level='diff'")
         self.multipliers, self.term_labels = build_multipliers(
             len(self.periods), 1 if self.auto else harmonics, cross_terms)
         self.fixed_terms = self.multipliers         # where the search of 'auto' starts
@@ -260,6 +259,8 @@ class SeasonalTwist(_TwistBase):
         """t : time index (1-D, same units as the periods). y : response.
         start : optional natural parameters (layout of get_params) to start every restart from;
         its periods and multipliers must match the model's."""
+        if start is not None and self.auto:
+            self._set_terms(np.asarray(start["N"]).astype(int).tolist())
         if start is not None and (list(map(float, start["m"])) != self.periods
                                   or np.asarray(start["N"]).tolist() != self.multipliers):
             raise ValueError("start must have the model's periods and multipliers")
@@ -269,15 +270,21 @@ class SeasonalTwist(_TwistBase):
         self._start = start
         return self._fit_with_level(lambda i: self._prep(t[i]), t, y)
 
+    def _set_terms(self, multipliers):
+        self.multipliers = multipliers
+        self.term_labels = [{c: n for c, n in enumerate(row) if n} for row in multipliers]
+
     def _fit_auto(self, t, y):
         def level_of(t, z):
-            if self.level is None:
+            if self.level in (None, "diff"):
                 return np.zeros(len(z))
             span = self._default_span(t, z) if self.span is None else self.span
             return np.interp(t, *smooth(self.level, t, z, span))
         path, record = choose_terms(self, t, y, level_of)
-        self.multipliers = path.terms
-        self.term_labels = [{c: n for c, n in enumerate(row) if n} for row in path.terms]
+        if record["mse"] is None:
+            warnings.warn("harmonics='auto' needs more than three of the longest cycles: one harmonic "
+                          "per cycle is used", stacklevel=3)
+        self._set_terms(path.terms)
         C, K, kept = len(self.periods), len(path.terms), (self.n_restarts, self.n_steps)
         self._start = {"warp": self.warp, "m": self.periods, "N": path.terms,
                        "t0": path.theta[:C] * np.array(self.periods),
@@ -328,7 +335,8 @@ class SeasonalTwist(_TwistBase):
         """Load natural parameter values (the layout of get_params)."""
         N = np.asarray(params["N"])
         self.periods = [float(m) for m in params["m"]]
-        self.multipliers = N.astype(int).tolist()
+        self._set_terms(N.astype(int).tolist())
+        self.auto = False
         self.warp = params.get("warp", "power")
         self.net_ = self._net_from_params(params)
         self._set_head(params)
