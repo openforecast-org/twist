@@ -7,7 +7,7 @@ correct and readable; speed and packaging come second. Everything runs in double
 
 * `twist/`: the package. `layers.py` (positivity maps, hidden layers, least-squares head),
   `general.py` (`Twist`), `growth.py` (its `hidden="auto"`), `ts.py` (`TwistTS`), `search.py`
-  (its `harmonics="auto"`), `level.py`, `base.py` (training shared by both).
+  (its `harmonics="auto"`), `features.py` (its features), `level.py`, `base.py` (training shared by both).
 * `tests/`: pytest suite. `reference_numpy.py` is an independent NumPy implementation written
   only from `tests/REFERENCE_SPEC.md`; `test_reference.py`, `test_gradcheck.py` and
   `test_identities.py` are the verification checks.

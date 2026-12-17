@@ -499,3 +499,70 @@ def test_growth_arguments_constant_columns_and_small_samples():
     X = np.column_stack([np.ones(12), rng.uniform(size=12), rng.integers(0, 2, 12)])
     assert np.isfinite(Twist().fit(X, X[:, 1]).predict(X)).all()
     np.testing.assert_allclose(Twist().fit(X, np.full(12, 3.0)).predict(X), 3.0)
+
+
+# ------------------------------------------------------------ features in TwistTS
+def heated(n=700, seed=0):
+    rng = np.random.default_rng(seed)
+    t = np.arange(float(n))
+    slow = np.convolve(rng.normal(size=n + 200), np.exp(-np.arange(201) / 60), "valid")
+    X = np.column_stack([12 + 5 * np.sin(2 * np.pi * t / 24 - 2) + 0.9 * slow, rng.uniform(size=n)])
+    f = 0.015 * (X[:, 0] - 14) ** 2
+    y = np.cumsum(0.03 * rng.normal(size=n)) + np.sin(2 * np.pi * ((t % 24) / 24) ** 1.5) + f
+    return t, y + 0.2 * rng.normal(size=n), X, f
+
+
+@pytest.mark.parametrize("level", ["lowess", "supsmu", "diff"])
+def test_features_are_not_taken_over_by_the_level(level):
+    t, y, X, f = heated()
+    kw = dict(periods=[24], harmonics=2, level=level, n_restarts=4)
+    m = TwistTS(**kw).fit(t[:600], y[:600], X[:600])
+    assert np.std(m.feature_effect(X[:600]) - f[:600]) < 0.15 * np.std(f[:600])
+    p = m.predict(t[600:], X[600:])
+    error = lambda p: np.mean((p - y[600:]) ** 2)  # noqa: E731
+    assert error(p) < error(TwistTS(**kw).fit(t[:600], y[:600]).predict(t[600:]))
+    again = TwistTS().set_params(m.get_params())
+    np.testing.assert_allclose(again.predict(t[600:], X[600:]), p, rtol=1e-10)
+    # the parts, computed from the parameters
+    P, F = m.get_params(), m.get_params()["features"]
+    s = 2 * (X[600:] - F["feat_lo"]) / (F["feat_hi"] - F["feat_lo"]) - 1
+    th = np.arccos(np.clip(0.99 * s, -0.99, 0.99)) / np.pi
+    z = np.stack([th, 1 - th], 2).reshape(100, -1) @ F["w"].T
+    g = F["w"].sum(1) * (z / F["w"].sum(1)) ** F["d"]
+    c = 2 * np.pi * (((t[600:, None] + P["t0"]) % P["m"]) / P["m"]) ** P["d"] @ P["N"].T
+    by_hand = P["c0"] + np.sin(c) @ P["a"] + np.cos(c) @ P["e"] + np.sin(g) @ F["a"] + np.cos(g) @ F["e"]
+    np.testing.assert_allclose(p - by_hand, P["level"]["values"][-1] if level != "diff" else (p - by_hand)[0])
+
+
+def test_features_without_a_level_and_refit():
+    t, y, X, f = heated()
+    y = y - y + f + np.sin(2 * np.pi * t / 24) + 0.2 * np.random.default_rng(1).normal(size=700)
+    m = TwistTS(periods=[24], harmonics=2, level=None, n_restarts=4).fit(t, y, X)
+    p = m.predict(t, X)
+    assert np.mean((y - p) ** 2) == pytest.approx(m.diagnostics_["mse"])
+    np.testing.assert_allclose(m.refit_head(t, y, X).predict(t, X), p, atol=1e-6)
+
+
+def test_features_arguments():
+    t, y, X, _ = heated(300)
+    m = TwistTS(periods=[24], harmonics=1, n_restarts=2, n_steps=20).fit(t, y, X)
+    for bad in (None, X[:, :1], X[:5]):
+        with pytest.raises(ValueError, match="X|features"):
+            m.predict(t, bad)
+    with pytest.raises(ValueError, match="without features"):
+        m.fit(t, y).predict(t, X)
+    assert "features" not in m.get_params()
+
+
+@pytest.mark.parametrize("irregular", [False, True])
+def test_the_matrix_of_lowess_is_that_of_greybox(irregular):
+    from twist.level import smooth, smoother
+    rng = np.random.default_rng(0)
+    t = np.sort(rng.uniform(0, 400, 400)) if irregular else np.arange(400.0)
+    t = np.r_[t, t[3]]                                           # the same time twice
+    Z = rng.normal(size=(401, 2)).cumsum(0)
+    for span in (3, 37, 253, 900):
+        for method in ("lowess", "supsmu"):
+            level, times, _ = smoother(method, t, span)
+            for k in range(2):
+                np.testing.assert_allclose(level(Z)[:, k], smooth(method, t, Z[:, k], span)[1], atol=1e-9)

@@ -30,9 +30,7 @@ runs the tests (a few minutes on one core).
 | Your data | Model |
 |---|---|
 | Cross-sectional: features and a response, rows in any order | `Twist` |
-| A regularly sampled series with known cycles (day, week, year) | `TwistTS` |
-
-Neither covers a time series with features yet.
+| A regularly sampled series with known cycles (day, week, year), with or without features | `TwistTS` |
 
 ## How to use it
 
@@ -56,6 +54,22 @@ how well they forecast (`harmonics="auto"`, see
 recommended settings.
 By default a changing level is taken out with lowess (see
 [Changing level](#changing-level-lowess-supsmu-and-differences)).
+
+**With features**, such as temperature and holidays, one row per time:
+
+```python
+s = TwistTS(periods=[24, 168])
+s.fit(t, y, X)
+forecast = s.predict(t_new, X_new)                     # needs the features at the new times
+s.feature_effect(X)                                    # what they add, up to a constant
+```
+
+Their effect is added to the level and the cycles. It can be non-linear, with interactions, and
+units are added as long as they improve the forecasts; there may be none. A feature does not change
+the shape of a cycle. On electricity demand in Victoria, temperature and holidays cut the
+error by 31% (hourly) and 50% (daily) when they were known in advance; with forecasts of the temperature
+the gain will be smaller. Leave out features that merely wander or trend and have no reason to
+matter: they can look useful by chance.
 
 ### `Twist`
 

@@ -21,14 +21,20 @@ BEND = math.log(10.0)                # exponents stay in [0.1, 10]
 
 class Units:
     """Phases g = A z^d with z = x w / A and A = sum w, for inputs x in (0, 1] (two angles per
-    feature, see Twist). theta: one row per unit, the weights w >= 0 and log d."""
+    feature, see Twist). theta: one row per unit, the weights w >= 0 and log d.
 
-    def __init__(self, x, y, ridge):
-        self.x, self.ridge = x, ridge
-        self.mean, self.sd = y.mean(), y.std() or 1.0
-        self.y = (y - self.mean) / self.sd
+    For TwistTS: extra are columns with linear coefficients next to the units, with a ridge of
+    their own, and change is a linear map of columns (what a smoother leaves of them, or
+    differences), through which the waves and these columns go; y has been through it."""
+
+    def __init__(self, x, y, ridge, extra=None, extra_ridge=0.0, change=lambda Z: Z):
+        self.x, self.ridge, self.change = x, ridge, change
+        self.extra = np.zeros((len(x), 0)) if extra is None else extra
+        self.fixed, self.extra_ridge = self.change(self.extra), extra_ridge
         self.most = math.pi * len(y)                     # as many half waves as observations
         self.theta = np.zeros((0, x.shape[1] + 1))
+        self.mean, self.sd = y.mean(), y.std() or 1.0
+        self.y = (y - self.mean) / self.sd
         self.solve()
 
     @staticmethod
@@ -53,9 +59,11 @@ class Units:
         g = self.phases(self.theta if theta is None else theta, self.x, slopes)
         g, dg = g if slopes else (g, None)
         W = self.waves(g)
-        n, m, ym = len(W), W.mean(0), self.y.mean()
-        Z, y = W - m, self.y - ym
-        L = np.linalg.cholesky(Z.T @ Z + n * self.ridge * np.eye(Z.shape[1]))
+        Z = np.hstack([self.change(W), self.fixed])
+        n, m, ym = len(Z), Z.mean(0), self.y.mean()
+        Z, y = Z - m, self.y - ym
+        ridge = np.r_[np.full(W.shape[1], self.ridge), np.full(self.fixed.shape[1], self.extra_ridge)]
+        L = np.linalg.cholesky(Z.T @ Z + n * np.diag(ridge))
         half = np.linalg.solve(L, Z.T @ y)
         c = np.linalg.solve(L.T, half)
         r = y - Z @ c
@@ -63,9 +71,9 @@ class Units:
         if not slopes:
             self.c, self.c0 = c, ym - m @ c
             return loss, r
-        a, e = np.split(c, 2)
-        K = len(a)
-        D = np.hstack([(a[k] * W[:, [K + k]] - e[k] * W[:, [k]]) * dg[k] for k in range(K)])
+        K = len(g[0])
+        a, e = c[:K], c[K:2 * K]
+        D = self.change(np.hstack([(a[k] * W[:, [K + k]] - e[k] * W[:, [k]]) * dg[k] for k in range(K)]))
         D -= D.mean(0)
         B = np.linalg.solve(L, Z.T @ D)
         return loss, D.T @ D - B.T @ B, D.T @ r
@@ -119,9 +127,10 @@ class Units:
         """Adds the pattern that explains most of the residuals and trains all units."""
         new = self.patterns()
         K, n = len(new), len(self.y)
-        Q = np.linalg.qr(np.column_stack([np.ones(n), self.waves(self.phases(self.theta, self.x))]))[0]
+        now = self.change(self.waves(self.phases(self.theta, self.x)))
+        Q = np.linalg.qr(np.column_stack([np.ones(n), self.fixed, now]))[0]
         r = self.y - Q @ (Q.T @ self.y)
-        V = self.waves(self.phases(new, self.x))
+        V = self.change(self.waves(self.phases(new, self.x)))
         size = np.linalg.norm(V, axis=0).reshape(2, K).T
         V = V - Q @ (Q.T @ V)
         # the gain of each pair, by Gram-Schmidt; what is in the model already adds nothing
@@ -136,8 +145,14 @@ class Units:
         self.theta = np.vstack([self.theta, new[int(np.argmax(gain))]])
         self.train()
 
-    def predict(self, x):
-        return self.mean + self.sd * (self.c0 + self.waves(self.phases(self.theta, x)) @ self.c)
+    def coefficients(self):
+        """In the units of y: the intercept, the units' sines and cosines, and the extra columns."""
+        K = 2 * len(self.theta)
+        return self.mean + self.sd * self.c0, self.sd * self.c[:K], self.sd * self.c[K:]
+
+    def predict(self, x, extra=None):
+        c0, c, e = self.coefficients()
+        return c0 + self.waves(self.phases(self.theta, x)) @ c + (0.0 if extra is None else extra @ e)
 
 
 def choose_units(x, y, ridge, eps, seed):

@@ -91,6 +91,38 @@ data (default 10) with random weights, and are trained by gradients with restart
   then ended at one wrong optimum, 2.4 to 4.1 times the noise variance). Results:
   `verification/smooth_warp.py`. The NumPy reference does not cover this warp yet.
 
+* **Features** (`fit(t, y, X)`; `twist/features.py`). `y = level + cycles + features`, the features
+  as units grown as in `Twist`. A smoother applied to `y` first would take slow effects, such as
+  that of temperature, into the level. So `y`, the waves of the units and the waves of the cycles all
+  go through the same smoother `S`, and `(I - S) y` is fitted by `(I - S) Z`; the level is
+  `S (y - Z b)`. This is the estimator for partially linear models of Robinson (1988, Econometrica)
+  and Speckman (1988, JRSS B). With `"diff"`, differences take the place of `I - S`. The steps:
+  1. Fit the cycles without the features, as above.
+  2. Grow the units next to these cycles, whose warps stay fixed while their coefficients are
+     solved again. The number of units has the lowest MSE over four rolling origins, a tenth of
+     the sample apart, with a horizon of one longest cycle or a tenth of the sample, whichever is
+     shorter. The warps are those of the whole sample, for every number alike.
+  3. Fit the cycles again (with `harmonics="auto"`, search again) to `y` less the features, which
+     they could have imitated. Train the units and solve the head once more next to them.
+
+  In `verification/ts_features.py` (default level and harmonics, features known over the holdout) the
+  ratio of the holdout RMSE is, with 95% intervals over origins or draws:
+
+  | series | to no features | to linear effects | to the true effect known |
+  |---|---|---|---|
+  | Victoria's demand, hourly (10 origins) | 0.69 (0.57-0.83) | 0.84 (0.67-1.04) | |
+  | Victoria's demand, daily (10 origins) | 0.50 (0.41-0.60) | 0.45 (0.35-0.58) | |
+  | UK road casualties, monthly (6 origins) | 1.08 (0.91-1.27) | 0.96 (0.68-1.36) | |
+  | simulated: temperature, quadratic | 0.50 (0.38-0.67) | 0.51 (0.43-0.61) | 1.01 (0.96-1.07) |
+  | simulated: linear | 0.52 (0.40-0.69) | 0.99 (0.94-1.03) | 1.00 (0.94-1.08) |
+  | simulated: holidays | 0.59 (0.49-0.71) | 0.93 (0.86-1.01) | 1.00 (0.96-1.04) |
+  | simulated: interaction | 0.49 (0.43-0.56) | 0.47 (0.40-0.56) | 0.97 (0.93-1.01) |
+  | simulated: irrelevant features | 0.99 (0.96-1.02) | 0.99 (0.98-1.00) | 0.99 (0.96-1.02) |
+  | simulated: irrelevant features that wander | 1.07 (0.98-1.16) | 1.05 (0.96-1.16) | 1.07 (0.98-1.16) |
+
+  Units were added in 2 of 10 series with irrelevant features and in 5 of 10 with those that
+  wander. The NumPy reference does not cover features in `TwistTS` yet.
+
 ## Both models
 
 * **Head.** Each phase enters as a sine and cosine pair. The coefficients are solved by ridge

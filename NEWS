@@ -1,3 +1,10 @@
+twist v0.18.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistTS()` takes features: `fit(t, y, X)` and `predict(t, X)`. Their effect is added to the level and the cycles, as units grown as in `Twist()`, with the number of units (possibly none) chosen by forecasts from four rolling origins. The features go through the same smoother (or differences) as `y`, so that the level does not take their slow effects over. `feature_effect(X)` gives the effect. With features known over the holdout, its RMSE is 31% lower than without them on hourly and 50% lower on daily demand for electricity in Victoria (temperature and holidays, ten origins each), and 3% lower to 7% higher, depending on the series, than when the true effect is known on six kinds of simulated series. Irrelevant features that wander like the level are the weak point: units were added in five of ten series, with a 7% higher error on average (47% at worst). Features did not help on the six origins of UK road casualties (8% higher, 45% at worst).
+* `start` is now the fourth argument of `TwistTS.fit()`.
+
 twist v0.17.0 (Release date: unreleased)
 =======
 

@@ -12,7 +12,9 @@ import torch
 from torch import nn
 
 from .base import _TwistBase
-from .layers import DTYPE, TWO_PI
+from .features import EPS, RIDGE, Joint, choose_number
+from .growth import Units
+from .layers import DTYPE, TWO_PI, angles, design
 from .level import LEVELS, last_before, neighbours, smooth, stl_window
 from .search import choose_terms
 
@@ -260,20 +262,102 @@ class TwistTS(_TwistBase):
                 "order": torch.as_tensor(np.argsort(t, kind="stable"))}
 
     # ------------------------------------------------------------ public API
-    def fit(self, t, y, start=None):
+    def fit(self, t, y, X=None, start=None):
         """t : time index (1-D, same units as the periods). y : response.
+        X : optional features, array (n, p) or DataFrame of numbers, one row per time. Their
+        effect is added to the cycles and the level: units grown as in Twist(hidden="auto"), with
+        their number (possibly none) chosen by forecasts from four rolling origins, see
+        twist/features.py. Forecasts then need the features at the new times.
         start : optional natural parameters (layout of get_params) to start every restart from;
-        its periods and multipliers must match the model's."""
+        its periods and multipliers must match the model's. The features do not use it."""
         if start is not None and self.auto:
             self._set_terms(np.asarray(start["N"]).astype(int).tolist())
         if start is not None and (list(map(float, start["m"])) != self.periods
                                   or np.asarray(start["N"]).tolist() != self.multipliers):
             raise ValueError("start must have the model's periods and multipliers")
-        t = np.asarray(t, dtype=float).ravel()
+        t, y = (np.asarray(v, dtype=float).ravel() for v in (t, y))
+        self.features_ = None
+        self._fit_cycles(t, y, start)
+        return self if X is None else self._fit_features(t, y, self._columns(X, t), start)
+
+    def _fit_cycles(self, t, y, start):
         if self.auto and start is None:
-            return self._fit_auto(t, np.asarray(y, dtype=float).ravel())
+            return self._fit_auto(t, y)
         self._start = start
         return self._fit_with_level(t, y)
+
+    # ------------------------------------------------------------ features
+    @staticmethod
+    def _columns(X, t):
+        X = np.asarray(X, dtype=float)
+        X = X[:, None] if X.ndim == 1 else X
+        if len(X) != np.size(t) or X.shape[1] == 0:
+            raise ValueError("X needs one row for every time and at least one column")
+        return X
+
+    def _waves(self, t):
+        """Sines and cosines of the terms, the columns of the head."""
+        with torch.no_grad():
+            return design(self.net_(self._prep(t))).numpy()[:, 1:]
+
+    def _span_of(self, t, y):
+        return None if self.level in (None, "diff") else self._default_span(t, y) if self.span is None else self.span
+
+    def _fit_features(self, t, y, X, start):
+        def joint(number=0, theta=None):
+            j = Joint(t, y, X, self._waves(t), self.ridge, self.level, self._span_of(t, y))
+            if theta is not None:
+                j.units.theta = theta
+                j.units.train()
+            for _ in range(number):
+                j.units.grow()
+            return j
+        mse = choose_number(t, y, X, self._waves(t), self.ridge, self.level, self._span_of, max(self.periods))
+        number = int(np.argmin(mse))
+        j = joint(number)
+        if number:          # the cycles without the features could imitate them: once more without them
+            c = j.units.coefficients()[1]
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", UserWarning)                # given the first time
+                self._fit_cycles(t, y - Units.waves(Units.phases(j.units.theta, j.units.x)) @ c, start)
+            j = joint(theta=j.units.theta)
+        c0, c, extra = j.units.coefficients()
+        theta = j.units.theta
+        self.features_ = {"eps": EPS, "feat_lo": j.lo, "feat_hi": j.hi, "w": theta[:, :-1], "d": np.exp(theta[:, -1]),
+                          "a": c[:number], "e": c[number:]}
+        self.coef_ = torch.tensor(np.r_[c0 if self.level is None else 0.0, extra], dtype=DTYPE)
+        rest = y - j.effects()
+        if self.level is None:
+            self.level_ = None
+        elif self.level == "diff":
+            order = np.argsort(t, kind="stable")
+            self.level_ = {"method": "diff", "t": t[order], "values": rest[order]}
+        else:
+            self.level_ = {"method": self.level, "span": float(j.span), "t": j.times, "values": j.smooth(rest)}
+        rest = j.units.change(rest)                             # for differences without the drift
+        self.diagnostics_["mse"] = float(np.mean((rest - (0.0 if j.span else c0)) ** 2))
+        self.diagnostics_.setdefault("search", {})["features"] = mse
+        return self
+
+    def _feature_waves(self, t, X):
+        """None for a model without features."""
+        F = self.features_
+        if F is None:
+            if X is not None:
+                raise ValueError("the model was fitted without features")
+            return None
+        if X is None:
+            raise ValueError("the model was fitted with features: give X at these times")
+        X = self._columns(X, t)
+        if X.shape[1] != len(F["feat_lo"]):
+            raise ValueError(f"X needs {len(F['feat_lo'])} columns")
+        theta = np.column_stack([F["w"], np.log(F["d"])])
+        return Units.waves(Units.phases(theta, angles(X, F["feat_lo"], F["feat_hi"], F["eps"])))
+
+    def feature_effect(self, X):
+        """What the features add to the forecasts, up to a constant."""
+        X = np.asarray(X, dtype=float)
+        return self._feature_waves(np.zeros(len(X)), X) @ np.r_[self.features_["a"], self.features_["e"]]
 
     def _set_terms(self, multipliers):
         self.multipliers = multipliers
@@ -368,12 +452,28 @@ class TwistTS(_TwistBase):
         self.level_ = params.get("level")
         self.level = None if self.level_ is None else self.level_["method"]
 
-    def predict(self, t):
-        return self._add_level(t, self._predict_prepared(self._prep(t)))
+    def predict(self, t, X=None):
+        """X : the features at the times t, if the model was fitted with features."""
+        t = np.asarray(t, dtype=float).ravel()
+        fitted, W = self._predict_prepared(self._prep(t)), self._feature_waves(t, X)
+        if W is not None:
+            fitted = fitted + W @ np.r_[self.features_["a"], self.features_["e"]]
+        return self._add_level(t, fitted)
 
-    def refit_head(self, t, y):
-        """Re-solve c_0, a, e by ridge least squares on (t, y), clocks unchanged."""
-        return self._refit_head_prepared(self._prep(t), self._less_level(t, y))
+    def refit_head(self, t, y, X=None):
+        """Re-solve c_0, a, e (and those of the features) by ridge least squares on (t, y, X),
+        clocks and feature units unchanged."""
+        t, rest = np.asarray(t, dtype=float).ravel(), self._less_level(t, y)
+        if self._feature_waves(t, X) is None:
+            return self._refit_head_prepared(self._prep(t), rest)
+        F = self.features_
+        u = Units(angles(self._columns(X, t), F["feat_lo"], F["feat_hi"], F["eps"]), rest, RIDGE, self._waves(t), self.ridge)
+        u.theta = np.column_stack([F["w"], np.log(F["d"])])
+        u.solve()
+        c0, c, extra = u.coefficients()
+        self.features_ = dict(F, a=c[:len(c) // 2], e=c[len(c) // 2:])
+        self.coef_ = torch.tensor(np.r_[c0, extra], dtype=DTYPE)
+        return self
 
     def hidden_values(self, t=None):
         prep = self._prep_train if t is None else self._prep(t)
@@ -390,6 +490,8 @@ class TwistTS(_TwistBase):
                "N": net.N.numpy().astype(int)}
         out.update(self._head_dict())
         out.update(self._level_params())
+        if self.features_ is not None:
+            out["features"] = dict(self.features_)
         return out
 
     def set_params(self, params):
@@ -402,6 +504,7 @@ class TwistTS(_TwistBase):
         self.net_ = self._net_from_params(params)
         self._set_head(params)
         self._set_level(params)
+        self.features_ = params.get("features")
         return self
 
     @staticmethod
