@@ -123,6 +123,40 @@ data (default 10) with random weights, and are trained by gradients with restart
   Units were added in 2 of 10 series with irrelevant features and in 5 of 10 with those that
   wander. The NumPy reference does not cover features in `TwistTS` yet.
 
+## Global model (`twist.TwistGlobal`)
+
+Many series that share the time unit and the periods, in long form: `fit(t, y, series)`,
+`predict(t, series)`. Series may differ in length and start, and have gaps; missing `y` are
+dropped. For series i,
+
+    y_i(t) = l_i(t) + s_i * (c0_i + W_i(t) b_i),      b_i = alpha_i * b + delta_i.
+
+* **Per series:** the level l_i (lowess, the span rule of `TwistTS`, smoothed again after the
+  fit), the scale s_i (standard deviation of y_i - l_i, so that no series weighs more for its
+  units), clock shifts t0_i (one per period), the intercept c0_i, a free amplitude alpha_i
+  of the common head (near 0 for a series without the cycle) and a deviation delta_i.
+* **Shared:** the multipliers, the warp exponents and the common head b. W_i(t) holds the sines
+  and cosines of the phases at the series' own clocks.
+* **Heads.** Given the phases, the heads minimise the pooled sum of squared errors of
+  z_i = (y_i - l_i) / s_i plus lambda * sum_i |delta_i|^2 (and the tiny `ridge` on b and alpha),
+  by alternating least squares: (b, c0_i, delta_i) given alpha, then (c0_i, alpha_i, delta_i)
+  given b. The shifts and exponents are trained by the machinery of `TwistTS` (restarts,
+  screening, Adam, L-BFGS) on this loss divided by N, with the heads solved again at every
+  evaluation (variable projection).
+* **lambda** by generalised cross-validation given the trained phases over 13 values
+  10^-3 ... 10^3 (training runs at lambda = 1; the phases are polished at the chosen value).
+* **harmonics="auto"**: the growth rule of `TwistTS`, one term for all series at a time,
+  chosen and stopped by the rolling-origin error pooled over the standardised series.
+* **transform="log"** fits log y and forecasts exp of it (no bias correction).
+* **Diagnostics** (after the fit, not used in it): `diagnostics_["lambda"]`, `["gcv"]`, the
+  per-series effective degrees of freedom of the head `["edf"]`, and
+  `["kappa"]` = tr(I_g) / tr(I_i), how many times more data inform the common head than the
+  series alone.
+* With one series it is `TwistTS` up to the placement of the tiny ridge and the ALS tolerance.
+
+The decisions where the design was silent are in `verification/global_plan.md`
+("Implementation decisions").
+
 ## Both models
 
 * **Head.** Each phase enters as a sine and cosine pair. The coefficients are solved by ridge

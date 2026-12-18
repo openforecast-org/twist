@@ -19,6 +19,12 @@ from .level import neighbours
 ORIGINS, PATIENCE, MOST, STARTS = 4, 4, 20, 10
 
 
+def initial_terms(model):
+    """Where the search starts: the first harmonic of every clock and the fixed terms."""
+    terms = [list(r) for r in np.eye(len(model.periods), dtype=int).tolist()]
+    return terms + [r for r in model.fixed_terms if r not in terms]
+
+
 def _positions(t, m):
     """Positions in the cycles, from 0 to 1. Rounded: the same place gets the same number in
     every cycle."""
@@ -76,8 +82,7 @@ class Path:
         self.step = float(np.median(np.diff(np.unique(t))))
         self.straight = np.zeros(2 * self.C)
         self.trained = model.fix_exponents is not True
-        self.terms = [list(r) for r in np.eye(self.C, dtype=int).tolist()]
-        self.terms += [r for r in model.fixed_terms if r not in self.terms]
+        self.terms = initial_terms(model)
         if theta is None:
             rng = np.random.default_rng(model.seed)
             q = np.column_stack([np.arange(STARTS)] + [rng.permutation(STARTS) for _ in self.m[1:]])
@@ -131,6 +136,12 @@ class Path:
         rows = list(self.candidates())
         if not rows:
             return False
+        self.add(rows[int(np.argmax(self.gains(rows)))])
+        return True
+
+    def gains(self, rows):
+        """For every candidate term, the drop in the weighted sum of squares if it were added
+        alone (the head solved again, the warps as they are)."""
         clock = (self.straight, "power") if self.plain else (self.theta, self.warp)
         X = np.column_stack([np.ones(len(self.u)), self.waves(clock[0], self.terms, clock[1])])
         root = np.sqrt(self.share)
@@ -144,9 +155,12 @@ class Path:
             pair = [k, k + len(rows)]                        # what is in the model already is left out
             U, s, _ = np.linalg.svd(new[:, pair], full_matrices=False)
             gain.append(np.sum((U[:, s > 1e-3 * np.linalg.norm(size[pair])].T @ rest) ** 2))
-        self.terms.append(rows[int(np.argmax(gain))])
+        return np.array(gain)
+
+    def add(self, row):
+        """Adds the term and trains the warps again."""
+        self.terms.append(row)
         self.train([self.theta] + ([np.r_[self.theta[:self.C], np.zeros(self.C)]] if self.plain else []))
-        return True
 
     def forecast(self, t):
         """The level is smoothed and the head solved once more, as in TwistTS.fit."""
@@ -160,22 +174,31 @@ class Path:
         return level[self.end] + c0 + new @ c
 
 
-def choose_terms(model, t, y, level_of):
-    """(the path at the chosen size on the whole sample, record). level_of(t, z): the level of z
-    at the times t."""
+def origins(model, t):
+    """(ends of the training samples, sampling step, longest period); ends is None when the
+    sample holds fewer than three of the longest cycles before the first origin. A forecast
+    origin is kept only if its test window holds observations (gaps)."""
     longest, step = max(model.periods), float(np.median(np.diff(np.unique(t))))
     stop = t.max() + step                                   # the first time after the sample
     by = min(longest, (stop - t.min() - 3 * longest) / (ORIGINS - 1))
-    kinds = [False, True] if model.fix_exponents is not True else [True]
+    if by < step:
+        return None, step, longest
+    ends = [stop - longest - k * by for k in reversed(range(ORIGINS))]
+    ends = [e for e in ends if np.any((t >= e - 0.5 * step) & (t < e + longest - 0.5 * step))]   # gaps
+    return ends, step, longest
 
+
+def choose_terms(model, t, y, level_of):
+    """(the path at the chosen size on the whole sample, record). level_of(t, z): the level of z
+    at the times t."""
     def new(rows, plain, before):
         return Path(t[rows], y[rows], model, lambda z: level_of(t[rows], z), plain,
                     None if before is None else before.theta)
-    if by < step:                                           # too short: the smallest model
+    kinds = [False, True] if model.fix_exponents is not True else [True]
+    ends, step, longest = origins(model, t)
+    if ends is None:                                        # too short: the smallest model
         path = new(slice(None), False, None)
         return path, {"mse": None, "reason": "fewer than three of the longest cycles"}
-    ends = [stop - longest - k * by for k in reversed(range(ORIGINS))]
-    ends = [e for e in ends if np.any((t >= e - 0.5 * step) & (t < e + longest - 0.5 * step))]   # gaps
     starts, first = [], None
     for e in ends:                  # every origin starts from the warps of the one before it
         first = new(t < e - 0.5 * step, False, first)
@@ -197,3 +220,64 @@ def choose_terms(model, t, y, level_of):
     for _ in range(int(np.argmin(record[kind]))):
         path.grow()
     return path, {"mse": record, "kind": kind}
+
+
+def choose_terms_pooled(model, samples, level_of):
+    """harmonics="auto" of TwistGlobal: (terms, record). samples: one (t, y, scale) per series.
+
+    As choose_terms, with the series pooled: every series has its own rolling origins (from its
+    own end) and its own paths (warps and heads of its own), but all paths grow by the same
+    term, the one whose gain summed over all paths is largest, and the size is chosen by the
+    forecast MSE averaged over the series. Each series weighs by 1 / scale^2 (standardised
+    series) and by 1 / its number of origins. Series too short for the origins take no part;
+    if none is long enough, the starting terms are returned with record["mse"] None. The terms
+    returned are those evaluated, in the order they were added (no path on the whole sample)."""
+    usable = []
+    for t, y, scale in samples:
+        ends, step, longest = origins(model, t)
+        if ends:
+            usable.append((t, y, ends, step, longest, 1.0 / (scale ** 2 * len(ends))))
+    if not usable:
+        return initial_terms(model), {"mse": None, "reason": "no series has three of the longest cycles"}
+    kinds = [False, True] if model.fix_exponents is not True else [True]
+
+    def new(t, y, rows, plain, before):
+        return Path(t[rows], y[rows], model, lambda z: level_of(t[rows], z), plain,
+                    None if before is None else before.theta)
+    starts = []
+    for t, y, ends, step, _, _ in usable:
+        first, chain = None, []
+        for e in ends:              # every origin starts from the warps of the one before it
+            first = new(t, y, t < e - 0.5 * step, False, first)
+            chain.append(first)
+        starts.append(chain)
+    record, added = {}, {}
+    for plain in kinds:
+        paths, tests, weights = [], [], []
+        for (t, y, ends, step, longest, w), chain in zip(usable, starts):
+            for e, s in zip(ends, chain):
+                paths.append(new(t, y, t < e - 0.5 * step, plain, s))
+                tests.append((t, y, (t >= e - 0.5 * step) & (t < e + longest - 0.5 * step)))
+                weights.append(w)
+        weights = np.array(weights) / len(usable)
+        mse, terms = [], []
+        while True:
+            errors = [np.mean((p.forecast(t[i]) - y[i]) ** 2) for p, (t, y, i) in zip(paths, tests)]
+            mse.append(float(weights @ errors))
+            if len(mse) - 1 - int(np.argmin(mse)) >= PATIENCE or len(mse) > MOST:
+                break
+            rows = [list(r) for r in paths[0].candidates()]
+            for p in paths[1:]:
+                theirs = list(p.candidates())
+                rows = [r for r in rows if r in theirs]
+            if not rows:
+                break
+            gain = sum(w * p.gains(rows) for w, p in zip(weights, paths))
+            row = rows[int(np.argmax(gain))]
+            for p in paths:
+                p.add(row)
+            terms.append(row)
+        key = "plain" if plain else "warped"
+        record[key], added[key] = mse, terms
+    kind = min(record, key=lambda k: min(record[k]))
+    return initial_terms(model) + added[kind][:int(np.argmin(record[kind]))], {"mse": record, "kind": kind}

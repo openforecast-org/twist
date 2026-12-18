@@ -1,3 +1,10 @@
+twist v0.20.0 (Release date: unreleased)
+=======
+
+Changes:
+* New `TwistGlobal()`: one model for many series with the same periods, data in long form (`fit(t, y, series)`, `predict(t, series)`; series may differ in length and start, have gaps and missing values). The warps, multipliers and a common head are shared; every series has its own level, scale, clock shifts, amplitude of the common head and a ridge-penalised deviation from it, with the penalty chosen by GCV. `harmonics="auto"` pools the rolling-origin error over the standardised series; `transform="log"` is available. With one series it agrees with `TwistTS()` to about 1e-5 of the scale. Design and implementation decisions in `verification/global_plan.md`; the simulation there is not run yet.
+* `twist/search.py` and `twist/ts.py`: small refactors for it (`start_shifts`, `default_span`, `Path.gains`); `TwistTS` results are unchanged (bit-identical on five fits).
+
 twist v0.19.0 (Release date: unreleased)
 =======
 

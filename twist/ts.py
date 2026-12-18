@@ -141,6 +141,33 @@ def build_multipliers(n_clocks, harmonics, cross_terms):
     return rows, labels
 
 
+def start_shifts(periods, n_restarts, seed, off_grid, t):
+    """Starting t0 of every restart (R x clocks), evenly spread over each cycle (see TwistTS)."""
+    R, m = n_restarts, np.array(periods)
+    order = np.random.default_rng(seed)
+    q = np.column_stack([np.arange(R)] + [order.permutation(R) for _ in m[1:]])
+    t0 = m * (q + 0.5) / R
+    if off_grid:
+        ts = np.sort(np.asarray(t, dtype=float))
+        step = float(np.median(np.diff(ts))) if len(ts) > 1 else 1.0
+        for r in range(R):
+            for c in range(len(m)):
+                pos = np.remainder(ts + t0[r, c], m[c])
+                if np.any(np.isclose(pos, 0, atol=1e-9) | np.isclose(pos, m[c], atol=1e-9)):
+                    t0[r, c] += 0.5 * step
+    return t0
+
+
+def default_span(level, periods, t):
+    """The smoother's window from the longest period: one period for supsmu, the trend window
+    of R's stl(s.window="periodic") for lowess."""
+    longest = max(periods)
+    if level == "supsmu":
+        return longest
+    step = float(np.median(np.diff(np.unique(t))))
+    return stl_window(longest / step, len(t)) * step
+
+
 class TwistTS(_TwistBase):
     """TWIST for regularly sampled series with fixed calendar cycles.
 
@@ -238,19 +265,7 @@ class TwistTS(_TwistBase):
 
     def start_shifts(self, t):
         """Starting t0 of every restart (R x clocks), evenly spread over each cycle."""
-        R, m = self.n_restarts, np.array(self.periods)
-        order = np.random.default_rng(self.seed)
-        q = np.column_stack([np.arange(R)] + [order.permutation(R) for _ in m[1:]])
-        t0 = m * (q + 0.5) / R
-        if self.off_grid:
-            ts = np.sort(np.asarray(t, dtype=float))
-            step = float(np.median(np.diff(ts))) if len(ts) > 1 else 1.0
-            for r in range(R):
-                for c in range(len(m)):
-                    pos = np.remainder(ts + t0[r, c], m[c])
-                    if np.any(np.isclose(pos, 0, atol=1e-9) | np.isclose(pos, m[c], atol=1e-9)):
-                        t0[r, c] += 0.5 * step
-        return t0
+        return start_shifts(self.periods, self.n_restarts, self.seed, self.off_grid, t)
 
     def _restart_summary(self, net):
         return {"exponents": net.exponents().detach().numpy().copy(),
@@ -392,11 +407,7 @@ class TwistTS(_TwistBase):
 
     # ------------------------------------------------------------ level
     def _default_span(self, t, y):
-        longest = max(self.periods)
-        if self.level == "supsmu":
-            return longest
-        step = float(np.median(np.diff(np.unique(t))))
-        return stl_window(longest / step, len(t)) * step
+        return default_span(self.level, self.periods, t)
 
     def _fit_with_level(self, t, y):
         """Fit the network to y less its level. With a smoother: smooth y, fit, smooth y less the

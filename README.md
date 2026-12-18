@@ -31,6 +31,7 @@ runs the tests (a few minutes on one core).
 |---|---|
 | Cross-sectional: features and a response, rows in any order | `Twist` |
 | A regularly sampled series with known cycles (day, week, year), with or without features | `TwistTS` |
+| Many series with the same cycles, in long form (time, value, series label), sharing one seasonal shape | `TwistGlobal` |
 
 ## How to use it
 
