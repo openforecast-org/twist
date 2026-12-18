@@ -175,7 +175,18 @@ def true_slope(cell, rep):
     return 0.0
 
 
-NOTES = {}       # one line per method on its worst series, written after looking at the plots
+NOTES = {       # one line per method on its worst series, written after looking at the plots
+    "whittaker+drift": "Nine of ten at n = 48 (two cycles, one harmonic in the network): a spurious drift of "
+                       "0.05-0.08 per step, mostly from a step up (shift) or a walk taken for a slope, carried "
+                       "over the horizon; with the drift column REML also picks a smaller lambda than without "
+                       "(a wigglier level that ends high).",
+    "whittaker+theta": "The same series as drift at half the slope: shifts and walks at n = 48 and constant levels "
+                       "whose lambda fell from 1e8 (flat, whittaker) to 1-10 once the drift column was added, so "
+                       "the level ends on the last noise.",
+    "whittaker+local": "All ten are shifts, eight at n = 48: the step is fitted as a slope (lambda2 80-700, often "
+                       "lambda 1e8, the smooth trend), and the last slope (0.07-0.28 per step) is carried over the "
+                       "horizon, missing by up to five times whittaker's error.",
+}
 
 
 def write_md(out):

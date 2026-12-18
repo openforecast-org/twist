@@ -299,3 +299,64 @@ Written before the experiment was run, after the code and its tests (`tests/test
    lowess for all). Ten worst series of each new method: by its RMSSE ratio to whittaker.
    Overall table: the mean over the 18 cells of the cell means, the cell medians and the mean
    seconds. The level RMSE is recorded per fit but not summarised (not a measure of this plan).
+
+## Results of the second experiment
+
+Run on 0.25.0 (commit eda44c2), 900 series, 6300 fits, 12 single-threaded workers;
+`verification/results/level_trends.md` and `.json` (per-fit rows in `level_trends_runs.jsonl`).
+The RMSSE of lowess, ma, supsmu and whittaker in settings 1-5 equals that of the first experiment
+in all 3000 fits (same data, same code without a trend). The expectations above are compared as
+written.
+
+RMSSE, geometric mean ratio to whittaker [95% bootstrap] (n = 48 / 96 / 240):
+
+| level | drift | theta | local |
+|---|---|---|---|
+| constant | 1.107 worse / 1.012 / 1.007 worse | 1.076 worse / 1.008 / 1.006 | 1.155 worse / 1.024 worse / 1.008 worse |
+| slow rw | 1.064 worse / 1.033 worse / 1.014 | 1.036 worse / 1.019 / 1.009 | 1.158 worse / 1.047 worse / 1.025 worse |
+| fast rw | 1.050 / 1.041 / 1.051 worse | 0.990 / 1.015 / 1.016 | 1.093 / 1.090 / 1.068 worse |
+| trend | 0.823 / 0.845 / 0.785, better at all n | 0.832 / 0.856 / 0.814, better | 0.829 / 0.855 / 0.789, better |
+| shift | 1.200 worse / 1.159 worse / 1.009 | 1.044 / 1.053 worse / 0.996 | 1.404 worse / 1.227 worse / 1.041 |
+| slope break | 0.871 / 0.874 / 0.883, better | 0.897 / 0.909 / 0.924, better | 0.868 / 0.820 / 0.737, better |
+
+Against lowess, theta is better in 8 of 18 cells and worse in one (slope break, n = 240, 1.060);
+drift better in 7, worse in 2 (shift, n = 48 and 96); local better in 8, worse in 3 (fast walk
+n = 48; shift n = 48, 96); whittaker better in 7, worse in 3 (trend n = 240; slope break n = 96
+and 240). Averaged over the 18 cells (mean RMSSE / median / seconds of fit and
+forecast): lowess 0.981 / 0.925 / 0.52 s, whittaker 0.962 / 0.904 / 0.82 s, drift 0.956 / 0.900 /
+0.84 s, theta 0.935 / 0.880 / 0.84 s, local 0.989 / 0.905 / 1.77 s.
+
+* **Drift and theta better than whittaker for trend and slope break — confirmed** in all six
+  cells for both (ratios 0.79-0.92).
+* **About equal for constant and slow random walk (GLS drift near 0) — confirmed for n = 96 and
+  240 only.** At n = 48 both are worse (drift 1.107 and 1.064, theta 1.076 and 1.036): with two
+  cycles a GLS drift of a few hundredths per step is common, and carried over 24 steps it costs
+  more than it saves. Adding the drift column also changes the REML lambda in single series (from
+  1e8, flat, to 1-10: the level then ends on the last noise; worst series of theta).
+* **Theta better than drift on short series, drift better on long trending ones — partly
+  confirmed.** Theta is ahead of drift wherever there is no trend (all constant, walk and shift
+  cells, most clearly n = 48: 1.076 against 1.107, shift 1.044 against 1.200), and drift is ahead
+  on the long trending series (trend n = 240: 0.785 against 0.814; slope break n = 240: 0.883
+  against 0.924), as expected; but on short *trending* series drift is also ahead (trend n = 48:
+  0.823 against 0.832; slope break n = 48: 0.871 against 0.897). No interval of theta against drift
+  was computed (not in the plan); these are point estimates.
+* **Local best for the slope break — confirmed at n = 96 and 240** (0.820 and 0.737 against
+  0.874 / 0.883 for drift), not at n = 48 (0.868, as drift 0.871).
+* **Local worst on short series without a trend — confirmed**: worst of the three new methods in
+  every constant, walk and shift cell at n = 48 (1.155, 1.158, 1.093, 1.404), and worse than
+  whittaker in all constant and slow-walk cells. Not expected in this form: the largest failure is
+  the shift, where the step is fitted as a slope (all ten worst series of local are shifts, ratios
+  2.6-5.0, last slopes 0.07-0.28 per step); drift shares this failure at n = 48 (1.200).
+* **Local the slowest — confirmed**: 1.77 s for the fit and forecast on average (2-3.4 s at n =
+  96 and 240) against 0.84 s for drift and theta and 0.82 s for whittaker; the level alone 30 ms
+  against 7.5 ms (local: a 7 x 7 grid plus the drift boundary and Nelder-Mead). Drift and theta
+  cost about as much as whittaker.
+* REML chose the boundary lambda2 = infinity (the drift model) for local in 48-90% of the series
+  of every cell except the long slope breaks (32% at n = 96, 12% at n = 240), where local then
+  departs from drift and gains.
+
+Overall: theta has the lowest mean and median RMSSE of the seven methods averaged over the cells
+(0.935 / 0.880 against 0.962 / 0.904 for whittaker and 0.981 / 0.925 for lowess), gains 8-19% on
+the trending settings and loses 4-8% only on two-cycle series without a trend. Local wins clearly
+only on long slope breaks and loses most on shifts and short series. No default is changed here;
+whether a trend becomes a default is left to a decision.
