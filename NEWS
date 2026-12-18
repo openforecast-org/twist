@@ -1,3 +1,9 @@
+twist v0.21.1 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `verification/global_sim.py`: the simulation of `verification/global_plan.md` (six scenarios, K in {2, 10, 50}, n in {48, 240}, 10 replications). TwistGlobal beats TwistTS per series by 1 to 6% (geometric mean RMSE) with many series of one shape, lags, or starts and gaps; loses about 3% with different shapes on short series; is 1.7 to 71 times slower. Its largest losses come from per-series clock shifts stuck in a wrong optimum. Results and their reading in the plan's "Results"; package code unchanged.
+
 twist v0.21.0 (Release date: unreleased)
 =======
 

@@ -161,6 +161,50 @@ simulation. Where "Model" is silent or had to be made precise:
   0.567 vs 0.562, 0.612 vs 0.614 (one harmonic chosen in both, two cycles; the level, the same
   in both models, dominates the error). The test is kept as written; the simulation decides.
 
+### Simulation (`verification/global_sim.py`, version 0.21.0, written before the run)
+
+Where "Simulation" is silent or had to be made precise:
+
+* **Generator, units.** As `tests/test_global.py` plus the level: y_i(t) = mean_i + scale_i *
+  (l_i(t) + s_i(t) + e_i(t)), with l_i a random walk with N(0, 0.05^2) steps from the first
+  observation, e_i ~ N(0, 0.5^2), mean_i ~ U(10, 100), scale_i ~ U(1, 20). The level, the
+  shape amplitude and the noise are all "before scaling".
+* **Oracle.** "The true mean of the process, without noise" is read as the conditional mean
+  at the origin given the true state: mean + scale * (l_i(n) + s_i(t)) over the horizon (the
+  random walk held at its last in-sample value, its expected value). Using the realised
+  future walk would give the oracle information no forecast can have. RMSE of every model,
+  oracle included, is against the observed holdout values (with noise).
+* **Scenario 2.** s_i(u) = sin(2 pi u^d_i) + w_i cos(4 pi u^d_i), d_i ~ U(0.5, 2),
+  w_i ~ U(-0.6, 0.6).
+* **Scenario 3.** The first K / 2 series are seasonal, the others have s = 0 (K is even).
+* **Scenario 4.** s_i(t) = s(t + tau_i), tau_i ~ U(0, 24).
+* **Scenario 5.** Series i starts at an integer a_i drawn uniformly from {0, ..., n} on the
+  common clock (integers: the series share the sampling) and has n in-sample times
+  a_i ... a_i + n - 1, so n stays the in-sample length; the horizon is the 24 times after its
+  own end. The gap is n / 4 consecutive in-sample values, placed uniformly so that it lies
+  wholly inside the sample (it may touch either end); then round(0.05 n) of the remaining
+  in-sample values are set missing at random. The holdout has no missing values. TwistTS gets
+  each series with the missing values dropped.
+* **Scenario 6.** Only what the scenario names is changed; noise, walk and scale are kept:
+  y_i(t) = scale_i * (L_i(t) (1 + 0.2 s(t)) + e_i(t)), L_i(t) = 50 + slope_i (t - a_i) + l_i(t),
+  slope_i ~ U(0, 0.1); the oracle is scale_i * (50 + slope_i (t - a_i) + l_i(n)) (1 + 0.2 s(t)).
+  y stays positive (L >= about 45, 1 + 0.2 s >= 0.7). TwistTS is fitted once (default, no
+  transform). The cell rows are given for TwistGlobal with transform None and with "log"; the
+  time ratio of the "log" row uses the "log" fit's seconds.
+* **Models.** `TwistGlobal(periods=[24])` and `TwistTS(periods=[24])`, otherwise defaults
+  (seeds included); warnings for "auto" on short series are silenced.
+* **Timing.** Wall time (`time.perf_counter`) of fit plus predict over the horizon, inside the
+  worker process that runs the task (one task = one replication of one cell, run by a fresh
+  process, threads pinned to 1). Workers are at most the free cores less 2, and no other job of
+  ours runs meanwhile. The data draw is not timed.
+* **Summary.** Bootstrap: B = 10000 resamples of the 10 replications (seed 0); in each the
+  geometric mean is over all series of the resampled replications. "Seconds per series": mean
+  over replications of seconds / K. The ten worst series are by RMSE(TwistGlobal, transform
+  None) / RMSE(TwistTS) over all series of all cells; they are plotted with in-sample data,
+  holdout, oracle and both forecasts.
+* **Seeds.** The data of replication r of cell (scenario, K, n) come from
+  `numpy.random.default_rng([scenario, K, n, r])`.
+
 ## Changes after results
 
 * **Recovery test (2) of tests/test_global.py** (2026-12-18). As first written it compared
@@ -180,3 +224,43 @@ simulation. Where "Model" is silent or had to be made precise:
   10^-3 ... 10^6, plus both ends: w = 0 (lambda = 0) and w = 1 (delta = 0, solved without
   delta). On seed 1, GCV now chooses w = 1, the fully pooled head; the GCV values are
   continuous into both ends (edf 39 at w = 0, 21 at w = 1).
+
+## Results
+
+`verification/global_sim.py` (version 0.21.0), 360 tasks, 13 workers, 18 minutes (pilot cell
+1/50/240: 100 s a task). Per cell: `verification/results/global_sim.md`; per series and set:
+`verification/results/global_sim.json`. Read by the rule above (G/TS = RMSE TwistGlobal /
+TwistTS, geometric mean, 95% bootstrap interval over replications). No setting was changed.
+
+* **Verdicts.** Better: scenario 1 at K = 10, n = 240 and K = 50 (0.977 to 0.986); 3 at K = 10,
+  n = 48 (0.988 [0.976, 1.000], the upper end just below 1) and K = 50 (0.981, 0.989); 4 at
+  K = 10 and 50 (0.973 to 0.988); 5 everywhere but K = 2, n = 240 (0.940 to 0.991); 6 (None) at
+  n = 240 (0.993 to 0.997). Worse: 2 at n = 48, K = 10 and 50 (1.030, 1.027); 6 with "log" at
+  n = 48 (1.065 to 1.072). Better with "log": 6 at n = 240 (0.742 to 0.766). Every other cell,
+  all K = 2 cells among them, shows no difference.
+* **Against the expectations.** Scenarios 1, 4 and 5: better with many short series, as
+  expected, but by 2 to 6% only (scenario 1, K = 10, n = 48 is not shown: 0.983 [0.965,
+  1.001]); the oracle ratios (1.11 to 1.22 at n = 48) leave little to win. Long series: the
+  gains are smaller (1 to 2%) but still shown at K >= 10, so "little difference" holds in size,
+  not in verdict. Scenario 2: shared warps hurt short series by about 3%, as expected; no
+  difference at n = 240. Scenario 3: never worse, better at K >= 10: alpha does its job.
+  Scenario 6: the expectation that transform None loses holds only for long series (G/oracle
+  3.9 to 4.4 with None, 3.0 to 3.4 with "log"); on two cycles "log" loses 7% to None and to
+  TwistTS. All errors in scenario 6 are 4 to 6 times the oracle's: the trend of the level is not
+  forecast (the lowess level is flat), by either model.
+* **GCV weights.** w = lambda / (1 + lambda) from 0.5 to 1; 0.76 to 0.91 in scenario 2
+  (different shapes), mostly 0.97 to 1 elsewhere; 1 (delta = 0) in every scenario 6 fit.
+* **Time.** TwistGlobal is slower than the K TwistTS fits in every cell: 1.7 to 2.8 times at
+  K = 50 (4.1 in scenario 2, n = 48), 3 to 17 at K = 10, 10 to 71 at K = 2. Seconds per
+  series: TwistGlobal 0.34 to 0.54 (K = 50, n = 48), 1.1 to 2.0 (K = 50, n = 240), 6.4 to 10.5
+  (K = 2); TwistTS 0.13 to 0.20
+  (n = 48) and 0.62 to 0.81 (n = 240). A fit of TwistGlobal costs at least about 14 s
+  whatever K.
+* **Ten worst series** (G/TS 1.42 to 1.72, all at n = 48, eight at K = 50). Four in scenario 4
+  and two in 5 have the global seasonal pattern at the wrong place in the cycle (the series'
+  shift t0_i in a wrong optimum: the trough missed or placed hours late, a peak where TwistTS
+  and the oracle have a trough); one in scenario 3 (a seasonal series) got an almost flat
+  forecast (alpha near 0) and a low level; two in scenario 2 have the common shape at the wrong
+  depth or level for that series (misspecification). TwistTS is near the oracle in most of them.
+  So the largest losses come from the per-series shifts, which every restart starts at the same
+  values for all series; not from the pooled head.
