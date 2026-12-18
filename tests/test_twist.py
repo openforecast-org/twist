@@ -566,3 +566,41 @@ def test_the_matrix_of_lowess_is_that_of_greybox(irregular):
             level, times, _ = smoother(method, t, span)
             for k in range(2):
                 np.testing.assert_allclose(level(Z)[:, k], smooth(method, t, Z[:, k], span)[1], atol=1e-9)
+
+
+def test_the_lowess_window_without_gaps_is_as_before():
+    from twist.level import _share
+    for n in (5, 40, 400):
+        for step in (1.0, 0.25):
+            times = np.arange(n) * step
+            for span in (2, 37, 253, 1e4):
+                before = float(np.clip(span / (times[-1] - times[0]) * (n - 1) / n, min(1.0, 3 / n), 1.0))
+                assert _share(times, span) == pytest.approx(before, rel=1e-12)
+
+
+def test_a_gap_does_not_narrow_the_lowess_window():
+    # away from the gap and the ends, the level of a series with a gap is that of the whole series
+    from twist.level import smooth
+    rng = np.random.default_rng(3)
+    t = np.arange(600.0)
+    y = rng.normal(size=600).cumsum()
+    keep = (t < 250) | (t >= 400)
+    span = 37
+    full = smooth("lowess", t, y, span)[1]
+    gapped = smooth("lowess", t[keep], y[keep], span)[1]
+    far = (np.abs(t[keep] - 250) > 2 * span) & (np.abs(t[keep] - 400) > 2 * span) \
+        & (t[keep] > 2 * span) & (t[keep] < 600 - 2 * span)
+    np.testing.assert_allclose(gapped[far], full[keep][far], atol=1e-9)
+
+
+def test_missing_values_are_dropped():
+    rng = np.random.default_rng(4)
+    t = np.arange(300.0)
+    y = np.sin(2 * np.pi * t / 12) + 0.05 * t + 0.2 * rng.normal(size=300)
+    y[[5, 6, 7, 100, 250]] = np.nan
+    seen = np.isfinite(y)
+    kw = dict(periods=[12], harmonics=1, n_restarts=2, n_steps=50)
+    a = TwistTS(**kw).fit(t, y)
+    b = TwistTS(**kw).fit(t[seen], y[seen])
+    np.testing.assert_allclose(a.predict(t), b.predict(t), atol=1e-10)
+    np.testing.assert_allclose(a.refit_head(t, y).predict(t), b.refit_head(t[seen], y[seen]).predict(t), atol=1e-10)

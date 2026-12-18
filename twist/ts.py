@@ -276,9 +276,12 @@ class TwistTS(_TwistBase):
                                   or np.asarray(start["N"]).tolist() != self.multipliers):
             raise ValueError("start must have the model's periods and multipliers")
         t, y = (np.asarray(v, dtype=float).ravel() for v in (t, y))
+        X = None if X is None else self._columns(X, t)
+        seen = np.isfinite(y)          # missing values are dropped: a gap in the times
+        t, y, X = t[seen], y[seen], None if X is None else X[seen]
         self.features_ = None
         self._fit_cycles(t, y, start)
-        return self if X is None else self._fit_features(t, y, self._columns(X, t), start)
+        return self if X is None else self._fit_features(t, y, X, start)
 
     def _fit_cycles(self, t, y, start):
         if self.auto and start is None:
@@ -463,7 +466,10 @@ class TwistTS(_TwistBase):
     def refit_head(self, t, y, X=None):
         """Re-solve c_0, a, e (and those of the features) by ridge least squares on (t, y, X),
         clocks and feature units unchanged."""
-        t, rest = np.asarray(t, dtype=float).ravel(), self._less_level(t, y)
+        t, y = (np.asarray(v, dtype=float).ravel() for v in (t, y))
+        seen = np.isfinite(y)
+        X = None if X is None else self._columns(X, t)[seen]
+        t, rest = t[seen], self._less_level(t[seen], y[seen])
         if self._feature_waves(t, X) is None:
             return self._refit_head_prepared(self._prep(t), rest)
         F = self.features_

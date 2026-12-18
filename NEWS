@@ -1,3 +1,10 @@
+twist v0.19.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistTS()`: the window of the level is now the number of observations the span holds at the usual spacing (the median step between times), not a share of the whole time range. Without gaps nothing changes; with gaps, the window was narrower than the span (by the share of time the gaps take), and now it is not.
+* `TwistTS.fit()` and `refit_head()` drop missing values of `y` (NaN), together with their rows of `X`.
+
 twist v0.18.1 (Release date: unreleased)
 =======
 

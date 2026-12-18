@@ -152,7 +152,10 @@ data (default 10) with random weights, and are trained by gradients with restart
   between levels: a smoother sees both sides of every observation. See `verification/level.py`.
   `"lowess"` is the default. With m the longest period, the window of `lowess`
   is that of the trend in R's `stl(s.window="periodic")`, the next odd number from 1.5 m, and
-  that of `supsmu` is m. See `verification/seasonal_level.py`.
+  that of `supsmu` is m. See `verification/seasonal_level.py`. The smoothers take the window
+  as a share of the observations; it is the number of observations a span holds at the usual
+  spacing (the median step between distinct times), so a gap in the times does not narrow it.
+  Missing values of `y` (NaN) are dropped in `fit` and `refit_head`, leaving a gap.
 * **Training.**
   1. Full-batch Adam with gradient clipping (`lr=0.01`, `n_steps=2000`, `clip=10`). For the
      first `stage1_fraction` (25%) of the steps, exponents and shifts are held fixed.

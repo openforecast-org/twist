@@ -20,9 +20,13 @@ def stl_window(period, n):
 
 
 def _share(times, span):
-    """span as a share of the observations, for the smoothers."""
+    """span as a share of the observations, for the smoothers: the number of observations a
+    span holds at the usual spacing (the median step), over n. Gaps in the times therefore do
+    not narrow the window; without gaps this is span / (times[-1] - times[0]) * (n - 1) / n."""
     n = len(times)
-    return float(np.clip(span / (times[-1] - times[0]) * (n - 1) / n, min(1.0, 3 / n), 1.0))
+    if n < 2:
+        return 1.0
+    return float(np.clip(span / np.median(np.diff(times)) / n, min(1.0, 3 / n), 1.0))
 
 
 def smooth(method, t, y, span):
