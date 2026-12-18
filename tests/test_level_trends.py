@@ -262,7 +262,7 @@ def test_level_arguments():
     with pytest.raises(ValueError, match="smoother must be one of"):
         TwistTS(smoother="linear")
     with pytest.raises(ValueError, match="smoother must be one of"):
-        TwistGlobal(smoother="rw")
+        TwistGlobal(smoother="diff")
     with pytest.raises(ValueError, match="span is not used"):
         TwistTS(smoother="theta", span=10)
     with pytest.raises(TypeError):
@@ -271,7 +271,7 @@ def test_level_arguments():
         TwistGlobal(level="theta")
     with pytest.raises(ValueError, match="smoother must be one of"):
         TwistTS(smoother="diff")
-    assert TwistTS(smoother="rw")._method == "diff"
+    assert TwistTS(smoother="rw")._method == "diff" and TwistGlobal(smoother="rw")._method == "diff"
 
 
 def test_twist_global_with_a_trend():

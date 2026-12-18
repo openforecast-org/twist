@@ -134,7 +134,14 @@ dropped. For series i,
 * **Per series:** the level l_i (lowess, the span rule of `TwistTS`, smoothed again after the
   fit), the scale s_i (standard deviation of y_i - l_i, so that no series weighs more for its
   units), clock shifts t0_i (one per period), the intercept c0_i and a deviation delta_i
-  from the common head. There is no amplitude per series (before 0.23.0, b_i = alpha_i b +
+  from the common head. With `smoother="rw"` everything is fitted to the changes of every
+  series between its own observations one time step apart (never across series), as in
+  `TwistTS`: s_i is the standard deviation of the changes, W_i(t) - W_i(t-1) takes the place of
+  W_i(t), c0_i is the drift (estimated, then left out), the ridge on b weighs every unit by its
+  mean power in the pooled changes, and the starts, the grid of the shifts, the rounds and GCV
+  are the same on the changes. The forecasts are y_i(T_i) + s_i (W_i(T_i+h) - W_i(T_i))
+  (b + delta_i) from the series' last observation T_i; with `transform="log"`, of log y.
+  There is no amplitude per series (before 0.23.0, b_i = alpha_i b +
   delta_i): with the shift, alpha_i and delta_i were redundant (a shift rotates each sine and
   cosine pair, delta can rotate and scale), which left shifts unidentified at small lambda and
   allowed the common shape inverted (alpha_i < 0). A series without the cycle flattens its
@@ -195,7 +202,7 @@ The decisions where the design was silent are in `verification/global_plan.md`
   log-exponent (`lambda_exponent`, default 0), the layer ridges above, and an aliasing penalty
   (`alias_penalty`, in `TwistTS`). Because `y` is standardised, penalty weights do not depend on its units.
   Predictions and `diagnostics_["mse"]` are in the original units.
-* **Smoother** (`smoother`, `span`, in `TwistTS`; the level or trend as in STL). Values: `"theta"` (default), `"drift"`, `"local"`, `"whittaker"`, `"lowess"`, `"supsmu"`, `"ma"`, `"rw"` (`TwistTS` only) or `None`, listed in the README. With `"lowess"` or `"supsmu"`, `y = level + network`, the level
+* **Smoother** (`smoother`, `span`, in `TwistTS`; the level or trend as in STL). Values: `"theta"` (default), `"drift"`, `"local"`, `"whittaker"`, `"lowess"`, `"supsmu"`, `"ma"`, `"rw"` or `None`, listed in the README. With `"lowess"` or `"supsmu"`, `y = level + network`, the level
   with a coefficient of 1: smooth `y`, fit the network to the rest, smooth `y` less the network
   and solve the head again, which was as good
   as training again. Outside the sample the level is flat. `lowess` runs without its

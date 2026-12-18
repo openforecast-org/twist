@@ -122,7 +122,7 @@ A sum of sinusoids moves around a constant, so a level that wanders, such as a r
 walk, needs its own term. The argument `smoother` sets how the non-seasonal component (the level
 or trend, as in STL) is estimated and extrapolated: `y = level + network`. The level never
 enters the phases, and forecasts keep its last value, except for the smoothers with a drift or
-slope (`"theta"`, `"drift"`, `"local"`). `TwistGlobal` takes the same values except `"rw"`.
+slope (`"theta"`, `"drift"`, `"local"`). `TwistGlobal` takes the same values.
 
 | `smoother` | What it does |
 |---|---|
@@ -133,7 +133,7 @@ slope (`"theta"`, `"drift"`, `"local"`). `TwistGlobal` takes the same values exc
 | `"lowess"` | lowess smoother of the greybox package |
 | `"supsmu"` | Friedman's super smoother of the greybox package |
 | `"ma"` | centred moving average of one period |
-| `"rw"` | random walk: the level is the last observation; the changes of `y` are fitted by the changes of the network (`TwistTS` only) |
+| `"rw"` | random walk: the level is the last observation; the changes of `y` are fitted by the changes of the network (in `TwistGlobal` within every series) |
 | `None` | no non-seasonal component |
 
 ```python
