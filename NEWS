@@ -1,3 +1,10 @@
+twist v0.23.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistGlobal()`: the head is now c0_i + W_i (b + delta_i), without the amplitude alpha_i per series (before: alpha_i b + delta_i). With the per-series shift, alpha_i and delta_i were redundant: shifts were not identified at small lambda, the common shape could be fitted inverted (alpha < 0), the heads needed alternating least squares with a balancing of the scale of alpha and b, and GCV was conditional on alpha. The head given the phases is now one linear ridge problem, solved in closed form (Schur complement for b); lambda = inf gives b common to all series, lambda = 0 local heads. `alpha_`, `get_params()["alpha"]` and `diagnostics_["als_sweeps_most"]` are gone; `diagnostics_["kappa"]` is now sum_j n_j / n_i; GCV's edf is the trace of the hat matrix alone. Training (lambda 1, starts, grid of the shifts) and the GCV grid are unchanged. On fresh simulated sets (28 sets, 400 series) RMSE new / 0.22: 0.998 [0.991, 1.004], fits about 2.3 times faster (1.62 s to 0.70 s at K = 10, n = 48); in the seasonal/non-seasonal mix 1.013 [0.999, 1.026] (a series without the cycle keeps about half the seasonal amplitude at the lambda chosen). Details in `verification/global_plan.md` ("Changes after results"); script `verification/global_head_check.py`.
+* `tests/test_global.py`: `test_lags_are_recovered_as_shifts` passes again (the default fit forecasts the shape better than TwistTS; the pooled fit, lambda = inf, recovers the lags as shifts); the alpha test is replaced by one on the seasonal amplitude of a non-seasonal series.
+
 twist v0.22.0 (Release date: unreleased)
 =======
 

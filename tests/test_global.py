@@ -3,13 +3,14 @@
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
 """TwistGlobal. The recovery tests use the default settings; the others, which check
 bookkeeping and not accuracy, use two harmonics to skip the search."""
+import math
 import warnings
 
 import numpy as np
 import pytest
 import torch
 
-from twist import TwistGlobal, TwistTS
+from twist import TwistGlobal, TwistTS, panel
 
 torch.set_num_threads(1)
 FAST = dict(harmonics=2)
@@ -39,16 +40,14 @@ def _long(t, Y, n):
 
 
 def test_one_series_is_twistts():
-    """K = 1: delta is absorbed by b (unpenalised), alpha_1 b is the TwistTS head, the scale is
-    TwistTS's standard deviation, and both find the same optimum. Not identical: the tiny ridge
-    is on b and alpha instead of on the head, the heads come from alternating least squares
-    (to a relative 1e-10), and the global model starts from its own search (no restarts).
-    harmonics=2 in both."""
+    """K = 1: b + delta is the TwistTS head, the scale is TwistTS's standard deviation, and both
+    find the same optimum. Not identical: the tiny ridge is on b instead of on the head (and
+    delta has its penalty lambda), and the global model starts from its own starts (no
+    restarts). harmonics=2 in both."""
     t, Y, scale = _panel(1, 48, seed=0)
     ts = TwistTS(harmonics=2).fit(t[:48], Y[0, :48])
     gl = TwistGlobal(harmonics=2).fit(t[:48], Y[0, :48], np.zeros(48))
     assert gl.scale_[0] == pytest.approx(ts.y_sd_, rel=1e-12)
-    assert gl.alpha_[0] == pytest.approx(1.0)
     th = t[48:]
     assert np.max(np.abs(gl.predict(th, np.zeros(24)) - ts.predict(th))) < 1e-4 * scale[0]
     assert gl.get_params()["d"] == pytest.approx(ts.get_params()["d"], rel=1e-4)
@@ -79,31 +78,46 @@ def test_short_series_of_one_shape_get_the_shape_better_than_series_alone():
     assert np.mean(shape["gl"]) < np.mean(shape["ts"])
 
 
-@pytest.mark.xfail(strict=True, reason="the training objective (lambda = 1) prefers series 3 "
-                   "inverted: 0.3754 against 0.3817 with its lag; see verification/global_plan.md")
-def test_lags_are_recovered_as_shifts():
-    """Known failure since 0.22.0 (verification/global_plan.md, "Changes after results"): at
-    the training lambda of 1 the deviation delta is cheap, so series 3 can turn over (alpha
-    -0.77) about 4 hours off its lag, and that fit has the lower objective (0.3754 against
-    0.3817 at its lag). The restarts of 0.21 never reached it (all series started at one
-    shift); the starts and the grid of 0.22 do. Trained at lambda = 10^1.5 (the middle of the
-    GCV grid in logit(w)) it passes: left to a decision on the training lambda."""
+def _shape_error(gl, t, Y, scale, mean, lags, n=48):
+    """Per series: variance over the holdout of (forecast - true mean) / scale, for TwistGlobal
+    and for TwistTS fitted to the series alone."""
+    th, out = t[n:], {"gl": [], "ts": []}
+    for i in range(len(Y)):
+        truth = mean[i] + scale[i] * _shape(th, lags[i])
+        for name, p in (("gl", gl.predict(th, np.full(len(th), i))),
+                        ("ts", TwistTS().fit(t[:n], Y[i, :n]).predict(th))):
+            out[name].append(np.var((p - truth) / scale[i]))
+    return {k: np.array(v) for k, v in out.items()}
+
+
+def test_lags_are_recovered_as_shifts(monkeypatch):
+    """Four series of one shape with lags 0, 5, 11 and 17 hours, two cycles each. The shift of
+    a series is identified only through the common head: at small lambda its own deviation
+    delta_i can rotate the head and stand in for the shift, which costs nothing in forecasts.
+    So (1) the default fit (lambda by GCV) forecasts the shape better than TwistTS on each
+    series alone, and (2) the pooled fit (lambda = inf, the GCV grid reduced to that end, so
+    every series has the common head b) recovers the lags as shifts, to within an hour."""
     lags = np.array([0.0, 5.0, 11.0, 17.0])
-    t, Y, _ = _panel(4, 48, seed=2, lags=lags)
+    t, Y, scale = _panel(4, 48, seed=2, lags=lags)
+    mean = np.random.default_rng(2).uniform(10, 100, 4)         # the draws of _panel
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
         gl = TwistGlobal().fit(*_long(t, Y, 48))
-    t0 = gl.get_params()["t0"][:, 0]
+        err = _shape_error(gl, t, Y, scale, mean, lags)
+        assert np.mean(err["gl"]) < np.mean(err["ts"]), err
+        monkeypatch.setattr(panel, "LAMBDAS", np.array([np.inf]))
+        pooled = TwistGlobal().fit(*_long(t, Y, 48))
+    assert math.isinf(pooled.lambda_) and np.all(pooled.delta_ == 0)
+    t0 = pooled.get_params()["t0"][:, 0]
     found = np.remainder((t0 - t0[0]) - (lags - lags[0]) + 12, 24) - 12
     assert np.all(np.abs(found) < 1.0), found
-    assert np.all(gl.alpha_ > 0.8)
 
 
 def test_many_lagged_series_get_their_shifts():
-    """20 series of one shape with lags U(0, 24), two cycles each: every series has its shape
-    the right way up (alpha > 0) and its lag found to within an hour. Before the grid of the
-    shifts (verification/global_plan.md, "Changes after results"), some series kept the
-    inverted shape (alpha < 0) about half a cycle off."""
+    """20 series of one shape with lags U(0, 24), two cycles each: every series has its lag
+    found to within an hour. Before the grid of the shifts (verification/global_plan.md,
+    "Changes after results"), some series kept the inverted shape (then alpha < 0) about half
+    a cycle off."""
     lags = np.random.default_rng(8).uniform(0, 24, 20)
     t, Y, _ = _panel(20, 48, seed=8, lags=lags)
     with warnings.catch_warnings():
@@ -112,13 +126,11 @@ def test_many_lagged_series_get_their_shifts():
     t0 = gl.get_params()["t0"][:, 0]
     gap = np.remainder(t0 - lags, 24)
     found = np.remainder(gap - gap[0] + 12, 24) - 12
-    assert np.all(gl.alpha_ > 0), gl.alpha_
     assert np.all(np.abs(found) < 1.0), found
 
 
 def test_the_grid_turns_an_inverted_series_back():
-    """A series moved by half a cycle after the fit (where its head turns over, alpha < 0) is
-    moved back by the grid of the shifts, the shared shape held; the others stay."""
+    """A series moved by half a cycle after the fit (where its shape is inverted) is moved back by the grid of the shifts, the shared shape held; the others stay."""
     lags = np.array([0.0, 5.0, 11.0, 17.0])
     t, Y, _ = _panel(4, 48, seed=2, lags=lags)
     with warnings.catch_warnings():
@@ -132,11 +144,14 @@ def test_the_grid_turns_an_inverted_series_back():
     assert torch.all(gap.abs() <= 1.0 / 48), gap
 
 
-def test_a_series_without_seasonality_gets_alpha_near_zero():
-    """Near 0 means within three standard errors of 0: with noise alone, alpha is the noise
-    projected on W_i b, with sd 1 / |W_i b| on the standardised scale (about 0.155 here), and
-    the series' own shift lets it pick the best phase. (A fixed bound of 0.2 failed at 0.204,
-    1.3 standard errors; see verification/global_plan.md, "Implementation decisions".)"""
+def test_a_series_without_seasonality_gets_a_smaller_seasonal_part():
+    """Five seasonal series and one of noise alone. Without a free amplitude alpha_i (dropped in
+    0.23.0), the non-seasonal series can flatten its seasonal part only through delta_i, against
+    one lambda shared by all series. Required: its seasonal part (root mean square of
+    W_i (b + delta_i) over its sample, standardised scale) is smaller than that of every seasonal
+    series. Near-flat (below half of theirs) held on 5 of seeds 3 to 12 only (ratio to their
+    median 0.28 to 0.82, median 0.49; 0.22.0 with alpha: 0.25 to 0.70, median 0.31); see
+    verification/global_plan.md, "Changes after results"."""
     seasonal = np.array([True] * 5 + [False])
     t, Y, _ = _panel(6, 48, seed=3, seasonal=seasonal)
     T, y, S = _long(t, Y, 48)
@@ -144,9 +159,8 @@ def test_a_series_without_seasonality_gets_alpha_near_zero():
         warnings.simplefilter("ignore", UserWarning)
         gl = TwistGlobal().fit(T, y, S)
     W = gl._waves({"t": torch.tensor(T, dtype=torch.float64), "series": torch.as_tensor(S)}).numpy()
-    se = 1.0 / np.linalg.norm(W[S == 5] @ gl.b_)
-    assert abs(gl.alpha_[-1]) < 3 * se, (gl.alpha_, se)
-    assert np.all(gl.alpha_[:-1] > 0.8), gl.alpha_
+    amp = np.array([np.sqrt(np.mean((W[S == i] @ (gl.b_ + gl.delta_[i])) ** 2)) for i in range(6)])
+    assert amp[-1] < amp[:-1].min(), amp
     assert gl.diagnostics_["kappa"].shape == (6,) and np.all(gl.diagnostics_["edf"] > 0)
 
 

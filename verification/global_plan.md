@@ -293,6 +293,49 @@ Where "Simulation" is silent or had to be made precise:
   of fewer restarts and steps (no longer used). `TwistTS` is unchanged (bit-identical
   forecasts on 15 seeded fits: three seeds, five settings).
 
+* **Linear head, no alpha** (version 0.23.0, a decision of the user before the check below).
+  *Change.* The head is z_i(t) = c0_i + W_i(t) (b + delta_i), penalty lambda sum_i |delta_i|^2
+  and the tiny ridge on b (weight N). alpha_i is gone: with the shift t0_i, the three were
+  redundant (a shift rotates each sine-cosine pair; delta rotates and scales), which left
+  shifts unidentified at small lambda, allowed the shape inverted (alpha < 0), needed ALS
+  with the alpha/b scale balancing, and made GCV conditional on alpha. Given the phases the
+  head is one linear ridge problem, solved in closed form through the Schur complement of the
+  blocks (c0_i, delta_i) for b (checked against a direct solve of the stacked problem: b to
+  4e-11 at lambda = 0, 1e-15 elsewhere; the edf equals the trace of the stacked hat matrix).
+  This supersedes, under "Implementation decisions", the ridge on alpha and its balancing, the
+  ALS, the S - 1 added to GCV's edf (now the trace alone) and kappa, now sum_j n_j / n_i
+  (I_g = sum_j W_j' W_j). The grid of the shifts at the starts fits c0_i alone against b.
+  Training lambda 1, the starts, the grid, the GCV grid: as in 0.22.0. `TwistTS` is untouched
+  (no file it uses changed).
+  *Tests.* `test_lags_are_recovered_as_shifts` (seed 2, lags 0, 5, 11, 17) is no longer an
+  expected failure and is rewritten for what the model defines: the default fit (GCV chose
+  lambda = 10) forecasts the shape better than TwistTS (variance of forecast less true mean
+  over the holdout, per scale, mean over the series: 0.023 against 0.062) and the pooled fit
+  (GCV grid reduced to lambda = inf) recovers the lags to 0.51 hours (the default fit also, to
+  0.88 hours, not asserted). The alpha test is replaced: a non-seasonal series among five
+  seasonal ones must get a seasonal part (rms of W_i (b + delta_i) over its sample) smaller
+  than every seasonal series'. On the test's seed 3 the ratio to the seasonal series' median
+  is 0.48. Over seeds 3 to 12: 0.28 to 0.82, median 0.49, below 0.5 on 5 of 10 (0.22.0, alpha_i
+  b + delta_i: 0.25 to 0.70, median 0.31). So "near-flat" in the sense of below half was not
+  met reliably and is not what the test asserts: with one lambda for all series (chosen 3 to 30
+  here), the series is pulled part of the way to b; alpha used to turn the shape off on its own.
+  *Fresh-seed check against 0.22.0* (`verification/global_head_check.py`, results
+  `verification/results/global_head_check*.json`; the sets of the 0.22.0 check: reps 100 to
+  104 of scenarios 1 to 5 with K = 10, n = 48, reps 100 to 102 of scenario 4 with K = 50,
+  n = 48; 28 sets, 400 series; both versions run at the same time, one process each, after
+  a warm-up fit; nothing changed after seeing them). RMSE 0.23 / 0.22, geometric mean with 95%
+  bootstrap over sets: all 0.998 [0.991, 1.004]; scenario 1 0.997 [0.994, 1.000]; 2 0.997
+  [0.978, 1.017]; 3 1.013 [0.999, 1.026] (its seasonal series 1.007, the non-seasonal ones
+  1.018); 4 (K = 10) 1.007 [0.998, 1.021]; 5 0.976 [0.947, 1.001]; 4 (K = 50) 0.998 [0.994,
+  1.002]. Chosen w (0.23 against 0.22): scenario 2 lower (0.5 on 4 of 5 sets against 0.5 to
+  0.91), scenario 3 lower (0.76 to 0.91 against 0.97 to 1), the others about the same (0.91 to
+  1). Seconds per fit (mean over sets): K = 10 1.29 to 1.93 -> 0.64 to 0.68; K = 50 2.06 ->
+  1.04. Worst series, ratio 1.32 (scenario 4, K = 10, rep 102, series 4; RMSE against the
+  oracle 1.82 -> 2.94): its shift is the same in both (0.7 hours apart); GCV chose lambda 3.2
+  against 10, so its head is more its own. Then 1.17, 1.14 (scenario 3, a non-seasonal
+  series), 1.14, 1.11; best 0.61 and 0.70 (scenario 5). So the cost of dropping alpha is about
+  1% in the seasonal/non-seasonal mix, as expected, and nothing overall.
+
 ## Results
 
 `verification/global_sim.py` (version 0.21.0), 360 tasks, 13 workers, 18 minutes (pilot cell

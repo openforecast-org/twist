@@ -129,18 +129,24 @@ Many series that share the time unit and the periods, in long form: `fit(t, y, s
 `predict(t, series)`. Series may differ in length and start, and have gaps; missing `y` are
 dropped. For series i,
 
-    y_i(t) = l_i(t) + s_i * (c0_i + W_i(t) b_i),      b_i = alpha_i * b + delta_i.
+    y_i(t) = l_i(t) + s_i * (c0_i + W_i(t) (b + delta_i)).
 
 * **Per series:** the level l_i (lowess, the span rule of `TwistTS`, smoothed again after the
   fit), the scale s_i (standard deviation of y_i - l_i, so that no series weighs more for its
-  units), clock shifts t0_i (one per period), the intercept c0_i, a free amplitude alpha_i
-  of the common head (near 0 for a series without the cycle) and a deviation delta_i.
+  units), clock shifts t0_i (one per period), the intercept c0_i and a deviation delta_i
+  from the common head. There is no amplitude per series (before 0.23.0, b_i = alpha_i b +
+  delta_i): with the shift, alpha_i and delta_i were redundant (a shift rotates each sine and
+  cosine pair, delta can rotate and scale), which left shifts unidentified at small lambda and
+  allowed the common shape inverted (alpha_i < 0). A series without the cycle flattens its
+  seasonal part through delta_i alone, against the lambda shared by all series.
 * **Shared:** the multipliers, the warp exponents and the common head b. W_i(t) holds the sines
   and cosines of the phases at the series' own clocks.
 * **Heads.** Given the phases, the heads minimise the pooled sum of squared errors of
-  z_i = (y_i - l_i) / s_i plus lambda * sum_i |delta_i|^2 (and the tiny `ridge` on b and alpha),
-  by alternating least squares: (b, c0_i, delta_i) given alpha, then (c0_i, alpha_i, delta_i)
-  given b.
+  z_i = (y_i - l_i) / s_i plus lambda * sum_i |delta_i|^2 (and the tiny `ridge` on b): one
+  linear ridge problem, solved in closed form through the Schur complement of the per-series
+  blocks (c0_i, delta_i) for b. lambda = inf gives delta = 0 (b common, c0_i per series);
+  lambda = 0 gives a head of its own to every series. A shift is identified through the common
+  head only: at small lambda delta_i can stand in for it (harmless for forecasts).
 * **Training.** The shifts and exponents are trained by L-BFGS on this loss divided by N, the
   heads solved again at every evaluation (variable projection); no Adam steps:
   1. every series is aligned by the phase of its own first harmonic of each clock (least
@@ -150,14 +156,13 @@ dropped. For series i,
      `TwistTS`), the warps at d = 1 (k = 1/2 for "tan");
   3. in every start the shift of every series (one clock at a time) is chosen on a grid of 48
      points over the period, the shared shape (warps, multipliers, common head b) held and the
-     series fitted by c0_i and alpha_i alone; then 20 iterations of L-BFGS;
+     series fitted by c0_i alone; then 20 iterations of L-BFGS;
   4. the best `n_finish` (2) starts by the objective are trained: L-BFGS, then the grid again,
-     now with the series' whole head (c0_i, alpha_i, delta_i) at the current lambda, and
+     now with the series' whole head (c0_i, delta_i) at the current lambda, and
      L-BFGS again while the grid moves a series (at most 3 trainings); the best is kept.
   A series moves on the grid only to a point that lowers its loss and lies more than one grid
-  step away. Without the grid, a series can stay in the local optimum where alpha_i < 0 and
-  its shift is about half a cycle off (the inverted shape): at d = 1 that fit is as good as the
-  right one, and once the warp grows it is a separate minimum. With `lbfgs=False` the
+  step away. Without the grid, a series could stay in a local optimum with its shift about
+  half a cycle off (the inverted shape, then alpha_i < 0). With `lbfgs=False` the
   trainings are `n_steps` Adam steps; `n_restarts`, `screen_steps`, `lr` and `optimizer` are
   not used.
 * **lambda** by generalised cross-validation given the trained phases (training runs at
@@ -165,16 +170,17 @@ dropped. For series i,
   grid is even in
   log(lambda) = logit(w), where w = lambda / (1 + lambda) is the weight of the penalty in
   (1 - w) loss + w penalty: 19 values 10^-3 ... 10^6 and both ends, w = 0 (lambda = 0, a head
-  for every series) and w = 1 (delta = 0, the common head times alpha, solved without delta).
+  for every series) and w = 1 (delta = 0, the common head, solved without delta).
   `diagnostics_["weight"]` gives the chosen w.
 * **harmonics="auto"**: the growth rule of `TwistTS`, one term for all series at a time,
   chosen and stopped by the rolling-origin error pooled over the standardised series.
 * **transform="log"** fits log y and forecasts exp of it (no bias correction).
 * **Diagnostics** (after the fit, not used in it): `diagnostics_["lambda"]`, `["gcv"]`, the
   per-series effective degrees of freedom of the head `["edf"]`, and
-  `["kappa"]` = tr(I_g) / tr(I_i), how many times more data inform the common head than the
-  series alone.
-* With one series it is `TwistTS` up to the placement of the tiny ridge and the ALS tolerance.
+  `["kappa"]` = tr(I_g) / tr(I_i) with I_i = W_i' W_i and I_g = sum_j I_j, how many times more
+  data inform the common head than the series alone (sum_j n_j / n_i).
+* With one series it is `TwistTS` up to the placement of the tiny ridge (on b, and lambda on
+  delta, instead of on the head).
 
 The decisions where the design was silent are in `verification/global_plan.md`
 ("Implementation decisions").
