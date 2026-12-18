@@ -6,3 +6,4 @@ __pycache__/
 examples/*.png
 experiments/**/*.png
 verification/**/*.png
+/claimset/
