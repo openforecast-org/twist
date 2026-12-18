@@ -9,7 +9,7 @@ import math
 
 import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
-from scipy.optimize import minimize_scalar
+from scipy.optimize import minimize, minimize_scalar
 from scipy.sparse import csr_matrix
 
 LEVELS = (None, "lowess", "supsmu", "whittaker", "ma", "diff")
@@ -186,6 +186,207 @@ def whittaker(t, y, lam=None, periods=()):
     return times, whittaker_solve(w, inv_gap, lam, w * mean), float(lam)
 
 
+# ------------------------------------------------------------ Whittaker with a trend
+TRENDS = (None, "drift", "theta", "local")
+LOCAL_GRID = 7                     # points per axis of the coarse grid of trend="local"
+
+
+def _drift_column(times, w):
+    """The time in usual steps from the first time (the cumulative gaps of the penalty),
+    less its weighted mean: the fixed effect of the drift."""
+    step = float(np.median(np.diff(times))) if len(times) > 1 else 1.0
+    tau = (times - times[0]) / step
+    return tau - w @ tau / max(w.sum(), 1e-300)
+
+
+def _gls(w, R, solve):
+    """G = R' M R with M = W - W A^-1 W, solve(B) = A^-1 B (A the smoother's matrix, W on the
+    levels): the moments of the fixed effects with the level integrated out."""
+    WR = w[:, None] * R
+    return R.T @ WR - WR.T @ solve(WR)
+
+
+def _profile(G):
+    """(S without the squares within times, log|F' M F|) from G = [y F]' M [y F]."""
+    S, logdet = G[0, 0], 0.0
+    if G.shape[0] > 1:
+        L = np.linalg.cholesky(G[1:, 1:])
+        u = np.linalg.solve(L, G[1:, 0])
+        S, logdet = S - u @ u, 2 * np.log(np.diag(L)).sum()
+    return S, logdet
+
+
+def _llt_band(w, gap, lam1, lam2):
+    """The matrix A = H' W H + P of the local linear trend model in the upper banded form of
+    scipy (two bands above the diagonal), the states interleaved as (l_1, b_1, l_2, b_2, ...):
+    P/sigma^2 the precision of the disturbances eta_t = l_t - l_{t-1} - g_t b_{t-1} (variance
+    sigma^2 g_t / lam1) and zeta_t = b_t - b_{t-1} (variance sigma^2 g_t / lam2), g_t the gap in
+    usual steps; W the observations per time on the levels."""
+    n = len(w)
+    D, off1, off2 = np.zeros(2 * n), np.zeros(2 * n - 1), np.zeros(2 * n - 2)
+    D[0::2] = w
+    if n > 1:
+        a, c, k = lam1 / gap, lam2 / gap, 2 * np.arange(n - 1)   # k: l_{t-1}; k + 1: b_{t-1}
+        np.add.at(D, k, a)
+        np.add.at(D, k + 1, a * gap ** 2 + c)
+        np.add.at(D, k + 2, a)
+        np.add.at(D, k + 3, c)
+        off1[k] += a * gap
+        off1[k + 1] -= a * gap
+        off2[k] -= a
+        off2[k + 1] -= c
+    ab = np.zeros((3, 2 * n))
+    ab[0, 2:], ab[1, 1:], ab[2] = off2, off1, D
+    return ab
+
+
+def _llt_factor(w, gap, lam1, lam2):
+    """(Cholesky factor, solve(B) = the level rows of A^-1 H' B for B at the levels)."""
+    c = cholesky_banded(_llt_band(w, gap, lam1, lam2))
+
+    def solve(B):
+        full = np.zeros((2 * len(w),) + B.shape[1:])
+        full[0::2] = B
+        return cho_solve_banded((c, False), full)
+    return c, solve
+
+
+def llt_criterion(log_lam1, log_lam2, w, gap, mean, within, Z):
+    """-2 log restricted likelihood of the local linear trend model with fixed effects Z, up to
+    the constant of reml_criterion, sigma^2 profiled out: (N - 2 - k) log(S / (N - 2 - k)) +
+    log|A| + log|Z' M Z| - (n - 1)(log lam1 + log lam2) + sum_t log g_t. The first level and
+    slope are diffuse (flat). The last term makes it comparable with reml_criterion of the drift
+    model (Z and the drift column), which is its limit as lam2 goes to infinity."""
+    lam1, lam2 = math.exp(log_lam1), math.exp(log_lam2)
+    c, solve = _llt_factor(w, gap, lam1, lam2)
+    R = np.column_stack([mean, Z])
+    G = _gls(w, R, lambda B: solve(B)[0::2])
+    N, n, k = w.sum(), len(w), Z.shape[1]
+    S, logdet = _profile(G)
+    S += within
+    return ((N - 2 - k) * math.log(max(S, 1e-300) / (N - 2 - k)) + 2 * np.log(c[2]).sum() + logdet
+            - (n - 1) * (log_lam1 + log_lam2) + np.log(gap).sum())
+
+
+def _centred(w, mean, within):
+    """mean less its weighted mean where observed; None if y is constant."""
+    centre = w @ mean / w.sum()
+    if within + w @ (mean - centre) ** 2 <= 1e-24 * max(1.0, w @ mean ** 2):
+        return None
+    return np.where(w > 0, mean - centre, 0.0)
+
+
+def reml_local(w, gap, mean, within, Z, tau):
+    """(lam1, lam2) of the local linear trend model by REML. A coarse grid of LOCAL_GRID x
+    LOCAL_GRID points over (log lam1, log lam2) in LAMBDA_BOUNDS^2, and the boundary lam2 =
+    infinity (no slope changes: the local level model with drift, reml_criterion with the drift
+    column) at the same lam1; then a bounded Nelder-Mead from the best interior point within its
+    neighbouring grid cells, and Brent's search over lam1 on the boundary from its best point;
+    the better of the two. Fewer than four observed times, too few observations or a constant
+    y: (upper bound, infinity), a straight line."""
+    lo, hi = (math.log(b) for b in LAMBDA_BOUNDS)
+    k = Z.shape[1]
+    centred = _centred(w, mean, within) if (w > 0).sum() >= 4 and w.sum() - 3 - k >= 1 else None
+    if centred is None:
+        return LAMBDA_BOUNDS[1], math.inf
+    F = np.column_stack([Z, tau])
+    inner = lambda x: llt_criterion(x[0], x[1], w, gap, centred, within, Z)  # noqa: E731
+    edge = lambda x: reml_criterion(x, w, 1 / gap, centred, within, F)  # noqa: E731
+    grid = np.linspace(lo, hi, LOCAL_GRID)
+    values = np.array([[inner((a, b)) for b in grid] for a in grid])
+    edges = np.array([edge(a) for a in grid])
+    i, j = np.unravel_index(np.argmin(values), values.shape)
+    h = grid[1] - grid[0]
+    box = [(max(grid[i] - h, lo), min(grid[i] + h, hi)), (max(grid[j] - h, lo), min(grid[j] + h, hi))]
+    best = minimize(inner, [grid[i], grid[j]], method="Nelder-Mead", bounds=box,
+                    options={"xatol": 1e-3, "fatol": 1e-6, "maxfev": 80})
+    x2, f2 = (best.x, best.fun) if best.fun < values[i, j] else ((grid[i], grid[j]), values[i, j])
+    e = int(np.argmin(edges))
+    line = minimize_scalar(edge, bounds=(grid[max(e - 1, 0)], grid[min(e + 1, LOCAL_GRID - 1)]),
+                           method="bounded", options={"xatol": 1e-4})
+    x1, f1 = (line.x, line.fun) if line.fun < edges[e] else (grid[e], edges[e])
+    if f1 <= f2:
+        return math.exp(x1), math.inf
+    return math.exp(x2[0]), math.exp(x2[1])
+
+
+def _drift_level(w, inv_gap, mean, lam, Z, tau):
+    """(level, drift per usual step) of the local level model with drift and fixed effects Z:
+    the GLS coefficients of [Z, tau], the smoother of y less them, plus the drift line."""
+    c = cholesky_banded(_band(w, inv_gap, lam))
+    solve = lambda B: cho_solve_banded((c, False), B)  # noqa: E731
+    F = np.column_stack([Z, tau])
+    G = _gls(w, np.column_stack([mean, F]), solve)
+    b = np.linalg.solve(G[1:, 1:], G[1:, 0])
+    rest = mean - F @ b
+    return solve(w * rest) + tau * b[-1], float(b[-1])
+
+
+def _llt_level(w, gap, mean, lam1, lam2, Z):
+    """(level, last slope per usual step) of the local linear trend model with fixed effects Z:
+    the GLS coefficients of Z, then the state smoother of y less them."""
+    _, solve = _llt_factor(w, gap, lam1, lam2)
+    if Z.shape[1]:
+        G = _gls(w, np.column_stack([mean, Z]), lambda B: solve(B)[0::2])
+        mean = mean - Z @ np.linalg.solve(G[1:, 1:], G[1:, 0])
+    x = solve(w * mean)
+    return x[0::2], float(x[-1])
+
+
+def whittaker_trend(t, y, trend, lam=None, periods=()):
+    """(times, level, record) of the Whittaker level with a trend, at the sorted distinct times.
+    trend "drift" and "theta": the local level model with drift (the time a fixed effect beside
+    the harmonics, its GLS coefficient the drift); "local": the local linear trend model (Harvey
+    1989), the states (level, slope) smoothed in one banded solve. lam: lambda (drift, theta) or
+    (lam1, lam2) (local; lam2 = inf is the drift model), None for REML with the harmonics of the
+    periods as fixed effects. record: lambda (lam1), lambda2 (local), trend, and slope, the
+    slope per unit of t that the forecasts carry from the last level: the drift, half of it
+    (theta) or the smoothed slope at the last time (local). Linear in y for fixed lambdas."""
+    if trend not in TRENDS[1:]:
+        raise ValueError("trend must be None, 'drift', 'theta' or 'local'")
+    times, w, mean, within = _counts(t, y)
+    step = float(np.median(np.diff(times))) if len(times) > 1 else 1.0
+    inv_gap = _inverse_gaps(times)
+    Z = seasonal_columns(times, w, periods) if len(periods) else np.zeros((len(times), 0))
+    tau = _drift_column(times, w)
+    if trend == "local":
+        lam1, lam2 = reml_local(w, 1 / inv_gap, mean, within, Z, tau) if lam is None else map(float, lam)
+    else:
+        lam1, lam2 = (reml_lambda(w, inv_gap, mean, within, np.column_stack([Z, tau]))
+                      if lam is None else float(lam)), math.inf
+    record = {"lambda": float(lam1), "trend": trend}
+    if trend == "local":
+        record["lambda2"] = float(lam2)
+    if (w > 0).sum() < 2:                                 # no slope can be told
+        level = np.full(len(times), w @ mean / max(w.sum(), 1e-300))
+        return times, level, {**record, "slope": 0.0}
+    if math.isinf(lam2):
+        level, slope = _drift_level(w, inv_gap, mean, lam1, Z, tau)
+    else:
+        level, slope = _llt_level(w, 1 / inv_gap, mean, lam1, lam2, Z)
+    record["slope"] = slope / step * (0.5 if trend == "theta" else 1.0)
+    return times, level, record
+
+
+def fit_level(t, y, trend=None, lam=None, periods=()):
+    """(times, level, record) of level="whittaker": record holds lambda, and with a trend also
+    trend, lambda2 (local) and slope (per unit of t, for the forecasts)."""
+    if trend is None:
+        times, level, lam = whittaker(t, y, lam, periods)
+        return times, level, {"lambda": lam}
+    return whittaker_trend(t, y, trend, lam, periods)
+
+
+def extend(t, times, values, slope=0.0):
+    """The level at t: interpolated inside the sample, flat before it, and after it the last
+    level plus slope * (t - last time)."""
+    t = np.asarray(t, dtype=float)
+    out = np.interp(t, times, values)
+    if slope:
+        out = out + slope * np.maximum(t - times[-1], 0.0)
+    return out
+
+
 def ma_matrix(n, m):
     """Sparse n x n matrix of the centred moving average of m observations (2 x m for even m,
     as in classical decomposition). Where it is not available, the mean of the first or of the
@@ -241,10 +442,13 @@ def lowess_matrices(times, span):
     return A, B
 
 
-def smoother(method, t, span, lam=None):
+def smoother(method, t, span, lam=None, trend=None):
     """A function that gives the level of a vector, or of every column of a matrix, at the
     sorted distinct times, and these times with the place of every t among them. With
-    "whittaker", lam (a number) is lambda; with "ma", span is the period."""
+    "whittaker", lam (a number) is lambda; with "ma", span is the period. With "whittaker" and a
+    trend, lam is lambda (drift, theta) or (lam1, lam2) (local), and the function has an
+    attribute slope: the slope per unit of t that the forecasts carry, of a vector or of every
+    column (whittaker_trend without fixed effects). Linear in Z."""
     times, i = np.unique(t, return_inverse=True)
     mean = csr_matrix((1 / np.bincount(i)[i], (i, np.arange(len(t)))), (len(times), len(t)))
     if method == "lowess":
@@ -258,6 +462,8 @@ def smoother(method, t, span, lam=None):
     if method == "whittaker":
         if lam is None:
             raise ValueError("the Whittaker smoother as a matrix needs lambda")
+        if trend is not None:
+            return trend_smoother(t, lam, trend), times, i
         w, inv_gap = np.bincount(i).astype(float), _inverse_gaps(times)
         if len(times) == 1:
             return (lambda Z: mean @ Z), times, i
@@ -269,6 +475,46 @@ def smoother(method, t, span, lam=None):
             return smooth(method, t, Z, span)[1]
         return np.column_stack([smooth(method, t, z, span)[1] for z in Z.T]) if Z.shape[1] else np.zeros((len(times), 0))
     return level, times, i
+
+
+def trend_smoother(t, lam, trend):
+    """The linear map of smoother("whittaker", t, None, lam, trend): the level at the sorted
+    distinct times of a vector or of the columns of a matrix, and its slope (attribute)."""
+    if trend not in TRENDS[1:]:
+        raise ValueError("trend must be None, 'drift', 'theta' or 'local'")
+    times, i = np.unique(t, return_inverse=True)
+    w = np.bincount(i).astype(float)
+    sums = csr_matrix((np.ones(len(t)), (i, np.arange(len(t)))), (len(times), len(t)))
+    n = len(times)
+    step = float(np.median(np.diff(times))) if n > 1 else 1.0
+    share = (0.5 if trend == "theta" else 1.0) / step
+    lam1, lam2 = (tuple(map(float, lam)) if trend == "local" else (float(lam), math.inf))
+    if n < 2:
+        level = lambda Z: (sums @ Z) / w[:, None] if np.ndim(Z) > 1 else (sums @ Z) / w  # noqa: E731
+        level.slope = lambda Z: np.zeros(np.shape(Z)[1:])  # noqa: E731
+        return level
+    inv_gap = _inverse_gaps(times)
+    if math.isinf(lam2):                       # drift: level = s - g (u - tau), s = A^-1 W m
+        tau = _drift_column(times, w)
+        c = cholesky_banded(_band(w, inv_gap, lam1))
+        u = cho_solve_banded((c, False), w * tau)
+        q = (w * tau) @ (tau - u)
+
+        def parts(Z):
+            m = sums @ Z
+            s = cho_solve_banded((c, False), m)
+            g = (w * tau) @ (m / (w[:, None] if m.ndim > 1 else w) - s) / q
+            return s, g
+
+        def level(Z):
+            s, g = parts(Z)
+            return s - np.multiply.outer(u - tau, g)
+        level.slope = lambda Z: parts(Z)[1] * share
+        return level
+    _, solve = _llt_factor(w, 1 / inv_gap, lam1, lam2)
+    level = lambda Z: solve(sums @ Z)[0::2]  # noqa: E731
+    level.slope = lambda Z: solve(sums @ Z)[-1] * share
+    return level
 
 
 def neighbours(t):

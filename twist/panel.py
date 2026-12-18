@@ -28,7 +28,7 @@ from torch import nn
 
 from .base import _TwistBase
 from .layers import DTYPE, TWO_PI
-from .level import smooth
+from .level import TRENDS, extend, fit_level, smooth
 from .search import STARTS, choose_terms_pooled
 from .ts import TAN_START_K, WARPS, SeasonalNet, build_multipliers, default_span, start_shifts
 
@@ -157,6 +157,9 @@ class TwistGlobal(_TwistBase):
     span : float or None
         The smoother's window in time units; None: from the longest period and the series' own
         sampling, as in TwistTS. Not used by whittaker.
+    trend : None (the default), 'drift', 'theta' or 'local'
+        Only with level='whittaker', as in TwistTS: forecasts of every series follow its own
+        drift (full or half) or last slope, level_[i]["slope"].
     transform : None (the default) or 'log'
         'log' fits log y (every observed y must be positive) and forecasts exp of it, without
         a bias correction.
@@ -176,7 +179,7 @@ class TwistGlobal(_TwistBase):
     """
 
     def __init__(self, periods=(24,), harmonics="auto", cross_terms=(), warp="power",
-                 level="lowess", span=None, transform=None, **train_kw):
+                 level="lowess", span=None, transform=None, trend=None, **train_kw):
         super().__init__(**train_kw)
         if self.alias_penalty:
             raise ValueError("alias_penalty is not available in TwistGlobal")
@@ -184,6 +187,11 @@ class TwistGlobal(_TwistBase):
             raise ValueError("level must be None, 'lowess', 'supsmu', 'whittaker' or 'ma'")
         if span is not None and not span > 0:
             raise ValueError("span must be positive")
+        if trend not in TRENDS:
+            raise ValueError("trend must be None, 'drift', 'theta' or 'local'")
+        if trend is not None and level != "whittaker":
+            raise ValueError("trend is only available with level='whittaker'")
+        self.trend = trend
         if transform not in (None, "log"):
             raise ValueError("transform must be None or 'log'")
         if warp not in WARPS:
@@ -361,7 +369,7 @@ class TwistGlobal(_TwistBase):
         if self.auto:
             terms, record = choose_terms_pooled(
                 self, [(t[r], y[r], sd) for r, sd in zip(rows, self.scale_)],
-                lambda tt, zz: self._smooth(tt, zz)[2])
+                lambda tt, zz: self._smooth(tt, zz)[2:])
             if record["mse"] is None:
                 warnings.warn("harmonics='auto' needs a series with more than three of the longest "
                               "cycles: one harmonic per cycle is used", stacklevel=2)
@@ -408,8 +416,10 @@ class TwistGlobal(_TwistBase):
         self.level_ = [] if self.level is not None else None
         for i, r in enumerate(rows):
             if self.level is not None:
-                times, values, level[r] = self._smooth(t[r], y[r] - self.scale_[i] * z_fit[r])
+                times, values, level[r], slope = self._smooth(t[r], y[r] - self.scale_[i] * z_fit[r])
                 self.level_.append({"method": self.level, "t": times, "values": values})
+                if self.trend is not None:
+                    self.level_[-1].update(trend=self.trend, slope=slope)
         prep["y"] = torch.tensor((y - level) / self.scale_[s], dtype=DTYPE)
         heads = self._heads(W, prep, self.lambda_)
         self._set_coef_from_std(self._pack(heads))
@@ -431,12 +441,16 @@ class TwistGlobal(_TwistBase):
             return torch.cat([torch.sin(g), torch.cos(g)], dim=1)
 
     def _smooth(self, t, z):
-        """(times, level at the times, level at t) of one series; zeros without a level."""
+        """(times, level at the times, level at t, slope of its forecasts) of one series; zeros
+        without a level."""
         if self.level is None:
-            return None, None, np.zeros(len(z))
+            return None, None, np.zeros(len(z)), 0.0
+        if self.trend is not None:
+            times, values, record = fit_level(t, z, self.trend, periods=self.periods)
+            return times, values, np.interp(t, times, values), record["slope"]
         span = default_span(self.level, self.periods, t) if self.span is None else self.span
         times, values = smooth(self.level, t, z, span, periods=self.periods)
-        return times, values, np.interp(t, times, values)
+        return times, values, np.interp(t, times, values), 0.0
 
     def _gcv(self, prep):
         """GCV(lambda) = N RSS / (N - edf)^2 over LAMBDAS, the heads solved given the phases;
@@ -476,7 +490,8 @@ class TwistGlobal(_TwistBase):
         if self.level_ is not None:
             for i in np.unique(s):
                 at = s == i
-                out[at] += np.interp(t[at], self.level_[i]["t"], self.level_[i]["values"])
+                lv = self.level_[i]
+                out[at] += extend(t[at], lv["t"], lv["values"], lv.get("slope", 0.0))
         return np.exp(out) if self.transform == "log" else out
 
     def get_params(self):

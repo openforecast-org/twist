@@ -226,3 +226,76 @@ to whittaker with 95% bootstrap intervals over series, read by the same rule.
 for constant and slow random walk (the GLS drift is near 0), theta better than drift on short
 series, drift better on long trending ones; local best for the slope break, worst on short
 series without a trend (spurious slopes); local the slowest (2-D search).
+
+### Implementation decisions (second experiment)
+
+Written before the experiment was run, after the code and its tests (`tests/test_level_trends.py`).
+
+1. **The local linear trend is the model of Harvey, not the penalty in l alone (departure from
+   the plan's wording).** The plan writes the penalty lambda_1 sum (Delta l)^2 + lambda_2 sum
+   (Delta^2 l)^2 on the levels. That is not the smoother of the local linear trend model
+   (l_t = l_{t-1} + b_{t-1} + eta_t, b_t = b_{t-1} + zeta_t): there Delta^2 l_t = zeta_{t-1} +
+   eta_t - eta_{t-1}, an MA(1), whose precision in l is not banded; and the penalty's own
+   extension beyond the sample is a damped slope (lambda_1 pulls the slope to 0), not the last
+   slope. The test asked for (equality with the Kalman smoother of the local linear trend) and
+   the forecast rule (last slope) are those of the model, so the model is implemented: the states
+   interleaved as (l_1, b_1, ..., l_n, b_n), the penalty lambda_1 sum (l_t - l_{t-1} - g_t
+   b_{t-1})^2 / g_t + lambda_2 sum (b_t - b_{t-1})^2 / g_t (lambda_1 = var(noise) / var(eta),
+   lambda_2 = var(noise) / var(zeta) per usual step), which is pentadiagonal in these states:
+   one banded Cholesky solve, as the plan intends. l_1 and b_1 are diffuse (flat).
+2. **The last slope** of the forecasts is the smoothed slope state at the last time, b_T (per
+   usual step, divided by the step for a slope per unit of t), which is the Kalman forecast
+   l_T + h b_T. The plan's l_T - l_{T-1} is b_{T-1} + eta_T: it adds the last level shock to the
+   slope; the model's forecast does not.
+3. **Gaps** (irregular times, all-NaN times): g_t is the gap in usual steps (as decision 1 of the
+   first experiment); the transition is l_t = l_{t-1} + g_t b_{t-1} + eta_t with both
+   disturbance variances proportional to g_t. For regular times this is Harvey's model exactly;
+   for gaps it is a simple discretisation (not the exact one of the continuous-time model, which
+   would correlate eta and zeta and add g^3 / 3 to the level variance). The NumPy Kalman reference
+   in the tests uses the same transition.
+4. **Drift and theta.** The fixed effects are the harmonics of the first experiment (decision 5)
+   and the time in usual steps from the first time (the cumulative gaps, centred); lambda by
+   REML of this model (the same 25-point grid and Brent's search); the level in the sample is
+   the Whittaker smoother of y less the fitted harmonics and drift line, plus the line. This is
+   the Kalman smoother of the local level model with drift (the slope a constant state with a
+   flat prior; checked in the tests). theta: the same lambda and level in the sample; its
+   forecasts carry half the GLS drift. Fewer than three observed times: lambda 1e8 (a line);
+   fewer than two: slope 0.
+5. **REML of the local linear trend.** -2 log restricted likelihood (N - 2 - k) log(S / (N - 2 - k))
+   + log|A| + log|Z' M Z| - (n - 1)(log lambda_1 + log lambda_2) + sum log g_t, with the constant
+   chosen so that it is continuous with the criterion of the drift model, its limit as lambda_2
+   goes to infinity (checked in the tests; both differ from the de Jong diffuse likelihood of the
+   augmented Kalman filter by the same constant). Search: a 7 x 7 grid over (log lambda_1, log
+   lambda_2) in [1e-4, 1e8]^2, and the boundary lambda_2 = infinity (the drift model, exactly) at
+   the same 7 values of lambda_1; then Nelder-Mead within the neighbouring cells of the best
+   interior grid point (xatol 1e-3, fatol 1e-6, at most 80 evaluations) and Brent over lambda_1
+   on the boundary around its best point; the lower of the two is kept. **The boundary models:**
+   lambda_2 = infinity: no slope changes, the local level model with drift (trend "drift");
+   lambda_1 = 1e8 (upper bound): practically no level shocks, the smooth trend model (integrated
+   random walk; the level a cubic-spline-like curve); both: a straight line plus the harmonics;
+   lambda_1 or lambda_2 = 1e-4: the level or the slope follows the data almost freely. Fewer than
+   four observed times, N - 3 - k < 1 or a constant y: (1e8, infinity), a straight line.
+6. **Outside the sample.** After the last time the level is the last level plus slope * (t -
+   t_last), the slope per unit of t (`level_["slope"]`; half the drift for theta); before the
+   first time it stays flat (no back-casting rule is asked for); between times, linear
+   interpolation as before. The same extension is used by `refit_head`, the harmonic search
+   (every rolling origin's forecasts carry the slope of its own level) and TwistGlobal (per
+   series).
+7. **Features.** As decision 6 of the first experiment: lambda (or both lambdas, lambda_2 possibly
+   infinite) of the fit of the cycles, held fixed, and the plain smoother without harmonics,
+   here with the drift column (drift, theta) or the slope states (local): level and slope are
+   both linear in y (`smoother(..., trend=...)`, with a `slope` attribute), and the forecasts at
+   the rolling origins carry the slope.
+8. **trend=None** is the code of 0.24.0, untouched: fits with lowess, ma and whittaker are
+   bit-identical (checked on TwistTS with and without features and on TwistGlobal).
+9. **Experiment details.** `verification/level_trends.py`, which imports the data of settings 1-5
+   from `verification/level_methods.py` (cells 0-14, the same seeds (c, r)). Setting 6 (cells
+   15-17): the break time is a whole number drawn uniformly from n/2, ..., n - 1 by the generator
+   seeded (c, r), then the level rises by 0.03 per step through the horizon. TwistTS seed = r;
+   the same y for every method. Seconds: CPU time in a single-threaded worker, as before (warm-up
+   first); "level alone" is one call of `fit_level` (whittaker, with the period) or `smooth`.
+   Bootstrap: 2000 resamples, one generator seeded 0 drawn in the order cells x methods x
+   (lowess, whittaker). Ratios to whittaker are reported for the three new methods (ratios to
+   lowess for all). Ten worst series of each new method: by its RMSSE ratio to whittaker.
+   Overall table: the mean over the 18 cells of the cell means, the cell medians and the mean
+   seconds. The level RMSE is recorded per fit but not summarised (not a measure of this plan).

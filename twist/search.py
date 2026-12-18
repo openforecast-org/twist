@@ -57,7 +57,8 @@ def _head(X, y, share, ridge):
 
 
 class Path:
-    """Growing models on one sample. level(z): the level of z.
+    """Growing models on one sample. level(z): the level of z at the times, or (that level, the
+    slope that its forecasts carry); a level alone is flat in forecasts.
 
     All terms repeat with the cycles, so observations at the same position in every cycle are
     replaced by their mean with their share as its weight. The least squares solution is the
@@ -65,7 +66,8 @@ class Path:
     are changes, and so are the waves; level is not used."""
 
     def __init__(self, t, y, model, level, plain, theta=None):
-        self.raw, self.level, self.plain, self.end = y, level, plain, np.argmax(t)
+        self.raw, self.plain, self.end = y, plain, np.argmax(t)
+        self.level = lambda z: (lambda out: out if isinstance(out, tuple) else (out, 0.0))(level(z))
         self.m = np.array(model.periods)
         self.C, self.last = len(self.m), t[[self.end]]
         u, self.diff = _positions(t, self.m), model.level == "diff"
@@ -73,7 +75,7 @@ class Path:
             now, before = neighbours(t)
             u, y = np.hstack([u[now], u[before]]), y[now] - y[before]
         else:
-            y = y - level(y)
+            y = y - level(y)[0]
         self.u, self.row, count = np.unique(u, axis=0, return_inverse=True, return_counts=True)
         self.row = self.row.ravel()
         self.count, self.share = count, count / len(y)
@@ -169,9 +171,9 @@ class Path:
         c0, c = _head(X, self.y, self.share, self.ridge)
         if self.diff:
             return self.raw[self.end] + (new - last) @ c
-        level = self.level(self.raw - c0 - (X @ c)[self.row])
+        level, slope = self.level(self.raw - c0 - (X @ c)[self.row])
         c0, c = _head(X, self.means(self.raw - level), self.share, self.ridge)
-        return level[self.end] + c0 + new @ c
+        return level[self.end] + slope * (t - self.last) + c0 + new @ c
 
 
 def origins(model, t):
@@ -190,7 +192,7 @@ def origins(model, t):
 
 def choose_terms(model, t, y, level_of):
     """(the path at the chosen size on the whole sample, record). level_of(t, z): the level of z
-    at the times t."""
+    at the times t and the slope of its forecasts."""
     def new(rows, plain, before):
         return Path(t[rows], y[rows], model, lambda z: level_of(t[rows], z), plain,
                     None if before is None else before.theta)

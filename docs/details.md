@@ -256,6 +256,36 @@ The decisions where the design was silent are in `verification/global_plan.md`
   the smoother must be one linear map, so lambda is that of the fit of the cycles, held fixed, and
   the plain smoother (no harmonics; the cycles are fitted there) is used. `span` is not used.
   `level_["lambda"]` records it. Kitagawa and Gersch (1996), Harvey (1989).
+* **Whittaker level with a trend** (`trend=` with `level="whittaker"`; `twist/level.py`,
+  `whittaker_trend`). `trend="drift"`: the local level model with drift,
+  `l_j = l_{j-1} + g_j d + eta_j`. With `l_j = d tau_j + r_j`, `tau_j = (tau_j - tau_1) / step`
+  the time in usual steps and `r` a random walk, the drift is one more fixed effect beside the
+  harmonics: lambda by the REML above with the columns `[Z, tau]` (k + 1 of them), `(bhat, dhat)`
+  by GLS, the level `A^-1 W (ybar - Z bhat - tau dhat) + tau dhat`. Forecasts: the last level plus
+  `dhat (t - t_n) / step`. `trend="theta"`: the same fit and level, forecasts with `dhat / 2`
+  (the Theta method is exponential smoothing with half the OLS slope as drift; Hyndman and
+  Billah 2003). `trend="local"`: the local linear trend model `l_j = l_{j-1} + g_j b_{j-1} + eta_j`,
+  `b_j = b_{j-1} + zeta_j`, `var(eta_j) = s2 g_j / lambda1`, `var(zeta_j) = s2 g_j / lambda2`, `l_1`, `b_1`
+  diffuse. With the states interleaved, `x = (l_1, b_1, ..., l_n, b_n)`, the posterior mean minimises
+  `sum w_j (ybar_j - l_j)^2 + lambda1 sum (l_j - l_{j-1} - g_j b_{j-1})^2 / g_j + lambda2 sum (b_j - b_{j-1})^2 / g_j`,
+  whose matrix `A = H' W H + P` (H picks the levels) has two bands above the diagonal: one banded
+  Cholesky solve gives the Kalman smoother of the model (the penalty `lambda1 sum (Delta l)^2 +
+  lambda2 sum (Delta^2 l)^2` on the levels alone is not this model: under it `Delta^2 l` is an
+  MA(1), not banded). Forecasts: the last level plus the smoothed last slope `b_n (t - t_n) / step`,
+  the Kalman forecast. REML as above with `N - 2 - k`, `log|A|` from the banded factor and
+  `- sum log(lambda1 / g_j) - sum log(lambda2 / g_j)` from the prior (`- (n - 1) log lambda` and the
+  gap terms dropped for the drift model): the two criteria then join, the drift model being the
+  limit lambda2 -> infinity. The search: a 7 x 7 grid of (log lambda1, log lambda2) over [1e-4, 1e8]^2
+  and the drift model (lambda2 = infinity, exactly) at the same lambda1, then Nelder-Mead within
+  the neighbouring grid cells and Brent on the boundary; the lower criterion wins. At lambda1 = 1e8
+  the model is practically the smooth trend (integrated random walk), and with lambda2 = infinity
+  as well a straight line. `level_["slope"]` holds the forecast slope per unit of t,
+  `level_["lambda2"]` lambda2. For gaps the disturbance variances are proportional to the gap (a
+  simple discretisation). The level and slope are linear in y for fixed lambdas: with features
+  the lambdas of the fit of the cycles are held and the plain smoother (with the drift column or
+  the slope states, without harmonics) is used. Before the first time the level is flat.
+  `tests/test_level_trends.py` checks both against a Kalman filter and disturbance smoother with de
+  Jong's (1991) augmented diffuse start. Details and the comparison in `verification/level_plan.md`.
 * **Moving average level** (`level="ma"`). The centred moving average of one period on the means
   at the sorted distinct times, by index: 2 x m for even m (weights 1/(2m), 1/m, ..., 1/(2m)),
   m terms for odd m, m the longest period (or `span`) in usual steps; at each end the mean of the

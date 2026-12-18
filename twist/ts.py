@@ -15,7 +15,7 @@ from .base import _TwistBase
 from .features import EPS, RIDGE, Joint, choose_number
 from .growth import Units
 from .layers import DTYPE, TWO_PI, angles, design
-from .level import LEVELS, last_before, neighbours, smooth, stl_window, whittaker
+from .level import LEVELS, TRENDS, extend, fit_level, last_before, neighbours, smooth, stl_window
 from .search import choose_terms
 
 
@@ -226,6 +226,14 @@ class TwistTS(_TwistBase):
         period, as the trend window of R's stl(s.window="periodic") for lowess (the next odd
         number of observations from 1.5 periods), and one period for supsmu and ma. Not used
         by whittaker.
+    trend : None (the default), 'drift', 'theta' or 'local'
+        Only with level='whittaker': None is the local level model, flat in forecasts.
+        'drift': the local level model with drift (the time a fixed effect, its GLS coefficient
+        the drift), forecasts the last level plus the drift times the time ahead; 'theta': the
+        same level, forecasts with half the drift; 'local': the local linear trend model
+        (lambda and lambda2 by REML over two dimensions), forecasts the last level plus the
+        smoothed slope at the last time. level_["slope"]: the slope (per unit of t) of the
+        forecasts. See docs/details.md.
     Training parameters (ridge, lr, n_steps, clip, n_restarts, seed, lambda_exponent,
     alias_penalty, fix_exponents, lbfgs, lbfgs_iter) are as for twist.Twist. There is no
     stage 1 here: the exponents and shifts are the only trained parameters (the head is
@@ -234,7 +242,7 @@ class TwistTS(_TwistBase):
 
     def __init__(self, periods=(24,), harmonics="auto", cross_terms=(), off_grid=False,
                  shift_units="period", warp="power", screen_steps=200, n_finish=2,
-                 level="lowess", span=None, **train_kw):
+                 level="lowess", span=None, trend=None, **train_kw):
         super().__init__(screen_steps=screen_steps, n_finish=n_finish, **train_kw)
         if level not in LEVELS:
             raise ValueError("level must be None, 'lowess', 'supsmu', 'whittaker', 'ma' or 'diff'")
@@ -242,7 +250,11 @@ class TwistTS(_TwistBase):
             raise ValueError("span must be positive")
         if span is not None and level == "whittaker":
             raise ValueError("span is not used with level='whittaker': its lambda is estimated")
-        self.level, self.span = level, span
+        if trend not in TRENDS:
+            raise ValueError("trend must be None, 'drift', 'theta' or 'local'")
+        if trend is not None and level != "whittaker":
+            raise ValueError("trend is only available with level='whittaker'")
+        self.level, self.span, self.trend = level, span, trend
         self.periods = [float(p) for p in periods]
         self.auto = isinstance(harmonics, str)
         if self.auto and harmonics != "auto":
@@ -331,12 +343,18 @@ class TwistTS(_TwistBase):
 
     def _lambda(self):
         """lambda of the Whittaker level in the features: that of the fit of the cycles, held
-        fixed (the estimator of Robinson and Speckman needs one linear smoother)."""
-        return self.level_["lambda"] if self.level == "whittaker" else None
+        fixed (the estimator of Robinson and Speckman needs one linear smoother); (lambda,
+        lambda2) with trend='local'."""
+        if self.level != "whittaker":
+            return None
+        if self.trend == "local":
+            return self.level_["lambda"], self.level_["lambda2"]
+        return self.level_["lambda"]
 
     def _fit_features(self, t, y, X, start):
         def joint(number=0, theta=None):
-            j = Joint(t, y, X, self._waves(t), self.ridge, self.level, self._span_of(t, y), self._lambda())
+            j = Joint(t, y, X, self._waves(t), self.ridge, self.level, self._span_of(t, y), self._lambda(),
+                      self.trend)
             if theta is not None:
                 j.units.theta = theta
                 j.units.train()
@@ -344,7 +362,7 @@ class TwistTS(_TwistBase):
                 j.units.grow()
             return j
         mse = choose_number(t, y, X, self._waves(t), self.ridge, self.level, self._span_of, max(self.periods),
-                            self._lambda())
+                            self._lambda(), self.trend)
         number = int(np.argmin(mse))
         j = joint(number)
         if number:          # the cycles without the features could imitate them: once more without them
@@ -367,7 +385,11 @@ class TwistTS(_TwistBase):
         else:
             self.level_ = {"method": self.level, "span": float(j.span), "t": j.times, "values": j.smooth(rest)}
             if j.lam is not None:
-                self.level_["lambda"] = float(j.lam)
+                self.level_["lambda"] = float(j.lam[0] if self.trend == "local" else j.lam)
+            if self.trend is not None:
+                self.level_.update(trend=self.trend, slope=float(j.slope(rest)))
+                if self.trend == "local":
+                    self.level_["lambda2"] = float(j.lam[1])
         rest = j.units.change(rest)                             # for differences without the drift
         self.diagnostics_["mse"] = float(np.mean((rest - (0.0 if j.span else c0)) ** 2))
         self.diagnostics_.setdefault("search", {})["features"] = mse
@@ -400,9 +422,10 @@ class TwistTS(_TwistBase):
     def _fit_auto(self, t, y):
         def level_of(t, z):
             if self.level in (None, "diff"):
-                return np.zeros(len(z))
+                return np.zeros(len(z)), 0.0
             span = self._default_span(t, z) if self.span is None else self.span
-            return np.interp(t, *self._smooth(t, z, span)[:2])
+            times, values, record = self._smooth(t, z, span)
+            return np.interp(t, times, values), record.get("slope", 0.0)
         path, record = choose_terms(self, t, y, level_of)
         if record["mse"] is None:
             warnings.warn("harmonics='auto' needs more than three of the longest cycles: one harmonic "
@@ -457,22 +480,22 @@ class TwistTS(_TwistBase):
 
     def _smooth(self, t, z, span):
         """(times, level at the times, what to record): lambda by REML with 'whittaker', the
-        harmonics of the periods as fixed effects."""
+        harmonics of the periods as fixed effects; with a trend also its slope."""
         if self.level == "whittaker":
-            times, values, lam = whittaker(t, z, periods=self.periods)
-            return times, values, {"lambda": lam}
+            return fit_level(t, z, self.trend, periods=self.periods)
         return (*smooth(self.level, t, z, span), {})
 
     def _add_level(self, t, fitted):
-        """The level at t plus the network. The level is flat outside the sample; with
-        differences it is y less the network at the observation before t."""
+        """The level at t plus the network. The level is flat outside the sample (after it, it
+        follows level_["slope"] with a trend); with differences it is y less the network at the
+        observation before t."""
         level = self.level_
         if level is None:
             return fitted
         t = np.asarray(t, dtype=float).ravel()
         if level["method"] == "diff":
             return last_before(t, level["t"], level["values"]) + fitted
-        return np.interp(t, level["t"], level["values"]) + fitted
+        return extend(t, level["t"], level["values"], level.get("slope", 0.0)) + fitted
 
     def _less_level(self, t, y):
         level = self.level_
@@ -480,8 +503,8 @@ class TwistTS(_TwistBase):
             return y
         if level["method"] == "diff":
             raise ValueError("refit_head is not available with level='diff'")
-        return np.asarray(y, dtype=float).ravel() - np.interp(np.asarray(t, dtype=float).ravel(),
-                                                              level["t"], level["values"])
+        return np.asarray(y, dtype=float).ravel() - extend(np.asarray(t, dtype=float).ravel(),
+                                                           level["t"], level["values"], level.get("slope", 0.0))
 
     def _level_params(self):
         return {} if self.level_ is None else {"level": dict(self.level_)}
@@ -489,6 +512,7 @@ class TwistTS(_TwistBase):
     def _set_level(self, params):
         self.level_ = params.get("level")
         self.level = None if self.level_ is None else self.level_["method"]
+        self.trend = None if self.level_ is None else self.level_.get("trend")
 
     def predict(self, t, X=None):
         """X : the features at the times t, if the model was fitted with features."""

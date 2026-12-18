@@ -120,7 +120,9 @@ Both models have the same methods:
 
 A sum of sinusoids moves around a constant, so a level that wanders, such as a random
 walk, needs its own term. `level` adds one to `TwistTS`. The level never enters the phases,
-and forecasts keep its last value: there is no trend.
+and forecasts keep its last value: there is no trend. The exception is `level="whittaker"` with
+`trend="drift"`, `"theta"` or `"local"`, whose forecasts follow the drift, half of it, or the
+last slope (see `docs/details.md`).
 
 | `level` | What it does | When |
 |---|---|---|
