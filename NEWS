@@ -4,7 +4,7 @@ twist v0.27.0 (Release date: unreleased)
 Changes:
 * `TwistGlobal()`: `smoother="rw"` is now accepted. As in `TwistTS`, the network is fitted to the changes y(t) - y(t-1) = drift + g(t) - g(t-1) between observations one time step apart, here within every series only (never across series): the scale of a series is the standard deviation of its changes, the starts, the grid of the shifts, the rounds and the GCV choice of lambda work on the changes, the drift c0_i is estimated and then left out (`c0_` is 0), and the ridge on b weighs every unit by its mean power in the pooled changes (as `ridge_head` does with pairs). Forecasts start from each series' last observation; in-sample, the first observation of a series has no fitted value (NaN). Every series needs three changes one step apart. With `transform="log"` the changes are those of log y. `harmonics="auto"` searches on y without a level, as `TwistTS` does with "rw".
 * `panel.solve_heads()` and `panel.head_edf()` take the ridge weights `power` (default None: 1). Fits with the other smoothers are bit-identical to 0.26.0.
-* Tests: `TwistGlobal(smoother="rw")` is accepted (`tests/test_level_trends.py` no longer expects it to be rejected); with one series matches `TwistTS(smoother="rw")` (the tolerances of the existing one-series test); a random-walk panel with series of different lengths and gaps; missing values; log transform.
+* Tests: `TwistGlobal(smoother="rw")` is accepted (`tests/test_level_trends.py` no longer expects it to be rejected); with one series it matches `TwistTS(smoother="rw")` (the tolerances of the existing one-series test); a random-walk panel with series of different lengths and gaps; missing values; log transform.
 
 twist v0.26.0 (Release date: unreleased)
 =======
