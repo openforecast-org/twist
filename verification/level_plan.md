@@ -129,3 +129,65 @@ Written before the experiment was run, after the code and its tests (and one smo
 ## Changes after results
 
 (none yet)
+
+## Results
+
+Run on 0.24.0 (commit 0d2da5c), 750 series, 3000 fits, 12 single-threaded workers;
+`verification/results/level_methods.md` and `.json` (per-fit rows in `level_methods_runs.jsonl`).
+The expectations above are compared as written; the whittaker level is that of the
+implementation decisions (harmonics as fixed effects in REML, decision 5).
+
+RMSSE, geometric mean ratio to lowess [95% bootstrap] (n = 48 / 96 / 240):
+
+| level | ma | supsmu | whittaker |
+|---|---|---|---|
+| constant | 0.89 / 0.96 / 0.95, better at all n | 1.04 / 1.02 / 1.00, worse at 48, 96 | 0.89 / 0.95 / 0.93, better at all n |
+| slow rw | 0.91 better / 0.98 / 0.99 | 1.05 worse / 1.01 / 1.00 | 0.91 better / 0.97 better / 0.99 |
+| fast rw | 1.08 / 1.01 / 1.06, no difference | 1.00 / 1.02 worse / 1.02 worse | 1.02 / 0.97 / 0.97, no difference |
+| trend | 1.04 / 1.12 / 1.13, worse at all n | 1.08 worse / 1.01 / 0.98 better | 0.97 better / 1.02 / 1.03 worse |
+| shift | 1.30 worse / 1.11 worse / 0.98 | 1.02 worse / 1.02 worse / 1.01 | 0.95 better [0.909, 1.000] / 0.97 / 0.98 |
+
+* **Constant and slow random walk, short series: whittaker better than lowess — confirmed.**
+  RMSSE 0.886 [0.850, 0.923] (constant, n = 48) and 0.908 [0.881, 0.936] (slow, n = 48);
+  also better for the constant level at n = 240 (0.933) and the slow walk at n = 96 (0.966);
+  no difference for the slow walk at n = 240. The level itself is far better for a constant
+  (level RMSE ratio 0.53 / 0.27 / 0.25: REML mostly picks the flat level, lambda 1e8) and
+  better for the slow walk (0.84 / 0.88 / 0.94). Origin error: 0.18 against 0.46 (constant,
+  n = 48).
+* **Fast random walk: about equal — confirmed for the forecasts** (no difference at any n,
+  ratios 1.02 / 0.97 / 0.97). Not expected: the level is clearly better with whittaker (level
+  RMSE ratio 0.92 / 0.78 / 0.70; origin error 0.58 against 0.93 at n = 96), since lowess's
+  1.5-period window lags a fast walk. The better origin does not show in the forecasts because
+  the walk moves by 0.3 x sqrt(24) = 1.5 over the horizon. Eight of the ten worst whittaker
+  series are of this kind (whittaker on the true level at the origin, lowess lagging, the walk
+  then moving towards lowess's level).
+* **Shift: whittaker worse than lowess — not confirmed.** RMSSE 0.952 [0.909, 1.000] at n = 48
+  (better, at the edge), no difference at 96 and 240; level RMSE better at every n (0.87 /
+  0.87 / 0.92). The expected failure occurs in single series: a step a few observations before
+  the end is smoothed over (flat level, worst series 10), and a small lambda after an early step
+  can overshoot (worst series 2).
+* **Trend: all methods poor in forecasts, whittaker lagging at the origin — partly confirmed.**
+  The forecasts of every method miss the rise over the horizon (flat level), but RMSSE is not
+  much worse than for a constant level (0.81-0.93 for lowess), since the rise of 0.48 over the
+  horizon is about one noise sd. Whittaker's origin error is lower than lowess's at n = 48 and 96
+  (0.35 / 0.32 against 0.39 / 0.34) and higher at 240 (0.31 against 0.28); RMSSE better at 48
+  (0.968), no difference at 96, worse at 240 (1.030 [1.014, 1.048]); level RMSE worse at 96 and
+  240 (1.06, 1.09). REML takes the trend for a random walk with lambda about 29.
+* **Moving average: low variance, lags at the end — confirmed.** Lowest origin error for the
+  constant and slow levels (0.17-0.30 against 0.33-0.49 for lowess), and RMSSE better for the
+  constant level at every n and the slow walk at n = 48; worst origin error for the fast walk
+  (1.1), the trend (0.44-0.47) and an early shift (2.1 at n = 48); RMSSE worse for the trend at
+  every n (up to 1.13) and the shift at n = 48 and 96 (1.30, 1.11).
+* **Speed: whittaker slower than lowess by its search, within a small factor — confirmed for
+  the fit, not for the level alone.** The level alone takes 5-12 ms against 0.2 ms for lowess
+  (28-53 times, median per cell: 25 points of the grid plus Brent, each a banded Cholesky with
+  23 harmonic columns). The whole fit and forecast takes 0.9-1.2 times as long at n = 48 and
+  1.4-2.0 times at n = 96 and 240 (median 1.0-1.3 s against 0.6-0.7 s), most of it in the
+  harmonic search, which smooths at every step.
+* supsmu (benchmark): never better than lowess in level RMSE, mostly worse or no difference in
+  RMSSE (better only for the trend at n = 240, 0.984).
+
+Overall: whittaker is not worse than lowess in RMSSE in 14 of the 15 cells (better in 7), worse
+in one (trend, n = 240, 3%); its level is better in 12 cells. The moving average is
+better on stable levels and clearly worse on trends and shifts. No default is changed here;
+whether whittaker becomes the default and whether "ma" stays are left to a decision.
