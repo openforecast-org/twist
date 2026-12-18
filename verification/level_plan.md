@@ -191,3 +191,38 @@ Overall: whittaker is not worse than lowess in RMSSE in 14 of the 15 cells (bett
 in one (trend, n = 240, 3%); its level is better in 12 cells. The moving average is
 better on stable levels and clearly worse on trends and shifts. No default is changed here;
 whether whittaker becomes the default and whether "ma" stays are left to a decision.
+
+## Second experiment: trends (written 2026-12-18, before code or results)
+
+**Methods added** (all with lambda by REML as before, the harmonics as fixed effects):
+
+* `whittaker` with `trend="drift"`: the local level model with drift. The time t is one more
+  fixed effect beside the harmonics; the drift is its GLS coefficient (estimated with lambda in
+  the same REML fit). The level in the sample is the smoother of y less the harmonics and the
+  drift line, plus that line. Outside the sample the level is its value at the last time plus
+  drift * (t - t_last).
+* `trend="theta"`: the same fit; the forecast carries half the drift (the Theta method is
+  simple exponential smoothing with drift equal to half the OLS slope; Hyndman and Billah 2003;
+  Assimakopoulos and Nikolopoulos 2000). Here half the GLS drift.
+* `trend="local"`: the local linear trend model, penalty lambda_1 sum (Delta l)^2 +
+  lambda_2 sum (Delta^2 l)^2 (gaps scaled as for the first penalty), one pentadiagonal solve;
+  (lambda_1, lambda_2) by REML over a 2-D search. Outside the sample: the level at the last
+  time plus the last slope (l_T - l_{T-1}, per usual step) times the steps ahead.
+* `trend=None` is the Whittaker level of the first experiment. `trend` applies only to
+  `level="whittaker"`.
+
+**Data:** the five level settings of the first experiment plus 6. *slope break*: slope 0 up to
+a time drawn uniformly in the second half of the sample, then 0.03 per step (the trend
+continues over the horizon). Same lengths, 50 series per cell, same seeds for settings 1 to 5.
+
+**Methods compared:** lowess, ma, supsmu, whittaker, whittaker+drift, whittaker+theta,
+whittaker+local (7 methods, 6 x 3 cells).
+
+**Measures and summary:** per cell and method: mean and median RMSSE, mean seconds of the
+whole TwistTS fit and forecast and of the level alone; geometric mean RMSSE ratio to lowess and
+to whittaker with 95% bootstrap intervals over series, read by the same rule.
+
+**Expectations:** drift and theta better than whittaker for trend and slope break, about equal
+for constant and slow random walk (the GLS drift is near 0), theta better than drift on short
+series, drift better on long trending ones; local best for the slope break, worst on short
+series without a trend (spurious slopes); local the slowest (2-D search).
