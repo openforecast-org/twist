@@ -385,3 +385,29 @@ by the root mean square of the in-sample one-step naive errors y(t) - y(t - 1), 
 observed values one step apart (so gaps and missing values drop pairs, never bridge them).
 Mean and median over all series of a cell (K series times 10 replications). The decision rule
 of the plan (geometric mean ratio with bootstrap interval) is reported as before.
+
+### Results of the rerun (0.23.0)
+
+Tables: verification/results/global_sim.md (RMSE ratios, verdicts by the plan's rule, times)
+and verification/results/global_rmsse.md (mean and median RMSSE). Against the expectations
+written before the first run:
+
+* *Same shape (1), lags (4), starts and gaps (5):* better with K >= 10 in every cell, as
+  expected; most for short series (RMSE ratio 0.965 to 0.977 in 1 and 4, 0.924 and 0.938 in 5)
+  and little for long ones (0.978 to 0.986). With K = 2 better only in 5 (n = 48) and 4
+  (n = 240). Mean RMSSE, K = 50, n = 48: 0.815 against 0.839 (1), 0.771 against 0.798 (4),
+  0.815 against 0.871 (5).
+* *Different shapes (2):* worse for short series with K >= 10 (1.029, 1.023), no difference
+  otherwise; as expected (one warp for shapes that differ; GCV chose w = 0.5 on most sets).
+* *Seasonal and non-seasonal (3):* better with K = 50 (0.987, 0.993), no difference otherwise.
+  Dropping alpha (0.23.0) did not make this scenario worse than TwistTS.
+* *Multiplicative (6):* without a transform both models are 3.9 to 6.0 times the oracle's RMSE
+  (the level is flat outside the sample and misses the trend); the log transform is better for
+  long series (0.743 to 0.767) and worse for short ones (1.065 to 1.072). The expectation that
+  no transform loses holds for long series only.
+* *Distance to the oracle (scenarios 1 to 5):* RMSE 1.10 to 1.22 times the oracle's for short
+  series and 1.06 to 1.16 for long ones, in both models: most of what is left is not in the
+  pooled part (see "Changes after results": half of the excess was the level per series).
+* *Time:* with K = 50 TwistGlobal takes 0.31 to 0.46 of the TwistTS time for short series and
+  0.84 to 1.03 for long ones; with K = 2 it takes 5 to 8 times as long (a fixed cost of about
+  2 s per fit). On long series most of the time is the harmonic search.
