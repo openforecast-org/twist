@@ -39,14 +39,22 @@ def _long(t, Y, n):
     return np.tile(t[:n], K), Y[:, :n].ravel(), np.repeat(np.arange(K), n)
 
 
-def test_one_series_is_twistts():
-    """K = 1: b + delta is the TwistTS head, the scale is TwistTS's standard deviation, and both
-    find the same optimum. Not identical: the tiny ridge is on b instead of on the head (and
-    delta has its penalty lambda), and the global model starts from its own starts (no
-    restarts). harmonics=2 in both."""
+def _rw_panel(K, n, seed, horizon=24):
+    """_panel with a random-walk level: steps N(0, (scale / 2)^2) added up over time."""
+    t, Y, scale = _panel(K, n, seed, horizon=horizon)
+    steps = np.random.default_rng(seed + 100).normal(0, 0.5, Y.shape) * scale[:, None]
+    return t, Y + np.cumsum(steps, axis=1), scale
+
+
+@pytest.mark.parametrize("smoother", ["theta", "rw"])
+def test_one_series_is_twistts(smoother):
+    """K = 1: b + delta is the TwistTS head, the scale is TwistTS's standard deviation (of the
+    changes with 'rw'), and both find the same optimum. Not identical: the tiny ridge is on b
+    instead of on the head (and delta has its penalty lambda), and the global model starts from
+    its own starts (no restarts). harmonics=2 in both."""
     t, Y, scale = _panel(1, 48, seed=0)
-    ts = TwistTS(harmonics=2).fit(t[:48], Y[0, :48])
-    gl = TwistGlobal(harmonics=2).fit(t[:48], Y[0, :48], np.zeros(48))
+    ts = TwistTS(harmonics=2, smoother=smoother).fit(t[:48], Y[0, :48])
+    gl = TwistGlobal(harmonics=2, smoother=smoother).fit(t[:48], Y[0, :48], np.zeros(48))
     assert gl.scale_[0] == pytest.approx(ts.y_sd_, rel=1e-12)
     th = t[48:]
     assert np.max(np.abs(gl.predict(th, np.zeros(24)) - ts.predict(th))) < 1e-4 * scale[0]
@@ -164,14 +172,20 @@ def test_a_series_without_seasonality_gets_a_smaller_seasonal_part():
     assert gl.diagnostics_["kappa"].shape == (6,) and np.all(gl.diagnostics_["edf"] > 0)
 
 
+def _gaps(T, S):
+    """Rows kept: series 0 starts later, series 1 has a gap, series 2 ends earlier, 10 at random."""
+    keep = np.ones(len(T), bool)
+    keep[(S == 0) & (T < 30)] = False
+    keep[(S == 1) & (T >= 20) & (T < 40)] = False
+    keep[(S == 2) & (T >= 50)] = False
+    keep[np.random.default_rng(5).choice(len(T), 10, replace=False)] = False
+    return keep
+
+
 def test_missing_values_are_dropped_and_lengths_differ():
     t, Y, _ = _panel(3, 72, seed=4, horizon=0)
     T, y, S = _long(t, Y, 72)
-    keep = np.ones(len(y), bool)
-    keep[(S == 0) & (T < 30)] = False                       # a later start
-    keep[(S == 1) & (T >= 20) & (T < 40)] = False           # a gap
-    keep[(S == 2) & (T >= 50)] = False                      # an earlier end
-    keep[np.random.default_rng(5).choice(len(y), 10, replace=False)] = False
+    keep = _gaps(T, S)
     with_nan = np.where(keep, y, np.nan)
     a = TwistGlobal(**FAST).fit(T, with_nan, S)
     b = TwistGlobal(**FAST).fit(T[keep], y[keep], S[keep])
@@ -181,6 +195,43 @@ def test_missing_values_are_dropped_and_lengths_differ():
     labels = np.array(["a", "b", "c"])[S]                   # labels of any kind
     c = TwistGlobal(**FAST).fit(T, with_nan, labels)
     assert np.allclose(c.predict(th, labels[np.repeat([0, 72, 144], 24)]), a.predict(th, sh))
+
+
+def test_rw_panel_of_different_lengths_and_gaps():
+    """smoother='rw' on random-walk series: the forecasts start from each series' last
+    observation (no drift) and are finite; the first observation of every series has no fitted
+    value."""
+    t, Y, scale = _rw_panel(3, 72, seed=8, horizon=0)
+    T, y, S = _long(t, Y, 72)
+    keep = _gaps(T, S)
+    gl = TwistGlobal(smoother="rw", **FAST).fit(T[keep], y[keep], S[keep])
+    assert np.all(gl.c0_ == 0)
+    th, sh = np.tile(np.arange(72.0, 96.0), 3), np.repeat(np.arange(3), 24)
+    out = gl.predict(th, sh)
+    assert np.all(np.isfinite(out))
+    for i in range(3):
+        rows = keep & (S == i)
+        first, last = T[rows].min(), T[rows].max()
+        # one period after the last observation the network is where it was: the forecast is it
+        assert gl.predict([last + 24], [i])[0] == pytest.approx(y[rows][np.argmax(T[rows])], rel=1e-9)
+        assert np.isnan(gl.predict([first], [i])[0]) and np.isfinite(gl.predict([first + 1], [i])[0])
+
+
+def test_rw_missing_values_and_log():
+    """NaN rows are dropped as if absent; with transform='log' the fit is that of log y and the
+    forecasts are exp of its forecasts."""
+    t, Y, _ = _rw_panel(3, 72, seed=9, horizon=0)
+    Y = Y - Y.min() + 10                                    # positive for the log
+    T, y, S = _long(t, Y, 72)
+    keep = _gaps(T, S)
+    a = TwistGlobal(smoother="rw", **FAST).fit(T, np.where(keep, y, np.nan), S)
+    b = TwistGlobal(smoother="rw", **FAST).fit(T[keep], y[keep], S[keep])
+    th, sh = np.tile(np.arange(72.0, 96.0), 3), np.repeat(np.arange(3), 24)
+    assert np.array_equal(a.predict(th, sh), b.predict(th, sh))
+    lg = TwistGlobal(smoother="rw", transform="log", **FAST).fit(T[keep], y[keep], S[keep])
+    ln = TwistGlobal(smoother="rw", **FAST).fit(T[keep], np.log(y[keep]), S[keep])
+    out = lg.predict(th, sh)
+    assert np.all(out > 0) and np.allclose(out, np.exp(ln.predict(th, sh)), rtol=1e-12)
 
 
 def test_log_transform_and_pooled_harmonic_search():
@@ -197,7 +248,8 @@ def test_log_transform_and_pooled_harmonic_search():
 
 def test_arguments():
     t, y, s = np.arange(10.0), np.ones(10), np.zeros(10)
-    for kw in (dict(transform="sqrt"), dict(level="diff"), dict(harmonics="many"),
+    assert TwistGlobal(smoother="rw").smoother == "rw"
+    for kw in (dict(transform="sqrt"), dict(smoother="diff"), dict(harmonics="many"),
                dict(harmonics=0), dict(span=-1), dict(alias_penalty=1.0), dict(warp="cubic")):
         with pytest.raises(ValueError):
             TwistGlobal(**kw)

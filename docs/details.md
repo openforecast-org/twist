@@ -96,7 +96,7 @@ data (default 10) with random weights, and are trained by gradients with restart
   that of temperature, into the level. So `y`, the waves of the units and the waves of the cycles all
   go through the same smoother `S`, and `(I - S) y` is fitted by `(I - S) Z`; the level is
   `S (y - Z b)`. This is the estimator for partially linear models of Robinson (1988, Econometrica)
-  and Speckman (1988, JRSS B). With `"diff"`, differences take the place of `I - S`. The steps:
+  and Speckman (1988, JRSS B). With `"rw"`, differences take the place of `I - S`. The steps:
   1. Fit the cycles without the features, as above.
   2. Grow the units next to these cycles, whose warps stay fixed while their coefficients are
      solved again. The number of units has the lowest MSE over four rolling origins, a tenth of
@@ -134,7 +134,14 @@ dropped. For series i,
 * **Per series:** the level l_i (lowess, the span rule of `TwistTS`, smoothed again after the
   fit), the scale s_i (standard deviation of y_i - l_i, so that no series weighs more for its
   units), clock shifts t0_i (one per period), the intercept c0_i and a deviation delta_i
-  from the common head. There is no amplitude per series (before 0.23.0, b_i = alpha_i b +
+  from the common head. With `smoother="rw"` everything is fitted to the changes of every
+  series between its own observations one time step apart (never across series), as in
+  `TwistTS`: s_i is the standard deviation of the changes, W_i(t) - W_i(t-1) takes the place of
+  W_i(t), c0_i is the drift (estimated, then left out), the ridge on b weighs every unit by its
+  mean power in the pooled changes, and the starts, the grid of the shifts, the rounds and GCV
+  are the same on the changes. The forecasts are y_i(T_i) + s_i (W_i(T_i+h) - W_i(T_i))
+  (b + delta_i) from the series' last observation T_i; with `transform="log"`, of log y.
+  There is no amplitude per series (before 0.23.0, b_i = alpha_i b +
   delta_i): with the shift, alpha_i and delta_i were redundant (a shift rotates each sine and
   cosine pair, delta can rotate and scale), which left shifts unidentified at small lambda and
   allowed the common shape inverted (alpha_i < 0). A series without the cycle flattens its
@@ -195,14 +202,14 @@ The decisions where the design was silent are in `verification/global_plan.md`
   log-exponent (`lambda_exponent`, default 0), the layer ridges above, and an aliasing penalty
   (`alias_penalty`, in `TwistTS`). Because `y` is standardised, penalty weights do not depend on its units.
   Predictions and `diagnostics_["mse"]` are in the original units.
-* **Level** (`level`, `span`, in `TwistTS`). With `"lowess"` or `"supsmu"`, `y = level + network`, the level
+* **Smoother** (`smoother`, `span`, in `TwistTS`; the level or trend as in STL). Values: `"theta"` (default), `"drift"`, `"local"`, `"whittaker"`, `"lowess"`, `"supsmu"`, `"ma"`, `"rw"` or `None`, listed in the README. With `"lowess"` or `"supsmu"`, `y = level + network`, the level
   with a coefficient of 1: smooth `y`, fit the network to the rest, smooth `y` less the network
   and solve the head again, which was as good
   as training again. Outside the sample the level is flat. `lowess` runs without its
   robust iterations, which would take seasonal peaks for outliers. On a sine, a window of one
   cycle leaves 45% of it in the level with `lowess` and nothing with `supsmu`; 1.75 cycles leave
   2% with `lowess`, and forecast better than one cycle in the comparison.
-  With `"diff"`, the network is differenced too: `y(t) - y(t-1) = drift + g(t) - g(t-1)`, over
+  With `"rw"` (random walk, the level is the last observation), the network is differenced too: `y(t) - y(t-1) = drift + g(t) - g(t-1)`, over
   the observations one time step apart. The drift is estimated and then left out, so forecasts
   are `y(T) + g(T+h) - g(T)`. Differencing multiplies a cycle of period m by `2 sin(pi / m)`
   (0.037 for m = 168), so the ridge acts on the amplitude of the changes a
@@ -218,6 +225,79 @@ The decisions where the design was silent are in `verification/global_plan.md`
   as a share of the observations; it is the number of observations a span holds at the usual
   spacing (the median step between distinct times), so a gap in the times does not narrow it.
   Missing values of `y` (NaN) are dropped in `fit` and `refit_head`, leaving a gap.
+* **Whittaker level** (`smoother="whittaker"`, `twist/level.py`). The local level model
+  `y_i = l(t_i) + e_i`, `e ~ N(0, s2)`, `l_j - l_{j-1} ~ N(0, s2 g_j / lambda)` over the sorted
+  distinct times `tau_1 < ... < tau_n`, the gaps `g_j = (tau_j - tau_{j-1}) / step` in usual steps
+  (the median step), with a diffuse (flat) prior on `l_1`. Let `w_j` be the number of observations
+  at `tau_j` (0 if all are missing), `ybar_j` their mean, `SSW` the squares within times, `N = sum w_j`,
+  `W = diag(w)`, `D` the n-1 x n difference matrix, `G = diag(g)` and
+  `A = W + lambda D' G^-1 D` (tridiagonal). For fixed lambda the posterior mean of `l` is
+  `lhat = A^-1 W ybar`, the minimiser of `sum w_j (ybar_j - l_j)^2 + lambda sum (l_j - l_{j-1})^2 / g_j`;
+  it is the Kalman (fixed-interval) smoother of the model, one banded Cholesky solve
+  (`scipy.linalg.cholesky_banded`), no recursion over time.
+  *Restricted likelihood.* The joint density of `y` and `l` is
+  `(2 pi s2)^-(N/2) exp(-Q / (2 s2))` times `(2 pi s2 / lambda)^-((n-1)/2) prod g_j^-1/2`, with
+  `Q = SSW + sum w_j (ybar_j - l_j)^2 + lambda sum (l_j - l_{j-1})^2 / g_j`. `Q` is quadratic in `l`
+  with Hessian `2 A`; integrating `l` over R^n (the flat prior on `l_1` makes this the diffuse
+  likelihood) gives `(2 pi s2)^(n/2) |A|^-1/2 exp(-S / (2 s2))`, `S = Q(lhat)`. So, up to constants,
+  `-2 log L(lambda, s2) = (N - 1) log s2 + S / s2 + log|A| - (n - 1) log lambda`, and with
+  `s2 = S / (N - 1)` profiled out,
+  `-2 log L(lambda) = (N - 1) log(S / (N - 1)) + log|A| - (n - 1) log lambda`. `log|A|` is twice
+  the sum of the logs of the diagonal of the banded Cholesky factor. At lambda -> infinity
+  the criterion stays finite (`|A| ~ lambda^(n-1) N` times the gap terms) and the level is flat.
+  The diffuse start: `l_1` is not given a large finite variance; it is integrated with a flat
+  prior, exactly as REML integrates a fixed effect, and the result equals the exact diffuse
+  likelihood of Durbin and Koopman (2012), where the filter starts at the first observation with
+  level `y_1` and variance `s2` and this first step does not enter the likelihood, up to a constant
+  (`tests/test_level_whittaker.py` checks both, with gaps, NaN, irregular and repeated times).
+  *The cycle.* Applied to y, this model takes the cycle for the level (lambda small). So the
+  harmonics of the periods enter as fixed effects `Z b` (sines and cosines of harmonics
+  1 ... min(12, m/2) of every period m, centred, orthonormal; fewer if more than (N - 3)/2
+  columns). Integrating `b` with a flat prior too (Harville 1974) gives
+  `-2 log L(lambda) = (N - 1 - k) log(S / (N - 1 - k)) + log|A| + log|Z' M Z| - (n - 1) log lambda`,
+  `M = W - W A^-1 W`, k the columns of Z, S the minimum of Q over `l` and `b`. The level is the
+  smoother of `ybar - Z bhat`, `bhat = (Z' M Z)^-1 Z' M ybar`. lambda is chosen on a grid of 25
+  points of log lambda over [1e-4, 1e8] and refined by Brent's bounded search; fewer than three
+  observed times or a constant y give 1e8 (flat). In `TwistTS`, lambda is estimated at every
+  smoothing (of y, then of y less the network, as the window of lowess is used); with features
+  the smoother must be one linear map, so lambda is that of the fit of the cycles, held fixed, and
+  the plain smoother (no harmonics; the cycles are fitted there) is used. `span` is not used.
+  `level_["lambda"]` records it. Kitagawa and Gersch (1996), Harvey (1989).
+* **Whittaker level with a trend** (`smoother="drift"`, `"theta"`, `"local"`; `twist/level.py`,
+  `whittaker_trend`). `smoother="drift"`: the local level model with drift,
+  `l_j = l_{j-1} + g_j d + eta_j`. With `l_j = d tau_j + r_j`, `tau_j = (tau_j - tau_1) / step`
+  the time in usual steps and `r` a random walk, the drift is one more fixed effect beside the
+  harmonics: lambda by the REML above with the columns `[Z, tau]` (k + 1 of them), `(bhat, dhat)`
+  by GLS, the level `A^-1 W (ybar - Z bhat - tau dhat) + tau dhat`. Forecasts: the last level plus
+  `dhat (t - t_n) / step`. `smoother="theta"`: the same fit and level, forecasts with `dhat / 2`
+  (the Theta method is exponential smoothing with half the OLS slope as drift; Hyndman and
+  Billah 2003). `smoother="local"`: the local linear trend model `l_j = l_{j-1} + g_j b_{j-1} + eta_j`,
+  `b_j = b_{j-1} + zeta_j`, `var(eta_j) = s2 g_j / lambda1`, `var(zeta_j) = s2 g_j / lambda2`, `l_1`, `b_1`
+  diffuse. With the states interleaved, `x = (l_1, b_1, ..., l_n, b_n)`, the posterior mean minimises
+  `sum w_j (ybar_j - l_j)^2 + lambda1 sum (l_j - l_{j-1} - g_j b_{j-1})^2 / g_j + lambda2 sum (b_j - b_{j-1})^2 / g_j`,
+  whose matrix `A = H' W H + P` (H picks the levels) has two bands above the diagonal: one banded
+  Cholesky solve gives the Kalman smoother of the model (the penalty `lambda1 sum (Delta l)^2 +
+  lambda2 sum (Delta^2 l)^2` on the levels alone is not this model: under it `Delta^2 l` is an
+  MA(1), not banded). Forecasts: the last level plus the smoothed last slope `b_n (t - t_n) / step`,
+  the Kalman forecast. REML as above with `N - 2 - k`, `log|A|` from the banded factor and
+  `- sum log(lambda1 / g_j) - sum log(lambda2 / g_j)` from the prior (`- (n - 1) log lambda` and the
+  gap terms dropped for the drift model): the two criteria then join, the drift model being the
+  limit lambda2 -> infinity. The search: a 7 x 7 grid of (log lambda1, log lambda2) over [1e-4, 1e8]^2
+  and the drift model (lambda2 = infinity, exactly) at the same lambda1, then Nelder-Mead within
+  the neighbouring grid cells and Brent on the boundary; the lower criterion wins. At lambda1 = 1e8
+  the model is practically the smooth trend (integrated random walk), and with lambda2 = infinity
+  as well a straight line. `level_["slope"]` holds the forecast slope per unit of t,
+  `level_["lambda2"]` lambda2. For gaps the disturbance variances are proportional to the gap (a
+  simple discretisation). The level and slope are linear in y for fixed lambdas: with features
+  the lambdas of the fit of the cycles are held and the plain smoother (with the drift column or
+  the slope states, without harmonics) is used. Before the first time the level is flat.
+  `tests/test_level_trends.py` checks both against a Kalman filter and disturbance smoother with de
+  Jong's (1991) augmented diffuse start. Details and the comparison in `verification/level_plan.md`.
+* **Moving average level** (`smoother="ma"`). The centred moving average of one period on the means
+  at the sorted distinct times, by index: 2 x m for even m (weights 1/(2m), 1/m, ..., 1/(2m)),
+  m terms for odd m, m the longest period (or `span`) in usual steps; at each end the mean of the
+  first or last m values; with fewer than 2 floor(m/2) + 1 values, the mean. Linear in y.
+  See `verification/level_plan.md` and `verification/level_methods.py` for the comparison of the levels.
 * **Training.**
   1. Full-batch Adam with gradient clipping (`lr=0.01`, `n_steps=2000`, `clip=10`). For the
      first `stage1_fraction` (25%) of the steps, exponents and shifts are held fixed.

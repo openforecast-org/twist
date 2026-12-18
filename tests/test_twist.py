@@ -88,7 +88,7 @@ def test_seasonal_fixed_exponents_matches_harmonic_regression():
     y = (np.sin(2 * np.pi * t / 24) + 0.4 * np.cos(4 * np.pi * t / 24)
          + 0.6 * np.sin(2 * np.pi * t / 168 + 1) + 0.2 * rng.normal(size=t.size))
     terms = [(1, 0), (2, 0), (3, 0), (0, 1), (0, 2), (1, 1)]      # (n_daily, n_weekly)
-    m = TwistTS(level=None, periods=[24, 168], harmonics=[3, 2], cross_terms=[{0: 1, 1: 1}],
+    m = TwistTS(smoother=None, periods=[24, 168], harmonics=[3, 2], cross_terms=[{0: 1, 1: 1}],
                       fix_exponents=True, ridge=0.0, n_restarts=2, n_steps=200).fit(t, y)
     assert np.all(m.report()["exponents"] == 1.0)
 
@@ -126,7 +126,7 @@ def test_seasonal_recovers_warp():
     u = (t % 24) / 24
     d_true = 1.8
     y = np.sin(2 * np.pi * u ** d_true) + 0.5 * np.cos(4 * np.pi * u ** d_true) + 0.1 * rng.normal(size=t.size)
-    m = TwistTS(level=None, periods=[24], harmonics=3).fit(t, y)           # default settings
+    m = TwistTS(smoother=None, periods=[24], harmonics=3).fit(t, y)           # default settings
     rep = m.report()
     print(f"\nseasonal: d={rep['exponents']}, t0={rep['t0']}, restarts="
           f"{[np.round(r['exponents'], 3).tolist() for r in rep['diagnostics']['restarts']]}")
@@ -176,7 +176,7 @@ def test_seasonal_has_no_idle_stage():
     rng = np.random.default_rng(0)
     t = np.arange(24 * 20.0)
     y = np.sin(2 * np.pi * ((t % 24) / 24) ** 1.6) + 0.1 * rng.normal(size=t.size)
-    m = TwistTS(level=None, periods=[24], harmonics=2, n_restarts=1, n_steps=40, lbfgs=False).fit(t, y)
+    m = TwistTS(smoother=None, periods=[24], harmonics=2, n_restarts=1, n_steps=40, lbfgs=False).fit(t, y)
     assert m.diagnostics_["stage1_steps"] == 0
     assert len(m.diagnostics_["loss_path"]) == 40
     assert m.diagnostics_["loss_path"][1] != m.diagnostics_["loss_path"][0]
@@ -189,8 +189,8 @@ def test_screening_finishes_only_the_best_restarts():
     t = np.arange(24 * 20.0)
     y = np.sin(2 * np.pi * ((t % 24) / 24) ** 1.6) + 0.1 * rng.normal(size=t.size)
     kw = dict(periods=[24], harmonics=2, n_restarts=5, n_steps=60)
-    full = TwistTS(level=None, **kw, screen_steps=None).fit(t, y).diagnostics_["restarts"]
-    scr = TwistTS(level=None, **kw, screen_steps=20, n_finish=2).fit(t, y).diagnostics_["restarts"]
+    full = TwistTS(smoother=None, **kw, screen_steps=None).fit(t, y).diagnostics_["restarts"]
+    scr = TwistTS(smoother=None, **kw, screen_steps=20, n_finish=2).fit(t, y).diagnostics_["restarts"]
     best = np.argsort([min(r["loss_path"][:20]) for r in full], kind="stable")[:2]
     assert sorted(best) == [i for i, r in enumerate(scr) if r["finished"]]
     for a, b in zip(full, scr):
@@ -225,7 +225,7 @@ def test_refit_head_on_training_data_reproduces_fit(general, ridge):
         m = Twist(hidden=(6, 4), **kw).fit(X, y)
     else:
         X = t
-        m = TwistTS(level=None, periods=[24], harmonics=2, **kw).fit(X, y)
+        m = TwistTS(smoother=None, periods=[24], harmonics=2, **kw).fit(X, y)
     fitted = m.coef_.numpy().copy()
     m.refit_head(X, y)
     np.testing.assert_allclose(m.coef_.numpy(), fitted, rtol=1e-6, atol=1e-6 * y.std())
@@ -279,7 +279,7 @@ def test_rprop_keeps_parameters_within_limits(positivity):
 def test_rprop_in_the_seasonal_model_and_optimizer_names():
     t = np.arange(24 * 20.0)
     y = np.sin(2 * np.pi * (((t + 3) % 24) / 24) ** 1.6)
-    m = TwistTS(level=None, periods=[24], harmonics=1, n_restarts=10, n_steps=400, optimizer="rprop").fit(t, y)
+    m = TwistTS(smoother=None, periods=[24], harmonics=1, n_restarts=10, n_steps=400, optimizer="rprop").fit(t, y)
     assert m.diagnostics_["mse"] < 1e-8 * np.var(y)
     with pytest.raises(ValueError, match="optimizer"):
         Twist(optimizer="sgd")
@@ -298,15 +298,15 @@ def walk(n=700, seed=0):
     return t, 50 + np.cumsum(0.2 * rng.normal(size=n)) + np.sin(2 * np.pi * t / 24) + 0.2 * rng.normal(size=n)
 
 
-@pytest.mark.parametrize("level", ["lowess", "supsmu", "diff"])
+@pytest.mark.parametrize("level", ["lowess", "supsmu", "rw"])
 def test_level_helps_with_a_random_walk_and_survives_get_params(level):
     t, y = walk()
     kw = dict(periods=[24], harmonics=1, n_restarts=2, n_steps=100, screen_steps=None)
-    plain, m = (TwistTS(level=v, **kw).fit(t[:600], y[:600]) for v in (None, level))
+    plain, m = (TwistTS(smoother=v, **kw).fit(t[:600], y[:600]) for v in (None, level))
     error = lambda m: np.sqrt(np.mean((m.predict(t[600:]) - y[600:]) ** 2))  # noqa: E731
     assert error(m) < error(plain)
     inside = m.predict(t[:600])                       # the first observation has no difference
-    if level == "diff":                               # the mean of the rest is the drift, left out
+    if level == "rw":                               # the mean of the rest is the drift, left out
         rest = (y[:600] - inside)[1:]
         np.testing.assert_allclose(np.var(rest), m.diagnostics_["mse"], rtol=1e-3)
     again = TwistTS(**kw).set_params(m.get_params())
@@ -317,13 +317,13 @@ def test_level_span_and_flat_forecast():
     t, y = walk()
     kw = dict(periods=[24, 168], harmonics=1, n_restarts=1, n_steps=20)
     for level, width in (("lowess", 253), ("supsmu", 168)):
-        s = TwistTS(level=level, **kw).fit(t, y)
+        s = TwistTS(smoother=level, **kw).fit(t, y)
         assert s.level_["span"] == width
         rest = y - np.interp(t, s.level_["t"], s.level_["values"])
         assert s.diagnostics_["mse"] == pytest.approx(np.mean((y - s.predict(t)) ** 2))
         c = s.coef_.clone()                           # the head is solved for the final level
         np.testing.assert_allclose(s._refit_head_prepared(s._prep_train, rest).coef_, c, rtol=1e-8, atol=1e-10)
-        assert TwistTS(level=level, span=100, **kw).fit(t, y).level_["span"] == 100
+        assert TwistTS(smoother=level, span=100, **kw).fit(t, y).level_["span"] == 100
         ahead = np.arange(700.0, 900.0)
         network = s._predict_prepared(s._prep(ahead))
         np.testing.assert_allclose(s.predict(ahead) - network, s.level_["values"][-1])
@@ -334,7 +334,7 @@ def test_level_span_and_flat_forecast():
 def test_differences_start_from_the_last_observation_without_a_drift():
     t, y = walk()
     kw = dict(periods=[24], harmonics=2, n_restarts=1, n_steps=20)
-    m = TwistTS(level="diff", **kw).fit(t, y + 0.5 * t)
+    m = TwistTS(smoother="rw", **kw).fit(t, y + 0.5 * t)
     order = np.random.default_rng(0).permutation(100)
     ahead = np.arange(700.0, 800.0)
     f = m.predict(ahead)
@@ -344,7 +344,7 @@ def test_differences_start_from_the_last_observation_without_a_drift():
     with pytest.raises(ValueError, match="refit_head"):
         m.refit_head(t, y)
     gap = np.delete(np.arange(700), 300)              # a missing hour
-    g = TwistTS(level="diff", **kw).fit(t[gap], y[gap])
+    g = TwistTS(smoother="rw", **kw).fit(t[gap], y[gap])
     assert len(g._prep_train["y"]) == 697
     assert np.isnan(g.predict(t)).tolist() == [True] + [False] * 699
 
@@ -362,11 +362,11 @@ def test_penalties_do_not_depend_on_how_slow_a_unit_is():
 
 
 def test_level_arguments():
-    with pytest.raises(ValueError, match="level"):
-        TwistTS(level="spline")
+    with pytest.raises(ValueError, match="smoother"):
+        TwistTS(smoother="spline")
     with pytest.raises(ValueError, match="span"):
-        TwistTS(level="lowess", span=0)
-    assert TwistTS().level == "lowess"
+        TwistTS(smoother="lowess", span=0)
+    assert TwistTS().smoother == "theta"
     for name in ("level", "span", "unit_penalty"):               # not for cross-sections
         with pytest.raises(TypeError):
             Twist(**{name: 1})
@@ -405,13 +405,13 @@ def test_auto_finds_the_harmonics_and_a_cross_term():
     assert m.fit(t, y).multipliers == terms
 
 
-@pytest.mark.parametrize("level", [None, "diff"])
+@pytest.mark.parametrize("level", [None, "rw"])
 @pytest.mark.parametrize("warp", ["power", "tan"])
 def test_the_search_computes_the_same_head_and_fit_as_the_model(warp, level):
     """Also after averaging the observations at the same position in the cycles."""
     from twist.search import Path
     t, y = daily_weekly(500)
-    m = TwistTS(periods=[24, 168], harmonics="auto", warp=warp, level=level)
+    m = TwistTS(periods=[24, 168], harmonics="auto", warp=warp, smoother=level)
     p = Path(t, y, m, lambda z: np.zeros(len(z)), True)
     p.grow()
     assert len(p.u) == 168
@@ -441,7 +441,7 @@ def test_auto_with_differences():
     from twist.search import Path
     t, y = daily_weekly()
     y = y + np.cumsum(0.1 * np.random.default_rng(3).normal(size=840))
-    m = TwistTS(periods=[24, 168], level="diff").fit(t, y)
+    m = TwistTS(periods=[24, 168], smoother="rw").fit(t, y)
     assert np.isfinite(m.predict(np.arange(840.0, 1000.0))).all()
     p = Path(t, y, m, None, True)
     for _ in range(3):
@@ -512,10 +512,10 @@ def heated(n=700, seed=0):
     return t, y + 0.2 * rng.normal(size=n), X, f
 
 
-@pytest.mark.parametrize("level", ["lowess", "supsmu", "diff"])
+@pytest.mark.parametrize("level", ["lowess", "supsmu", "rw"])
 def test_features_are_not_taken_over_by_the_level(level):
     t, y, X, f = heated()
-    kw = dict(periods=[24], harmonics=2, level=level, n_restarts=4)
+    kw = dict(periods=[24], harmonics=2, smoother=level, n_restarts=4)
     m = TwistTS(**kw).fit(t[:600], y[:600], X[:600])
     assert np.std(m.feature_effect(X[:600]) - f[:600]) < 0.15 * np.std(f[:600])
     p = m.predict(t[600:], X[600:])
@@ -531,13 +531,13 @@ def test_features_are_not_taken_over_by_the_level(level):
     g = F["w"].sum(1) * (z / F["w"].sum(1)) ** F["d"]
     c = 2 * np.pi * (((t[600:, None] + P["t0"]) % P["m"]) / P["m"]) ** P["d"] @ P["N"].T
     by_hand = P["c0"] + np.sin(c) @ P["a"] + np.cos(c) @ P["e"] + np.sin(g) @ F["a"] + np.cos(g) @ F["e"]
-    np.testing.assert_allclose(p - by_hand, P["level"]["values"][-1] if level != "diff" else (p - by_hand)[0])
+    np.testing.assert_allclose(p - by_hand, P["level"]["values"][-1] if level != "rw" else (p - by_hand)[0])
 
 
 def test_features_without_a_level_and_refit():
     t, y, X, f = heated()
     y = y - y + f + np.sin(2 * np.pi * t / 24) + 0.2 * np.random.default_rng(1).normal(size=700)
-    m = TwistTS(periods=[24], harmonics=2, level=None, n_restarts=4).fit(t, y, X)
+    m = TwistTS(periods=[24], harmonics=2, smoother=None, n_restarts=4).fit(t, y, X)
     p = m.predict(t, X)
     assert np.mean((y - p) ** 2) == pytest.approx(m.diagnostics_["mse"])
     np.testing.assert_allclose(m.refit_head(t, y, X).predict(t, X), p, atol=1e-6)

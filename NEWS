@@ -1,3 +1,38 @@
+twist v0.27.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistGlobal()`: `smoother="rw"` is now accepted. As in `TwistTS`, the network is fitted to the changes y(t) - y(t-1) = drift + g(t) - g(t-1) between observations one time step apart, here within every series only (never across series): the scale of a series is the standard deviation of its changes, the starts, the grid of the shifts, the rounds and the GCV choice of lambda work on the changes, the drift c0_i is estimated and then left out (`c0_` is 0), and the ridge on b weighs every unit by its mean power in the pooled changes (as `ridge_head` does with pairs). Forecasts start from each series' last observation; in-sample, the first observation of a series has no fitted value (NaN). Every series needs three changes one step apart. With `transform="log"` the changes are those of log y. `harmonics="auto"` searches on y without a level, as `TwistTS` does with "rw".
+* `panel.solve_heads()` and `panel.head_edf()` take the ridge weights `power` (default None: 1). Fits with the other smoothers are bit-identical to 0.26.0.
+* Tests: `TwistGlobal(smoother="rw")` is accepted (`tests/test_level_trends.py` no longer expects it to be rejected); with one series it matches `TwistTS(smoother="rw")` (the tolerances of the existing one-series test); a random-walk panel with series of different lengths and gaps; missing values; log transform.
+
+twist v0.26.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistTS()`, `TwistGlobal()`: one argument `smoother` sets how the non-seasonal component (the level or trend, as in STL) is estimated and extrapolated; it replaces `level` and `trend` (breaking: `level=` and `trend=` raise TypeError). `smoother` takes "theta", "drift", "local" (the Whittaker level with that trend), "whittaker" (flat), "lowess", "supsmu", "ma", "rw" (TwistTS only) or None; the mapping to the internal (method, trend) pair is `twist.level.SMOOTHERS`. Fits are bit-identical to the old pairs.
+* The old `level="diff"` is now `smoother="rw"` (random walk: the level is the last observation); "diff" is no longer accepted.
+* The default is now `smoother="theta"`: the Whittaker level with half the GLS drift in forecasts, chosen from `verification/results/level_trends.md` (best mean/median RMSSE, 0.935/0.880 over 18 cells, about 0.84 s per fit against 0.52 s for lowess). Pass `smoother="lowess"` for the old default.
+* `level="whittaker", trend="drift"` is now `smoother="drift"`, and so for "theta" and "local"; `trend=None` is `smoother="whittaker"`.
+
+twist v0.25.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistTS()`, `TwistGlobal()`: new argument `trend` for `level="whittaker"` (default None, the level of 0.24.0, flat in forecasts). `"drift"`: the local level model with drift, the time a fixed effect beside the harmonics (GLS, REML of lambda as before); forecasts the last level plus the drift times the time ahead. `"theta"`: the same level, forecasts with half the drift. `"local"`: the local linear trend model (Harvey 1989), level and slope states smoothed in one banded (pentadiagonal) Cholesky solve; (lambda, lambda2) by REML on a 7 x 7 grid with the boundary lambda2 = infinity (the drift model), then Nelder-Mead or Brent; forecasts the last level plus the smoothed last slope. `level_` gains `"trend"`, `"slope"` (per unit of t) and, for local, `"lambda2"`. The forecasts of the harmonic search, the features' rolling origins and `refit_head` carry the slope too. Defaults unchanged; fits with lowess, ma and whittaker without a trend are bit-identical to 0.24.0.
+* `twist.level`: `whittaker_trend()`, `fit_level()`, `extend()`, `llt_criterion()`, `reml_local()`, `trend_smoother()`; `smoother()` takes `trend` (the map gets a `slope` attribute). `search.Path` takes a level function that returns the level and its slope; `features.Joint.forecast()` takes the times.
+* Tests `tests/test_level_trends.py`: for fixed lambdas the levels and forecast slopes equal an independent NumPy Kalman filter and disturbance smoother of the local linear trend (and, with no slope changes, of the local level with drift), diffuse start and harmonics by de Jong's augmented filter, with regular, irregular, gapped (NaN) and repeated times; the REML criteria equal its diffuse likelihood up to one constant and REML maximises it; the drift criterion is the limit of the local one; the operator form equals the smoother; forecasts extend with the drift (full or half) or the last slope.
+* Experiment `verification/level_trends.py` (second experiment of `verification/level_plan.md`, 6 level settings x 3 lengths x 50 series, 7 methods): against whittaker, drift, theta and local are 8-26% better on trends and slope breaks; on two-cycle series without a trend drift and theta are 4-11% worse, local 9-40% (steps taken for slopes). Averaged over the cells theta has the lowest RMSSE (0.935 against 0.962 for whittaker, 0.981 for lowess); local takes about twice as long (1.8 s against 0.8 s). Results in `verification/results/level_trends.md` and the plan.
+
+twist v0.24.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistTS()`, `TwistGlobal()`: two new levels. `level="whittaker"`: the Kalman smoother of the local level model (random walk plus noise, diffuse start), as the penalised least squares of Whittaker with the gaps between times, one banded Cholesky solve; lambda = var(noise) / var(level step) by REML (banded log-determinants, a grid and Brent's search over [1e-4, 1e8]), with the harmonics of the periods as fixed effects so that the cycle is not taken for the level; `level_["lambda"]` records it. `level="ma"`: the centred moving average of one period (2 x m for even m), the mean of the first or last period at the ends. Both are linear in y and work with features (lambda held fixed there). `span` with `level="whittaker"` is an error. Defaults unchanged (lowess); fits with lowess are bit-identical.
+* `twist.level`: `whittaker()`, `reml_lambda()`, `reml_criterion()`, `seasonal_columns()`, `ma_matrix()`; `smooth()` and `smoother()` take `lam` and `periods`.
+* Tests `tests/test_level_whittaker.py`: the level equals an independent NumPy Kalman filter and smoother (exact diffuse start) for fixed lambda with regular, irregular, gapped (NaN) and repeated times; the REML criterion equals the diffuse likelihood up to a constant and that of Harville's dense REML with the harmonics; the moving average is that of classical decomposition.
+* Experiment `verification/level_methods.py` (plan `verification/level_plan.md`): lowess, ma, supsmu and whittaker in TwistTS on simulated levels.
+
 twist v0.23.0 (Release date: unreleased)
 =======
 

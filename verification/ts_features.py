@@ -104,7 +104,7 @@ def job(spec):
         if arm == "linear":
             sd = X[:n].std(0)
             Z = np.hstack([m._waves(t), (X - X[:n].mean(0)) / np.where(sd > 0, sd, 1)])
-            p = Joint(t[:n], y[:n], X[:n], Z[:n], m.ridge, m.level, m._span_of(t[:n], y[:n])).forecast(X[n:], Z[n:])
+            p = Joint(t[:n], y[:n], X[:n], Z[:n], m.ridge, m._method, m._span_of(t[:n], y[:n]), m._lambda(), m.trend).forecast(X[n:], Z[n:])
     return dict(out, holdout=float(np.sqrt(np.mean((p - y[n:]) ** 2))), seconds=time.time() - tic)
 
 
