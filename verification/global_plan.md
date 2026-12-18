@@ -375,3 +375,13 @@ TwistTS, geometric mean, 95% bootstrap interval over replications). No setting w
   depth or level for that series (misspecification). TwistTS is near the oracle in most of them.
   So the largest losses come from the per-series shifts, which every restart starts at the same
   values for all series; not from the pooled head.
+
+## Rerun on 0.23.0 (2026-12-18, written before the run)
+
+The simulation is run again unchanged on 0.23.0 (simpler head, shifts by grid). Asked for in
+addition: mean and median RMSSE of TwistGlobal and TwistTS per cell, and the computational
+times. RMSSE of a series (Hyndman and Koehler 2006; the M5 form): RMSE over the horizon divided
+by the root mean square of the in-sample one-step naive errors y(t) - y(t - 1), over pairs of
+observed values one step apart (so gaps and missing values drop pairs, never bridge them).
+Mean and median over all series of a cell (K series times 10 replications). The decision rule
+of the plan (geometric mean ratio with bootstrap interval) is reported as before.

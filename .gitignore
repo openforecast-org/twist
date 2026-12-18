@@ -8,3 +8,4 @@ experiments/**/*.png
 verification/**/*.png
 /claimset/
 verification/global_sim_parts/
+verification/global_sim_parts_v021/
