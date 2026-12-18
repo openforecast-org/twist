@@ -151,12 +151,12 @@ class TwistGlobal(_TwistBase):
         as TwistTS does, with the rolling-origin error pooled over the standardised series
         (twist/search.py, choose_terms_pooled); with no series long enough (three of the longest
         cycles before the first origin) one harmonic per clock is used, with a warning.
-    level : 'lowess' (the default), 'supsmu' or None
+    level : 'lowess' (the default), 'supsmu', 'whittaker', 'ma' or None
         The level of every series, as in TwistTS (smoothed, fitted, smoothed once more and the
-        heads solved again; flat in forecasts).
+        heads solved again; flat in forecasts). whittaker: lambda by REML for every series.
     span : float or None
         The smoother's window in time units; None: from the longest period and the series' own
-        sampling, as in TwistTS.
+        sampling, as in TwistTS. Not used by whittaker.
     transform : None (the default) or 'log'
         'log' fits log y (every observed y must be positive) and forecasts exp of it, without
         a bias correction.
@@ -180,8 +180,8 @@ class TwistGlobal(_TwistBase):
         super().__init__(**train_kw)
         if self.alias_penalty:
             raise ValueError("alias_penalty is not available in TwistGlobal")
-        if level not in (None, "lowess", "supsmu"):
-            raise ValueError("level must be None, 'lowess' or 'supsmu'")
+        if level not in (None, "lowess", "supsmu", "whittaker", "ma"):
+            raise ValueError("level must be None, 'lowess', 'supsmu', 'whittaker' or 'ma'")
         if span is not None and not span > 0:
             raise ValueError("span must be positive")
         if transform not in (None, "log"):
@@ -435,7 +435,7 @@ class TwistGlobal(_TwistBase):
         if self.level is None:
             return None, None, np.zeros(len(z))
         span = default_span(self.level, self.periods, t) if self.span is None else self.span
-        times, values = smooth(self.level, t, z, span)
+        times, values = smooth(self.level, t, z, span, periods=self.periods)
         return times, values, np.interp(t, times, values)
 
     def _gcv(self, prep):

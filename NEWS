@@ -1,3 +1,12 @@
+twist v0.24.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistTS()`, `TwistGlobal()`: two new levels. `level="whittaker"`: the Kalman smoother of the local level model (random walk plus noise, diffuse start), as the penalised least squares of Whittaker with the gaps between times, one banded Cholesky solve; lambda = var(noise) / var(level step) by REML (banded log-determinants, a grid and Brent's search over [1e-4, 1e8]), with the harmonics of the periods as fixed effects so that the cycle is not taken for the level; `level_["lambda"]` records it. `level="ma"`: the centred moving average of one period (2 x m for even m), the mean of the first or last period at the ends. Both are linear in y and work with features (lambda held fixed there). `span` with `level="whittaker"` is an error. Defaults unchanged (lowess); fits with lowess are bit-identical.
+* `twist.level`: `whittaker()`, `reml_lambda()`, `reml_criterion()`, `seasonal_columns()`, `ma_matrix()`; `smooth()` and `smoother()` take `lam` and `periods`.
+* Tests `tests/test_level_whittaker.py`: the level equals an independent NumPy Kalman filter and smoother (exact diffuse start) for fixed lambda with regular, irregular, gapped (NaN) and repeated times; the REML criterion equals the diffuse likelihood up to a constant and that of Harville's dense REML with the harmonics; the moving average is that of classical decomposition.
+* Experiment `verification/level_methods.py` (plan `verification/level_plan.md`): lowess, ma, supsmu and whittaker in TwistTS on simulated levels.
+
 twist v0.23.0 (Release date: unreleased)
 =======
 

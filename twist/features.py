@@ -22,10 +22,11 @@ class Joint:
     y, the waves of the units and the cycles all go through the same smoother S, and the rests
     are fitted to each other: (I - S) y on (I - S) Z. The level is S (y - Z b). This is the
     estimator of partially linear models of Robinson (1988, Econometrica) and Speckman (1988,
-    JRSS B). Both smoothers are linear here. Differences take the place of I - S with "diff"."""
+    JRSS B). The smoothers are linear here; whittaker with lam, its lambda, held fixed.
+    Differences take the place of I - S with "diff"."""
 
-    def __init__(self, t, y, X, cycles, ridge, level, span):
-        self.y, self.method, self.span, self.end = y, level, span, np.argmax(t)
+    def __init__(self, t, y, X, cycles, ridge, level, span, lam=None):
+        self.y, self.method, self.span, self.lam, self.end = y, level, span, lam, np.argmax(t)
         self.lo, self.hi = X.min(0), X.max(0)
         if level is None:
             change = lambda Z: Z  # noqa: E731
@@ -33,7 +34,7 @@ class Joint:
             now, before = neighbours(t)
             change = lambda Z: Z[now] - Z[before]  # noqa: E731
         else:
-            self.smooth, self.times, row = smoother(level, t, span)
+            self.smooth, self.times, row = smoother(level, t, span, lam)
             change = lambda Z: Z - self.smooth(Z)[row]  # noqa: E731
         self.units = Units(self.encode(X), change(y), RIDGE, cycles, ridge, change)
 
@@ -54,7 +55,7 @@ class Joint:
         return f + (rest[self.end] if self.method == "diff" else self.smooth(rest)[-1])
 
 
-def choose_number(t, y, X, cycles, ridge, level, span_of, longest):
+def choose_number(t, y, X, cycles, ridge, level, span_of, longest, lam=None):
     """Rolling-origin MSE for 0, 1, 2, ... units. Four origins, a tenth of the sample apart;
     the horizon is the longest cycle, or a tenth of the sample if shorter."""
     step = float(np.median(np.diff(np.unique(t))))
@@ -66,7 +67,8 @@ def choose_number(t, y, X, cycles, ridge, level, span_of, longest):
         end = stop - ahead - k * max(tenth, step) - 0.5 * step
         use, test = t < end, (t >= end) & (t < end + ahead)
         if use.sum() > 10 and test.any():
-            parts.append((Joint(t[use], y[use], X[use], cycles[use], ridge, level, span_of(t[use], y[use])), test))
+            parts.append((Joint(t[use], y[use], X[use], cycles[use], ridge, level, span_of(t[use], y[use]), lam),
+                          test))
     if not parts:
         return [np.nan]
     mse = []

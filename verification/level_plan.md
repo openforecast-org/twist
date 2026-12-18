@@ -61,6 +61,71 @@ Simulated data only.
   sample), whittaker lagging the trend at the origin. Moving average: low variance, lags at the
   end. Whittaker slower than lowess by its search over lambda, but within a small factor.
 
+## Implementation decisions
+
+Written before the experiment was run, after the code and its tests (and one smoke fit, below).
+
+1. **Time unit of the penalty.** The gaps t - t_{t-1} are counted in usual steps (the median
+   step between distinct times), so that lambda does not depend on the units of t; for a regular
+   series this is the formula above.
+2. **Repeated times and missing values.** w_t is the number of observations at a time; REML
+   uses all N observations (the squares within a time enter S). A time whose y are all NaN has
+   w_t = 0 and its level is interpolated by the smoother (TwistTS drops NaN before, as now).
+3. **Diffuse start.** The first level has a flat (improper) prior and is integrated out with
+   the others: the restricted likelihood is the marginal likelihood of y with all levels
+   integrated out, sigma^2 profiled out. It equals the diffuse likelihood of Durbin and Koopman
+   (the filter started at the first observation with its value and variance sigma^2, which
+   does not enter the likelihood) up to a constant; both are checked in the tests. The
+   derivation is in `docs/details.md`.
+4. **Search.** 25 points equally spaced in log lambda over [1e-4, 1e8], both ends included,
+   then Brent's bounded search between the neighbours of the best point; the better of the two
+   is kept. Fewer than three observed times or a constant y: lambda = 1e8 (flat).
+5. **The cycle in the REML model (departure from the plan's wording, found before the run).**
+   As written (REML of the local level model on y, then the smoother of y), the first smoothing
+   of y takes the cycle for the level: in a smoke fit (n = 120, a sine of amplitude 1 and period
+   24, trend 0.05 per step, noise 0.3) lambda was 0.16, the level kept almost the whole cycle and
+   the forecast was nearly flat. The plan says lambda is estimated "on y less the network", but
+   the first smoothing comes before any network. Decision: the Whittaker level is that of the
+   local level model with the harmonics of the periods as fixed effects (sines and cosines of
+   harmonics 1 ... min(12, m/2) of every period m, the whole seasonal pattern for m = 24;
+   fewer if they would exceed (N - 3)/2 columns): lambda by REML of this model (the fixed
+   effects integrated out with the level, Harville 1974), and the level the Whittaker smoother
+   of y less the fitted harmonics. This is applied at every smoothing, of y and of y less the
+   network (where the harmonics take what the network left of the cycle), in TwistTS, in its
+   harmonics search and in TwistGlobal. For a fixed lambda the level is still linear in y. In
+   the smoke fit lambda became 2.9 and the forecast kept the cycle.
+6. **Features (Robinson/Speckman).** They need one fixed linear smoother. lambda is that of the
+   fit of the cycles before the features (on y less the network), held fixed, and the same
+   lambda is used at the rolling origins that choose the number of units, as the span of
+   lowess is fixed there. The smoother is the plain Whittaker smoother (no harmonics: the
+   cycles are among the columns fitted there).
+7. **span** is not used by whittaker; giving one is an error. `level_["lambda"]` records the
+   lambda of the last smoothing.
+8. **Moving average.** On the means at the sorted distinct times, by index (as in classical
+   decomposition; gaps are not looked at). m = the longest period in usual steps, rounded; even
+   m: weights 1/(2m), 1/m, ..., 1/m, 1/(2m); odd m: m weights 1/m. The first floor(m/2)
+   positions take the mean of the first m values, the last floor(m/2) that of the last m. With
+   fewer than 2 floor(m/2) + 1 values, every position takes the mean. `span` sets the period
+   as for supsmu (default: the longest period).
+9. **Experiment details.** t = 0, ..., n - 1, the seasonal position u = (t mod 24) / 24; random
+   walks start at 0; the shift time is a whole number drawn uniformly from n/2, ..., n - 1;
+   the horizon continues the same level process (the random walk keeps moving, the trend
+   keeps rising) with fresh noise. Series r of cell c uses the seed (c, r); TwistTS uses
+   seed = r. The same y and future values for every method.
+   *Level measure:* the level and the network share a constant, so both sides are centred:
+   the fitted level is the level plus the mean of the network over the 24 sampled positions of
+   a cycle, the true level is l_t plus the mean of s over the same 24 positions. RMSE over the sample and
+   absolute error at the last time, both divided by 0.5.
+   *Time:* CPU seconds of the process (`time.process_time`) in a single-threaded worker; the
+   level alone is one call of the level on y (`twist.level.smooth`, for whittaker with the
+   period, as TwistTS calls it). Fits run as separate tasks in a pool of workers, each warmed up first (imports and one call
+   of every level on a short series) so that no timing holds an import.
+   *Bootstrap:* 2000 resamples of the series of a cell, seed 0, percentile interval of the
+   geometric mean ratio exp(mean log(ratio)).
+   *Ten worst series of whittaker:* by the ratio of its RMSSE to that of lowess.
+   *Verdicts* per cell and measure (RMSSE, level RMSE): better / worse / no difference by the
+   rule above, and compared with the expectations.
+
 ## Changes after results
 
 (none yet)

@@ -218,6 +218,49 @@ The decisions where the design was silent are in `verification/global_plan.md`
   as a share of the observations; it is the number of observations a span holds at the usual
   spacing (the median step between distinct times), so a gap in the times does not narrow it.
   Missing values of `y` (NaN) are dropped in `fit` and `refit_head`, leaving a gap.
+* **Whittaker level** (`level="whittaker"`, `twist/level.py`). The local level model
+  `y_i = l(t_i) + e_i`, `e ~ N(0, s2)`, `l_j - l_{j-1} ~ N(0, s2 g_j / lambda)` over the sorted
+  distinct times `tau_1 < ... < tau_n`, the gaps `g_j = (tau_j - tau_{j-1}) / step` in usual steps
+  (the median step), with a diffuse (flat) prior on `l_1`. Let `w_j` be the number of observations
+  at `tau_j` (0 if all are missing), `ybar_j` their mean, `SSW` the squares within times, `N = sum w_j`,
+  `W = diag(w)`, `D` the n-1 x n difference matrix, `G = diag(g)` and
+  `A = W + lambda D' G^-1 D` (tridiagonal). For fixed lambda the posterior mean of `l` is
+  `lhat = A^-1 W ybar`, the minimiser of `sum w_j (ybar_j - l_j)^2 + lambda sum (l_j - l_{j-1})^2 / g_j`;
+  it is the Kalman (fixed-interval) smoother of the model, one banded Cholesky solve
+  (`scipy.linalg.cholesky_banded`), no recursion over time.
+  *Restricted likelihood.* The joint density of `y` and `l` is
+  `(2 pi s2)^-(N/2) exp(-Q / (2 s2))` times `(2 pi s2 / lambda)^-((n-1)/2) prod g_j^-1/2`, with
+  `Q = SSW + sum w_j (ybar_j - l_j)^2 + lambda sum (l_j - l_{j-1})^2 / g_j`. `Q` is quadratic in `l`
+  with Hessian `2 A`; integrating `l` over R^n (the flat prior on `l_1` makes this the diffuse
+  likelihood) gives `(2 pi s2)^(n/2) |A|^-1/2 exp(-S / (2 s2))`, `S = Q(lhat)`. So, up to constants,
+  `-2 log L(lambda, s2) = (N - 1) log s2 + S / s2 + log|A| - (n - 1) log lambda`, and with
+  `s2 = S / (N - 1)` profiled out,
+  `-2 log L(lambda) = (N - 1) log(S / (N - 1)) + log|A| - (n - 1) log lambda`. `log|A|` is twice
+  the sum of the logs of the diagonal of the banded Cholesky factor. At lambda -> infinity
+  the criterion stays finite (`|A| ~ lambda^(n-1) N` times the gap terms) and the level is flat.
+  The diffuse start: `l_1` is not given a large finite variance; it is integrated with a flat
+  prior, exactly as REML integrates a fixed effect, and the result equals the exact diffuse
+  likelihood of Durbin and Koopman (2012), where the filter starts at the first observation with
+  level `y_1` and variance `s2` and this first step does not enter the likelihood, up to a constant
+  (`tests/test_level_whittaker.py` checks both, with gaps, NaN, irregular and repeated times).
+  *The cycle.* Applied to y, this model takes the cycle for the level (lambda small). So the
+  harmonics of the periods enter as fixed effects `Z b` (sines and cosines of harmonics
+  1 ... min(12, m/2) of every period m, centred, orthonormal; fewer if more than (N - 3)/2
+  columns). Integrating `b` with a flat prior too (Harville 1974) gives
+  `-2 log L(lambda) = (N - 1 - k) log(S / (N - 1 - k)) + log|A| + log|Z' M Z| - (n - 1) log lambda`,
+  `M = W - W A^-1 W`, k the columns of Z, S the minimum of Q over `l` and `b`. The level is the
+  smoother of `ybar - Z bhat`, `bhat = (Z' M Z)^-1 Z' M ybar`. lambda is chosen on a grid of 25
+  points of log lambda over [1e-4, 1e8] and refined by Brent's bounded search; fewer than three
+  observed times or a constant y give 1e8 (flat). In `TwistTS`, lambda is estimated at every
+  smoothing (of y, then of y less the network, as the window of lowess is used); with features
+  the smoother must be one linear map, so lambda is that of the fit of the cycles, held fixed, and
+  the plain smoother (no harmonics; the cycles are fitted there) is used. `span` is not used.
+  `level_["lambda"]` records it. Kitagawa and Gersch (1996), Harvey (1989).
+* **Moving average level** (`level="ma"`). The centred moving average of one period on the means
+  at the sorted distinct times, by index: 2 x m for even m (weights 1/(2m), 1/m, ..., 1/(2m)),
+  m terms for odd m, m the longest period (or `span`) in usual steps; at each end the mean of the
+  first or last m values; with fewer than 2 floor(m/2) + 1 values, the mean. Linear in y.
+  See `verification/level_plan.md` and `verification/level_methods.py` for the comparison of the levels.
 * **Training.**
   1. Full-batch Adam with gradient clipping (`lr=0.01`, `n_steps=2000`, `clip=10`). For the
      first `stage1_fraction` (25%) of the steps, exponents and shifts are held fixed.
