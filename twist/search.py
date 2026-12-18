@@ -62,7 +62,7 @@ class Path:
 
     All terms repeat with the cycles, so observations at the same position in every cycle are
     replaced by their mean with their share as its weight. The least squares solution is the
-    same, and hourly data with a weekly cycle come down to 168 rows. With level="diff", the rows
+    same, and hourly data with a weekly cycle come down to 168 rows. With smoother="rw", the rows
     are changes, and so are the waves; level is not used."""
 
     def __init__(self, t, y, model, level, plain, theta=None):
@@ -70,7 +70,7 @@ class Path:
         self.level = lambda z: (lambda out: out if isinstance(out, tuple) else (out, 0.0))(level(z))
         self.m = np.array(model.periods)
         self.C, self.last = len(self.m), t[[self.end]]
-        u, self.diff = _positions(t, self.m), model.level == "diff"
+        u, self.diff = _positions(t, self.m), model._method == "diff"
         if self.diff:
             now, before = neighbours(t)
             u, y = np.hstack([u[now], u[before]]), y[now] - y[before]

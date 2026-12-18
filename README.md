@@ -53,8 +53,8 @@ You choose the periods, in the units of `t`. The harmonics and cross terms are c
 how well they forecast (`harmonics="auto"`, see
 [Choosing the cycles and harmonics](#choosing-the-cycles-and-harmonics)). The defaults are the
 recommended settings.
-By default a changing level is taken out with the Whittaker smoother and half its drift (`level="theta"`, see
-[Changing level](#changing-level-lowess-supsmu-and-differences)).
+By default a changing level is taken out with the Whittaker smoother and half its drift (`smoother="theta"`, see
+[The smoother](#the-smoother-level-or-trend)).
 
 **With features**, such as temperature and holidays, one row per time:
 
@@ -114,31 +114,32 @@ Both models have the same methods:
 | `report()` | parameters, exponents, head coefficients and diagnostics |
 | `diagnostics_["restarts"]` | the objective and exponents of every restart |
 | `get_params()`, `set_params()` | save the parameters and load them into another model |
-| `refit_head()` | update the head coefficients on new data, without training (not with `level="diff"`) |
+| `refit_head()` | update the head coefficients on new data, without training (not with `smoother="rw"`) |
 
-## Changing level: lowess, supsmu and differences
+## The smoother: level or trend
 
 A sum of sinusoids moves around a constant, so a level that wanders, such as a random
-walk, needs its own term. `level` adds one to `TwistTS`. The level never enters the phases,
-and forecasts keep its last value: there is no trend. The exceptions are `level="drift"`,
-`"theta"` (the default) and `"local"`, a Whittaker level whose forecasts follow the drift, half
-of it, or the last slope (see `docs/details.md`).
+walk, needs its own term. The argument `smoother` sets how the non-seasonal component (the level
+or trend, as in STL) is estimated and extrapolated: `y = level + network`. The level never
+enters the phases, and forecasts keep its last value, except for the smoothers with a drift or
+slope (`"theta"`, `"drift"`, `"local"`). `TwistGlobal` takes the same values except `"rw"`.
 
-| `level` | What it does | When |
-|---|---|---|
-| `"theta"` | the Whittaker level (Kalman smoother of the local level model with drift), forecasts with half the drift | the default |
-| `"drift"` | the same level, forecasts with the full drift | steady trends |
-| `"local"` | the local linear trend model, forecasts with the last slope | changing slopes |
-| `"whittaker"` | the same smoother without a trend, flat forecasts | no trend |
-| `"lowess"` | `y = level + network`, the level from a lowess smoother | the default before 0.26.0 |
-| `"supsmu"` | the same with Friedman's super smoother | an alternative to lowess |
-| `"diff"` | the changes of `y` are fitted by the changes of the network | short horizons |
-| `None` | no level | `y` with a constant level |
+| `smoother` | What it does |
+|---|---|
+| `"theta"` (default) | Whittaker level (Kalman smoother of the local level model with drift); forecasts with half the GLS drift (Hyndman & Billah 2003) |
+| `"drift"` | the same level; forecasts with the full GLS drift |
+| `"local"` | Harvey's local linear trend; forecasts with the smoothed last slope |
+| `"whittaker"` | flat; local level model smoother, lambda by REML |
+| `"lowess"` | lowess smoother of the greybox package |
+| `"supsmu"` | Friedman's super smoother of the greybox package |
+| `"ma"` | centred moving average of one period |
+| `"rw"` | random walk: the level is the last observation; the changes of `y` are fitted by the changes of the network (`TwistTS` only) |
+| `None` | no non-seasonal component |
 
 ```python
 s = TwistTS(periods=[24, 168])                              # theta
-s = TwistTS(periods=[24, 168], level="lowess")              # lowess
-s = TwistTS(periods=[24, 168], level=None)                  # no level
+s = TwistTS(periods=[24, 168], smoother="lowess")              # lowess
+s = TwistTS(periods=[24, 168], smoother=None)                  # no level
 ```
 
 **How lowess is used.** `y` is smoothed, the network is fitted to the rest, and then `y` less the
@@ -159,7 +160,7 @@ simulated series and Taylor's electricity demand, and cost almost nothing when t
 constant. Differences were worse than lowess on average, but were the best for the first day of
 Taylor's demand.
 
-With `"diff"`, the first observation has no fitted value (`NaN`).
+With `"rw"`, the first observation has no fitted value (`NaN`).
 
 ## How it works
 

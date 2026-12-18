@@ -151,11 +151,26 @@ class TwistGlobal(_TwistBase):
         as TwistTS does, with the rolling-origin error pooled over the standardised series
         (twist/search.py, choose_terms_pooled); with no series long enough (three of the longest
         cycles before the first origin) one harmonic per clock is used, with a warning.
-    level : 'theta' (the default), 'drift', 'local', 'whittaker', 'lowess', 'supsmu', 'ma' or None
-        The level of every series, as in TwistTS (smoothed, fitted, smoothed once more and the
-        heads solved again; flat in forecasts, except 'theta', 'drift' and 'local', whose forecasts
-        follow the series' own half drift, drift or last slope, level_[i]["slope"]). The Whittaker
-        levels: lambda by REML for every series.
+    smoother : 'theta' (the default), 'drift', 'local', 'whittaker', 'lowess', 'supsmu', 'ma' or None
+        How the non-seasonal component (the level or trend, as in STL) is estimated and
+        extrapolated: y = level + network. y is smoothed, the network is fitted to the rest, y
+        less the network is smoothed, and the head is solved once more (no training), for every
+        series on its own. Values:
+
+        * 'theta' (default): Whittaker level; forecasts with half the GLS drift (Hyndman &
+          Billah 2003).
+        * 'drift': the same level; forecasts with the full GLS drift.
+        * 'local': Harvey's local linear trend; forecasts with the smoothed last slope.
+        * 'whittaker': flat; the smoother of the local level model, lambda by REML.
+        * 'lowess': the lowess of the greybox package.
+        * 'supsmu': the super smoother of the greybox package.
+        * 'ma': centred moving average of one period (2 x m for even m).
+        * 'rw': random walk, the level is the last observation (TwistTS only; rejected here).
+        * None: no level.
+
+        level_[i]["lambda"] is the last lambda of the Whittaker smoothers, level_[i]["slope"] the
+        slope (per unit of t) of the forecasts; the internal (method, trend) pair is
+        twist.level.SMOOTHERS. See docs/details.md.
     span : float or None
         The smoother's window in time units; None: from the longest period and the series' own
         sampling, as in TwistTS. Not used by whittaker.
@@ -178,18 +193,18 @@ class TwistGlobal(_TwistBase):
     """
 
     def __init__(self, periods=(24,), harmonics="auto", cross_terms=(), warp="power",
-                 level="theta", span=None, transform=None, **train_kw):
+                 smoother="theta", span=None, transform=None, **train_kw):
         super().__init__(**train_kw)
         if self.alias_penalty:
             raise ValueError("alias_penalty is not available in TwistGlobal")
-        self._method, self.trend = resolve_level(level, exclude=("diff",))
+        self._method, self.trend = resolve_level(smoother, exclude=("rw",))
         if span is not None and not span > 0:
             raise ValueError("span must be positive")
         if transform not in (None, "log"):
             raise ValueError("transform must be None or 'log'")
         if warp not in WARPS:
             raise ValueError(f"warp must be one of {sorted(WARPS)}")
-        self.level, self.span, self.transform, self.warp = level, span, transform, warp
+        self.smoother, self.span, self.transform, self.warp = smoother, span, transform, warp
         self.periods = [float(p) for p in periods]
         self.auto = isinstance(harmonics, str)
         if self.auto and harmonics != "auto":

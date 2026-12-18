@@ -197,7 +197,7 @@ def test_log_transform_and_pooled_harmonic_search():
 
 def test_arguments():
     t, y, s = np.arange(10.0), np.ones(10), np.zeros(10)
-    for kw in (dict(transform="sqrt"), dict(level="diff"), dict(harmonics="many"),
+    for kw in (dict(transform="sqrt"), dict(smoother="rw"), dict(harmonics="many"),
                dict(harmonics=0), dict(span=-1), dict(alias_penalty=1.0), dict(warp="cubic")):
         with pytest.raises(ValueError):
             TwistGlobal(**kw)

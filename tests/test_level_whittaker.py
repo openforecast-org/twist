@@ -193,22 +193,22 @@ def test_twist_ts_with_the_new_levels(level):
     rng = np.random.default_rng(9)
     t = np.arange(96.0)
     y = np.sin(2 * np.pi * t / 24) + np.cumsum(rng.normal(0, 0.05, 96)) + rng.normal(0, 0.2, 96)
-    m = TwistTS(periods=[24], harmonics=1, seed=0, level=level).fit(t, y)
+    m = TwistTS(periods=[24], harmonics=1, seed=0, smoother=level).fit(t, y)
     assert ("lambda" in m.level_) == (level == "whittaker")
     ahead = np.arange(96.0, 120.0)
     f = m.predict(ahead)
     truth = np.sin(2 * np.pi * ahead / 24) + m.level_["values"][-1]
     assert np.sqrt(np.mean((f - truth) ** 2)) < 0.3
-    m2 = TwistTS(periods=[24], harmonics=1, level=level).set_params(m.get_params())
+    m2 = TwistTS(periods=[24], harmonics=1, smoother=level).set_params(m.get_params())
     np.testing.assert_allclose(m2.predict(ahead), f)
     X = rng.normal(size=(96, 1))
-    m = TwistTS(periods=[24], harmonics=1, seed=0, level=level).fit(t, y + 0.5 * X[:, 0], X=X)
+    m = TwistTS(periods=[24], harmonics=1, seed=0, smoother=level).fit(t, y + 0.5 * X[:, 0], X=X)
     assert np.all(np.isfinite(m.predict(ahead, X=X[:24])))
-    g = TwistGlobal(periods=[24], harmonics=1, level=level).fit(np.r_[t, t], np.r_[y, y + 1], np.repeat([0, 1], 96))
+    g = TwistGlobal(periods=[24], harmonics=1, smoother=level).fit(np.r_[t, t], np.r_[y, y + 1], np.repeat([0, 1], 96))
     assert np.all(np.isfinite(g.predict(np.r_[ahead, ahead], np.repeat([0, 1], 24))))
 
 
 def test_span_is_not_taken_with_whittaker():
     from twist import TwistTS
     with pytest.raises(ValueError, match="whittaker"):
-        TwistTS(level="whittaker", span=24)
+        TwistTS(smoother="whittaker", span=24)

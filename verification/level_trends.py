@@ -61,7 +61,7 @@ def fit(method, t, y, seed):
     from twist import TwistTS
     torch.set_num_threads(1)
     level, trend = split(method)
-    return TwistTS(periods=[M], level=trend or level, seed=seed).fit(t, y)
+    return TwistTS(periods=[M], smoother=trend or level, seed=seed).fit(t, y)
 
 
 def level_alone(method, t, y):

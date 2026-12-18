@@ -9,7 +9,7 @@
            (no training)
   joint    the level from one regression on the unwarped sines and cosines of the model, less
            their lowess (as y); then one fit
-  diff     level="diff", added in 0.12.0: the changes of y fitted by the changes of the network
+  diff     smoother="rw", added in 0.12.0: the changes of y fitted by the changes of the network
   two fits version 0.10.0: lowess with 1.75 periods, fit, lowess, fit again
 Series: "walk" and "drift" (see level.py, without the feature), "stable" (the same, constant
 level), 10 draws each of 1000 hours, 100 ahead; Taylor's demand, five origins, a week ahead.
@@ -70,14 +70,14 @@ def job(spec):
     kw = dict(periods=periods, harmonics=H, n_restarts=10)
     tic = time.time()
     if arm in ("none", "two fits", "diff"):
-        f = TwistTS(level={"two fits": "lowess", "diff": "diff", "none": None}[arm], **kw).fit(t, y).predict(th)
+        f = TwistTS(smoother={"two fits": "lowess", "diff": "rw", "none": None}[arm], **kw).fit(t, y).predict(th)
     else:
         level = smooth(y, m)
         if arm == "joint":
             Z = np.column_stack([g(2 * np.pi * k * t / p) for p in periods for k in range(1, H + 1) for g in (np.sin, np.cos)])
             rest = np.column_stack([z - smooth(z, m) for z in Z.T])
             level = smooth(y - Z @ np.linalg.lstsq(rest, y - level, rcond=None)[0], m)
-        net = TwistTS(level=None, **kw).fit(t, y - level)
+        net = TwistTS(smoother=None, **kw).fit(t, y - level)
         if arm == "again":
             level = smooth(y - net.predict(t), m)
             net.refit_head(t, y - level)

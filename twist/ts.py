@@ -211,24 +211,26 @@ class TwistTS(_TwistBase):
         (verification/screening.py). It can miss the best fit when several basins fit almost
         equally well; screen_steps=None finishes every restart. The unfinished
         restarts appear in diagnostics_["restarts"] with finished=False.
-    level : 'theta' (the default), 'drift', 'local', 'whittaker', 'lowess', 'supsmu', 'ma', 'diff' or None
-        For y whose level changes over time. A smoother: y = level + network.
-        y is smoothed, the network is fitted to the rest, y less the network is smoothed, and
-        the head is solved once more (no training); forecasts keep the last level. 'lowess' and
-        'supsmu' are those of the greybox package; 'whittaker' is the Kalman smoother of the
-        local level model (random walk plus noise), lambda = var(noise) / var(level step) by
-        REML at every smoothing (level_["lambda"] the last); 'ma' is the centred moving average
-        of one period (2 x m for even m), the mean of the first or last period at the ends. 'diff': the
-        changes of y between observations one time step apart are fitted by the changes of the
-        network; forecasts start from the last observation, without a drift. None: no level.
-        'theta' (the default), 'drift' and 'local' are the Whittaker level with a trend (as
-        'whittaker', plus a slope in forecasts): 'drift': the local level model with drift (the
-        time a fixed effect, its GLS coefficient the drift), forecasts the last level plus the
-        drift times the time ahead; 'theta': the same level, forecasts with half the drift;
-        'local': the local linear trend model (lambda and lambda2 by REML over two dimensions),
-        forecasts the last level plus the smoothed slope at the last time. level_["slope"]: the
-        slope (per unit of t) of the forecasts. 'whittaker' is flat in forecasts. The mapping to
-        the internal (method, trend) pair is twist.level.LEVELS. See docs/details.md.
+    smoother : 'theta' (the default), 'drift', 'local', 'whittaker', 'lowess', 'supsmu', 'ma', 'rw' or None
+        How the non-seasonal component (the level or trend, as in STL) is estimated and
+        extrapolated: y = level + network. y is smoothed, the network is fitted to the rest, y
+        less the network is smoothed, and the head is solved once more (no training). Values:
+
+        * 'theta' (default): Whittaker level; forecasts with half the GLS drift (Hyndman &
+          Billah 2003).
+        * 'drift': the same level; forecasts with the full GLS drift.
+        * 'local': Harvey's local linear trend; forecasts with the smoothed last slope.
+        * 'whittaker': flat; the smoother of the local level model, lambda by REML.
+        * 'lowess': the lowess of the greybox package.
+        * 'supsmu': the super smoother of the greybox package.
+        * 'ma': centred moving average of one period (2 x m for even m).
+        * 'rw': random walk, the level is the last observation: the changes of y are fitted by
+          the changes of the network (TwistTS only).
+        * None: no level.
+
+        level_["lambda"] is the last lambda of the Whittaker smoothers, level_["slope"] the slope
+        (per unit of t) of the forecasts; the internal (method, trend) pair is
+        twist.level.SMOOTHERS. See docs/details.md.
     span : float or None
         Width of the smoother's window in units of the time index. None: from the longest
         period, as the trend window of R's stl(s.window="periodic") for lowess (the next odd
@@ -242,14 +244,14 @@ class TwistTS(_TwistBase):
 
     def __init__(self, periods=(24,), harmonics="auto", cross_terms=(), off_grid=False,
                  shift_units="period", warp="power", screen_steps=200, n_finish=2,
-                 level="theta", span=None, **train_kw):
+                 smoother="theta", span=None, **train_kw):
         super().__init__(screen_steps=screen_steps, n_finish=n_finish, **train_kw)
-        self._method, self.trend = resolve_level(level)
+        self._method, self.trend = resolve_level(smoother)
         if span is not None and not span > 0:
             raise ValueError("span must be positive")
         if span is not None and self._method == "whittaker":
-            raise ValueError(f"span is not used with level={level!r}: its lambda is estimated")
-        self.level, self.span = level, span
+            raise ValueError(f"span is not used with smoother={smoother!r}: its lambda is estimated")
+        self.smoother, self.span = smoother, span
         self.periods = [float(p) for p in periods]
         self.auto = isinstance(harmonics, str)
         if self.auto and harmonics != "auto":
@@ -497,7 +499,7 @@ class TwistTS(_TwistBase):
         if level is None:
             return y
         if level["method"] == "diff":
-            raise ValueError("refit_head is not available with level='diff'")
+            raise ValueError("refit_head is not available with smoother='rw'")
         return np.asarray(y, dtype=float).ravel() - extend(np.asarray(t, dtype=float).ravel(),
                                                            level["t"], level["values"], level.get("slope", 0.0))
 
@@ -508,7 +510,7 @@ class TwistTS(_TwistBase):
         self.level_ = params.get("level")
         self._method = None if self.level_ is None else self.level_["method"]
         self.trend = None if self.level_ is None else self.level_.get("trend")
-        self.level = public_level(self._method, self.trend)
+        self.smoother = public_level(self._method, self.trend)
 
     def predict(self, t, X=None):
         """X : the features at the times t, if the model was fitted with features."""

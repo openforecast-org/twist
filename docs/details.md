@@ -96,7 +96,7 @@ data (default 10) with random weights, and are trained by gradients with restart
   that of temperature, into the level. So `y`, the waves of the units and the waves of the cycles all
   go through the same smoother `S`, and `(I - S) y` is fitted by `(I - S) Z`; the level is
   `S (y - Z b)`. This is the estimator for partially linear models of Robinson (1988, Econometrica)
-  and Speckman (1988, JRSS B). With `"diff"`, differences take the place of `I - S`. The steps:
+  and Speckman (1988, JRSS B). With `"rw"`, differences take the place of `I - S`. The steps:
   1. Fit the cycles without the features, as above.
   2. Grow the units next to these cycles, whose warps stay fixed while their coefficients are
      solved again. The number of units has the lowest MSE over four rolling origins, a tenth of
@@ -195,14 +195,14 @@ The decisions where the design was silent are in `verification/global_plan.md`
   log-exponent (`lambda_exponent`, default 0), the layer ridges above, and an aliasing penalty
   (`alias_penalty`, in `TwistTS`). Because `y` is standardised, penalty weights do not depend on its units.
   Predictions and `diagnostics_["mse"]` are in the original units.
-* **Level** (`level`, `span`, in `TwistTS`). With `"lowess"` or `"supsmu"`, `y = level + network`, the level
+* **Smoother** (`smoother`, `span`, in `TwistTS`; the level or trend as in STL). Values: `"theta"` (default), `"drift"`, `"local"`, `"whittaker"`, `"lowess"`, `"supsmu"`, `"ma"`, `"rw"` (`TwistTS` only) or `None`, listed in the README. With `"lowess"` or `"supsmu"`, `y = level + network`, the level
   with a coefficient of 1: smooth `y`, fit the network to the rest, smooth `y` less the network
   and solve the head again, which was as good
   as training again. Outside the sample the level is flat. `lowess` runs without its
   robust iterations, which would take seasonal peaks for outliers. On a sine, a window of one
   cycle leaves 45% of it in the level with `lowess` and nothing with `supsmu`; 1.75 cycles leave
   2% with `lowess`, and forecast better than one cycle in the comparison.
-  With `"diff"`, the network is differenced too: `y(t) - y(t-1) = drift + g(t) - g(t-1)`, over
+  With `"rw"` (random walk, the level is the last observation), the network is differenced too: `y(t) - y(t-1) = drift + g(t) - g(t-1)`, over
   the observations one time step apart. The drift is estimated and then left out, so forecasts
   are `y(T) + g(T+h) - g(T)`. Differencing multiplies a cycle of period m by `2 sin(pi / m)`
   (0.037 for m = 168), so the ridge acts on the amplitude of the changes a
@@ -218,7 +218,7 @@ The decisions where the design was silent are in `verification/global_plan.md`
   as a share of the observations; it is the number of observations a span holds at the usual
   spacing (the median step between distinct times), so a gap in the times does not narrow it.
   Missing values of `y` (NaN) are dropped in `fit` and `refit_head`, leaving a gap.
-* **Whittaker level** (`level="whittaker"`, `twist/level.py`). The local level model
+* **Whittaker level** (`smoother="whittaker"`, `twist/level.py`). The local level model
   `y_i = l(t_i) + e_i`, `e ~ N(0, s2)`, `l_j - l_{j-1} ~ N(0, s2 g_j / lambda)` over the sorted
   distinct times `tau_1 < ... < tau_n`, the gaps `g_j = (tau_j - tau_{j-1}) / step` in usual steps
   (the median step), with a diffuse (flat) prior on `l_1`. Let `w_j` be the number of observations
@@ -256,15 +256,15 @@ The decisions where the design was silent are in `verification/global_plan.md`
   the smoother must be one linear map, so lambda is that of the fit of the cycles, held fixed, and
   the plain smoother (no harmonics; the cycles are fitted there) is used. `span` is not used.
   `level_["lambda"]` records it. Kitagawa and Gersch (1996), Harvey (1989).
-* **Whittaker level with a trend** (`level="drift"`, `"theta"`, `"local"`; `twist/level.py`,
-  `whittaker_trend`). `level="drift"`: the local level model with drift,
+* **Whittaker level with a trend** (`smoother="drift"`, `"theta"`, `"local"`; `twist/level.py`,
+  `whittaker_trend`). `smoother="drift"`: the local level model with drift,
   `l_j = l_{j-1} + g_j d + eta_j`. With `l_j = d tau_j + r_j`, `tau_j = (tau_j - tau_1) / step`
   the time in usual steps and `r` a random walk, the drift is one more fixed effect beside the
   harmonics: lambda by the REML above with the columns `[Z, tau]` (k + 1 of them), `(bhat, dhat)`
   by GLS, the level `A^-1 W (ybar - Z bhat - tau dhat) + tau dhat`. Forecasts: the last level plus
-  `dhat (t - t_n) / step`. `level="theta"`: the same fit and level, forecasts with `dhat / 2`
+  `dhat (t - t_n) / step`. `smoother="theta"`: the same fit and level, forecasts with `dhat / 2`
   (the Theta method is exponential smoothing with half the OLS slope as drift; Hyndman and
-  Billah 2003). `level="local"`: the local linear trend model `l_j = l_{j-1} + g_j b_{j-1} + eta_j`,
+  Billah 2003). `smoother="local"`: the local linear trend model `l_j = l_{j-1} + g_j b_{j-1} + eta_j`,
   `b_j = b_{j-1} + zeta_j`, `var(eta_j) = s2 g_j / lambda1`, `var(zeta_j) = s2 g_j / lambda2`, `l_1`, `b_1`
   diffuse. With the states interleaved, `x = (l_1, b_1, ..., l_n, b_n)`, the posterior mean minimises
   `sum w_j (ybar_j - l_j)^2 + lambda1 sum (l_j - l_{j-1} - g_j b_{j-1})^2 / g_j + lambda2 sum (b_j - b_{j-1})^2 / g_j`,
@@ -286,7 +286,7 @@ The decisions where the design was silent are in `verification/global_plan.md`
   the slope states, without harmonics) is used. Before the first time the level is flat.
   `tests/test_level_trends.py` checks both against a Kalman filter and disturbance smoother with de
   Jong's (1991) augmented diffuse start. Details and the comparison in `verification/level_plan.md`.
-* **Moving average level** (`level="ma"`). The centred moving average of one period on the means
+* **Moving average level** (`smoother="ma"`). The centred moving average of one period on the means
   at the sorted distinct times, by index: 2 x m for even m (weights 1/(2m), 1/m, ..., 1/(2m)),
   m terms for odd m, m the longest period (or `span`) in usual steps; at each end the mean of the
   first or last m values; with fewer than 2 floor(m/2) + 1 values, the mean. Linear in y.

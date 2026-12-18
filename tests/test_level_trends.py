@@ -226,7 +226,7 @@ def test_twist_ts_forecasts_carry_the_slope(trend):
     t = np.arange(96, dtype=float)
     y = 0.05 * t + np.sin(2 * np.pi * t / 24) + rng.normal(0, 0.3, 96)
     y[[10, 50]] = np.nan
-    model = TwistTS(periods=[24], harmonics=1, level=trend, n_restarts=2, seed=0).fit(t, y)
+    model = TwistTS(periods=[24], harmonics=1, smoother=trend, n_restarts=2, seed=0).fit(t, y)
     lv = model.level_
     assert lv["trend"] == trend and lv["slope"] > 0
     ahead = np.arange(96, 120, dtype=float)
@@ -236,7 +236,7 @@ def test_twist_ts_forecasts_carry_the_slope(trend):
     if trend != "theta":
         assert lv["slope"] == pytest.approx(0.05, abs=0.02)
     params = model.get_params()
-    again = TwistTS(periods=[24], harmonics=1, level="whittaker").set_params(params)
+    again = TwistTS(periods=[24], harmonics=1, smoother="whittaker").set_params(params)
     np.testing.assert_allclose(again.predict(ahead), model.predict(ahead), rtol=0, atol=1e-12)
 
 
@@ -246,25 +246,32 @@ def test_trend_with_the_harmonic_search_and_features():
     t = np.arange(120, dtype=float)
     x = rng.normal(size=120)
     y = 0.04 * t + np.sin(2 * np.pi * t / 24) + 0.5 * x + rng.normal(0, 0.3, 120)
-    model = TwistTS(periods=[24], level="local", n_restarts=2, seed=0).fit(t, y, X=x[:, None])
+    model = TwistTS(periods=[24], smoother="local", n_restarts=2, seed=0).fit(t, y, X=x[:, None])
     assert "lambda2" in model.level_ and np.isfinite(model.predict(t[-5:] + 24, X=x[-5:, None])).all()
 
 
 def test_level_arguments():
     from twist import TwistGlobal, TwistTS
-    from twist.level import LEVELS
-    assert TwistTS().level == "theta" and TwistGlobal().level == "theta"
-    assert (TwistTS()._method, TwistTS().trend) == LEVELS["theta"] == ("whittaker", "theta")
+    from twist.level import SMOOTHERS
+    assert TwistTS().smoother == "theta" and TwistGlobal().smoother == "theta"
+    assert (TwistTS()._method, TwistTS().trend) == SMOOTHERS["theta"] == ("whittaker", "theta")
     with pytest.raises(TypeError):
         TwistTS(trend="drift")
     with pytest.raises(TypeError):
         TwistGlobal(trend="drift")
-    with pytest.raises(ValueError, match="level must be one of"):
-        TwistTS(level="linear")
-    with pytest.raises(ValueError, match="level must be one of"):
-        TwistGlobal(level="diff")
+    with pytest.raises(ValueError, match="smoother must be one of"):
+        TwistTS(smoother="linear")
+    with pytest.raises(ValueError, match="smoother must be one of"):
+        TwistGlobal(smoother="rw")
     with pytest.raises(ValueError, match="span is not used"):
-        TwistTS(level="theta", span=10)
+        TwistTS(smoother="theta", span=10)
+    with pytest.raises(TypeError):
+        TwistTS(level="theta")
+    with pytest.raises(TypeError):
+        TwistGlobal(level="theta")
+    with pytest.raises(ValueError, match="smoother must be one of"):
+        TwistTS(smoother="diff")
+    assert TwistTS(smoother="rw")._method == "diff"
 
 
 def test_twist_global_with_a_trend():
@@ -276,7 +283,7 @@ def test_twist_global_with_a_trend():
         T.append(t)
         Y.append(slope * t + np.sin(2 * np.pi * t / 24) + rng.normal(0, 0.2, 96))
         S.append(np.full(96, s))
-    model = TwistGlobal(periods=[24], harmonics=1, level="drift", n_restarts=1, seed=0)
+    model = TwistGlobal(periods=[24], harmonics=1, smoother="drift", n_restarts=1, seed=0)
     model.fit(np.concatenate(T), np.concatenate(Y), np.concatenate(S))
     slopes = [lv["slope"] for lv in model.level_]
     assert slopes[0] == pytest.approx(0.03, abs=0.015) and slopes[1] == pytest.approx(-0.02, abs=0.015)

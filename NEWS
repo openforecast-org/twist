@@ -2,9 +2,10 @@ twist v0.26.0 (Release date: unreleased)
 =======
 
 Changes:
-* `TwistTS()`, `TwistGlobal()`: one argument `level` replaces `level` + `trend`. `level` takes "theta", "drift", "local" (the Whittaker level with that trend), "whittaker" (flat), "lowess", "supsmu", "ma", "diff" (TwistTS only) or None; the mapping to the internal (method, trend) pair is `twist.level.LEVELS`. Fits are bit-identical to the old pairs.
-* The default is now `level="theta"`: the Whittaker level with half the GLS drift in forecasts, chosen from `verification/results/level_trends.md` (best mean/median RMSSE, 0.935/0.880 over 18 cells, about 0.84 s per fit against 0.52 s for lowess). Pass `level="lowess"` for the old default.
-* `trend=` is removed (breaking): `level="whittaker", trend="drift"` is now `level="drift"`, and so for "theta" and "local"; `trend=None` is `level="whittaker"`.
+* `TwistTS()`, `TwistGlobal()`: one argument `smoother` sets how the non-seasonal component (the level or trend, as in STL) is estimated and extrapolated; it replaces `level` and `trend` (breaking: `level=` and `trend=` raise TypeError). `smoother` takes "theta", "drift", "local" (the Whittaker level with that trend), "whittaker" (flat), "lowess", "supsmu", "ma", "rw" (TwistTS only) or None; the mapping to the internal (method, trend) pair is `twist.level.SMOOTHERS`. Fits are bit-identical to the old pairs.
+* The old `level="diff"` is now `smoother="rw"` (random walk: the level is the last observation); "diff" is no longer accepted.
+* The default is now `smoother="theta"`: the Whittaker level with half the GLS drift in forecasts, chosen from `verification/results/level_trends.md` (best mean/median RMSSE, 0.935/0.880 over 18 cells, about 0.84 s per fit against 0.52 s for lowess). Pass `smoother="lowess"` for the old default.
+* `level="whittaker", trend="drift"` is now `smoother="drift"`, and so for "theta" and "local"; `trend=None` is `smoother="whittaker"`.
 
 twist v0.25.0 (Release date: unreleased)
 =======
