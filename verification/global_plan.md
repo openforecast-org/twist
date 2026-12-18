@@ -70,6 +70,11 @@ No real data (GEFCom2017 is reserved for the later claimset study).
 * **Measure.** RMSE over the horizon, per series. Main summary: the geometric mean over series
   and replications of RMSE(TwistGlobal) / RMSE(TwistTS), with a 95% percentile bootstrap
   interval that resamples replications. Also both relative to the oracle.
+* **Computational time.** Wall time of fitting and forecasting, one core, threads pinned to
+  1: TwistGlobal for the whole set of K series against the sum of the K TwistTS fits, per
+  cell; reported as the ratio (geometric mean over replications, with the same bootstrap
+  interval) and as seconds per series. Timing runs never share the machine with another of
+  our jobs (workers within the core limit, each fit timed inside its own process).
 * **Reading the results (fixed now).** In a cell, TwistGlobal is better if the whole interval
   is below 1, worse if it is above 1, otherwise no difference is shown. The ten worst series
   over all cells are inspected by plot before any conclusion. No setting is changed to pass;
