@@ -7,3 +7,4 @@ examples/*.png
 experiments/**/*.png
 verification/**/*.png
 /claimset/
+verification/global_sim_parts/

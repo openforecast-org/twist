@@ -140,11 +140,29 @@ dropped. For series i,
 * **Heads.** Given the phases, the heads minimise the pooled sum of squared errors of
   z_i = (y_i - l_i) / s_i plus lambda * sum_i |delta_i|^2 (and the tiny `ridge` on b and alpha),
   by alternating least squares: (b, c0_i, delta_i) given alpha, then (c0_i, alpha_i, delta_i)
-  given b. The shifts and exponents are trained by the machinery of `TwistTS` (restarts,
-  screening, Adam, L-BFGS) on this loss divided by N, with the heads solved again at every
-  evaluation (variable projection).
+  given b.
+* **Training.** The shifts and exponents are trained by L-BFGS on this loss divided by N, the
+  heads solved again at every evaluation (variable projection); no Adam steps:
+  1. every series is aligned by the phase of its own first harmonic of each clock (least
+     squares on a constant, sine and cosine), which puts the first harmonics of all series in
+     phase with a positive amplitude;
+  2. 10 starts: the aligned shifts plus a common shift spread over the cycle (as the starts of
+     `TwistTS`), the warps at d = 1 (k = 1/2 for "tan");
+  3. in every start the shift of every series (one clock at a time) is chosen on a grid of 48
+     points over the period, the shared shape (warps, multipliers, common head b) held and the
+     series fitted by c0_i and alpha_i alone; then 20 iterations of L-BFGS;
+  4. the best `n_finish` (2) starts by the objective are trained: L-BFGS, then the grid again,
+     now with the series' whole head (c0_i, alpha_i, delta_i) at the current lambda, and
+     L-BFGS again while the grid moves a series (at most 3 trainings); the best is kept.
+  A series moves on the grid only to a point that lowers its loss and lies more than one grid
+  step away. Without the grid, a series can stay in the local optimum where alpha_i < 0 and
+  its shift is about half a cycle off (the inverted shape): at d = 1 that fit is as good as the
+  right one, and once the warp grows it is a separate minimum. With `lbfgs=False` the
+  trainings are `n_steps` Adam steps; `n_restarts`, `screen_steps`, `lr` and `optimizer` are
+  not used.
 * **lambda** by generalised cross-validation given the trained phases (training runs at
-  lambda = 1; the phases are polished at the chosen value). The grid is even in
+  lambda = 1; at the chosen value the grid and the trainings of step 4 are run again). The
+  grid is even in
   log(lambda) = logit(w), where w = lambda / (1 + lambda) is the weight of the penalty in
   (1 - w) loss + w penalty: 19 values 10^-3 ... 10^6 and both ends, w = 0 (lambda = 0, a head
   for every series) and w = 1 (delta = 0, the common head times alpha, solved without delta).

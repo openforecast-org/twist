@@ -14,7 +14,8 @@ multipliers shared). The heads minimise, given the phases,
     sum_i |z_i - c0_i - W_i b_i|^2 + lambda * sum_i |delta_i|^2 + ridge * (N |b|^2 + sum_i n_i alpha_i^2)
 
 with z_i = (y_i - l_i) / s_i, by alternating least squares; the warps and shifts are trained on
-the same loss divided by N, the heads solved again at every evaluation (variable projection)."""
+the same loss divided by N, the heads solved again at every evaluation (variable projection),
+from starts and a grid of the shifts per series (TwistGlobal._starts, _grid_shifts)."""
 
 import copy
 import math
@@ -28,7 +29,7 @@ from torch import nn
 from .base import _TwistBase
 from .layers import DTYPE, TWO_PI
 from .level import smooth
-from .search import choose_terms_pooled
+from .search import STARTS, choose_terms_pooled
 from .ts import TAN_START_K, WARPS, SeasonalNet, build_multipliers, default_span, start_shifts
 
 # the grid of lambda for GCV, even in log(lambda) = logit(w) for the weight w = lambda / (1 + lambda)
@@ -37,6 +38,8 @@ from .ts import TAN_START_K, WARPS, SeasonalNet, build_multipliers, default_span
 LAMBDAS = np.r_[0.0, 10.0 ** np.linspace(-3, 6, 19), np.inf]
 LAMBDA_START = 1.0                            # lambda while the warps and shifts are trained
 ALS_TOL, ALS_MOST = 1e-10, 100                # stop: relative drop of the loss, most sweeps
+SHIFT_GRID, SHIFT_ROUNDS = 48, 3              # grid of the shifts per period, most rounds
+SCREEN_ITER = 20                              # L-BFGS iterations of every start
 
 
 class GlobalSeasonalNet(SeasonalNet):
@@ -66,6 +69,10 @@ def moments(W, z, series, n_series):
     return G, h, zz, G[:, 0, 0].clone()
 
 
+def _finite(value):
+    return value if np.isfinite(value) else math.inf
+
+
 def _penalty(lam, delta):
     return 0.0 if math.isinf(lam) else lam * (delta ** 2).sum()
 
@@ -73,7 +80,8 @@ def _penalty(lam, delta):
 def solve_heads(G, h, zz, n, lam, ridge, alpha):
     """Heads given the phases by alternating least squares from alpha: (b, c0, delta) given
     alpha (one linear ridge problem, solved through its Schur complement for b), then
-    (c0, alpha, delta) per series given b and the scale shared by alpha and b balanced, until the loss drops by less than ALS_TOL of itself."""
+    (c0, alpha, delta) per series given b and the scale shared by alpha and b balanced, until
+    the loss drops by less than ALS_TOL of itself."""
     S, p, _ = G.shape
     q, N = p - 1, n.sum()
     eye = torch.eye(q, dtype=DTYPE)
@@ -81,8 +89,6 @@ def solve_heads(G, h, zz, n, lam, ridge, alpha):
     K = 1 if pooled else p              # (c0, delta) or c0 alone
     M = G[:, :K, :K] + torch.diag(torch.cat([torch.zeros(1, dtype=DTYPE),
                                              torch.full((K - 1,), lam, dtype=DTYPE)]))
-    pen_b = torch.zeros(S, K + 1, dtype=DTYPE)
-    pen_b[:, 1], pen_b[:, 2:] = ridge * n, lam
     before = math.inf
     for sweep in range(1, ALS_MOST + 1):
         C = alpha[:, None, None] * G[:, :K, 1:]                                  # (S, K, q)
@@ -91,26 +97,44 @@ def solve_heads(G, h, zz, n, lam, ridge, alpha):
         R = ((alpha ** 2)[:, None, None] * G[:, 1:, 1:] - C.transpose(1, 2) @ MC).sum(0) + ridge * N * eye
         r = (alpha[:, None] * h[:, 1:] - (C.transpose(1, 2) @ Mh[..., None])[..., 0]).sum(0)
         b = torch.linalg.solve(R, r)
-        Q = torch.zeros(p, K + 1, dtype=DTYPE)                    # (c0, alpha, delta) -> head
-        Q[0, 0], Q[1:, 1] = 1.0, b
-        if not pooled:
-            Q[1:, 2:] = eye
-        v = torch.linalg.solve(Q.T @ G @ Q + torch.diag_embed(pen_b), h @ Q)
-        c0, alpha = v[:, 0], v[:, 1]
-        delta = torch.zeros(S, q, dtype=DTYPE) if pooled else v[:, 2:]
+        c0, alpha, delta = heads_given_b(G, h, n, lam, ridge, b)
         # alpha_i b is unchanged by alpha * k, b / k: take the k with the least ridge penalty
         # (otherwise the sweeps creep along this almost flat direction)
         k = ((N * (b @ b)) / (n * alpha ** 2).sum().clamp(min=1e-300)) ** 0.25
         if torch.isfinite(k) and k > 0:
             alpha, b = alpha * k, b / k
-        beta = torch.cat([c0[:, None], alpha[:, None] * b + delta], dim=1)
-        rss = zz - 2 * (beta * h).sum(1) + (beta[:, None, :] @ G @ beta[..., None])[:, 0, 0]
-        loss = rss.sum() + _penalty(lam, delta) + ridge * (N * (b @ b) + (n * alpha ** 2).sum())
+        loss = (series_rss(G, h, zz, c0, alpha, delta, b).sum() + _penalty(lam, delta)
+                + ridge * (N * (b @ b) + (n * alpha ** 2).sum()))
         if before - loss <= ALS_TOL * abs(loss):
             break
         before = loss
     return {"c0": c0, "alpha": alpha, "delta": delta, "b": b, "sweeps": sweep,
             "penalty": _penalty(lam, delta) + ridge * (N * (b @ b) + (n * alpha ** 2).sum())}
+
+
+def heads_given_b(G, h, n, lam, ridge, b):
+    """(c0, alpha, delta) of every series given the common head b (the second half of a sweep
+    of solve_heads): per series a ridge problem in (c0, alpha, delta), delta dropped when lambda
+    is infinite."""
+    S, p, _ = G.shape
+    q = p - 1
+    pooled = math.isinf(lam)
+    K = 1 if pooled else p
+    pen = torch.zeros(S, K + 1, dtype=DTYPE)
+    pen[:, 1], pen[:, 2:] = ridge * n, lam
+    Q = torch.zeros(p, K + 1, dtype=DTYPE)                        # (c0, alpha, delta) -> head
+    Q[0, 0], Q[1:, 1] = 1.0, b
+    if not pooled:
+        Q[1:, 2:] = torch.eye(q, dtype=DTYPE)
+    v = torch.linalg.solve(Q.T @ G @ Q + torch.diag_embed(pen), h @ Q)
+    delta = torch.zeros(S, q, dtype=DTYPE) if pooled else v[:, 2:]
+    return v[:, 0], v[:, 1], delta
+
+
+def series_rss(G, h, zz, c0, alpha, delta, b):
+    """Residual sum of squares of every series from its moments."""
+    beta = torch.cat([c0[:, None], alpha[:, None] * b + delta], dim=1)
+    return zz - 2 * (beta * h).sum(1) + (beta[:, None, :] @ G @ beta[..., None])[:, 0, 0]
 
 
 def head_edf(G, alpha, lam, ridge):
@@ -154,19 +178,25 @@ class TwistGlobal(_TwistBase):
     transform : None (the default) or 'log'
         'log' fits log y (every observed y must be positive) and forecasts exp of it, without
         a bias correction.
-    Training parameters as for TwistTS (n_restarts, n_steps, screen_steps, n_finish, lbfgs,
-    ridge, lr, optimizer, seed, ...); alias_penalty is not available.
+    Training parameters: ridge, lbfgs, lbfgs_iter, n_finish, fix_exponents, lambda_exponent,
+    seed. There are no restarts of Adam: the series are aligned by their first harmonics, STARTS
+    common shifts are tried (the shifts of every series set by a grid over the period against
+    the common head, then SCREEN_ITER iterations of L-BFGS), and the best n_finish are trained
+    by L-BFGS and the grid of the shifts in turn until the grid moves no series (at most
+    SHIFT_ROUNDS trainings); docs/details.md, "Global model". n_restarts, n_steps, screen_steps,
+    lr and optimizer are not used (n_steps Adam steps replace L-BFGS when lbfgs=False).
+    alias_penalty is not available.
 
     After fit: labels_ (the series), scale_, alpha_ (scaled to a mean square of 1), b_ (the
     common head), delta_, c0_, lambda_, level_ (one per series) and diagnostics_, which holds
-    the restarts, the GCV curve, the per-series edf of the head and kappa = tr(I_g) / tr(I_i)
-    (computed after the fit, not used in it).
+    the training run, the series moved by each grid ("shift_moves"), the GCV curve, the
+    per-series edf of the head and kappa = tr(I_g) / tr(I_i) (computed after the fit, not used
+    in it).
     """
 
     def __init__(self, periods=(24,), harmonics="auto", cross_terms=(), warp="power",
-                 level="lowess", span=None, transform=None, screen_steps=200, n_finish=2,
-                 **train_kw):
-        super().__init__(screen_steps=screen_steps, n_finish=n_finish, **train_kw)
+                 level="lowess", span=None, transform=None, **train_kw):
+        super().__init__(**train_kw)
         if self.alias_penalty:
             raise ValueError("alias_penalty is not available in TwistGlobal")
         if level not in (None, "lowess", "supsmu"):
@@ -192,14 +222,87 @@ class TwistGlobal(_TwistBase):
 
     # ------------------------------------------------------------ training (for _TwistBase)
     def _build(self, rng, prep, restart=0):
-        if self._start_net is not None:
-            return copy.deepcopy(self._start_net)
-        net = GlobalSeasonalNet(self.periods, self.multipliers, self.n_series_, self.warp)
-        net.set_t0(start_shifts(self.periods, self.n_restarts, self.seed, False, prep["t"].numpy())[restart])
-        if self.warp == "tan":                 # as in TwistTS._build
-            with torch.no_grad():
-                net.delta.fill_(math.log(TAN_START_K))
-        return net
+        return copy.deepcopy(self._start_net)          # every training run starts from _start
+
+    def _starts(self, t, z, rows):
+        """The networks to train from (verification/global_plan.md, "Changes after results"):
+        every series aligned by the phase of its own first harmonic of each clock (least
+        squares on [1, sin, cos]), which puts the first harmonics of all series in phase with a
+        positive amplitude; then one network for each of STARTS common shifts spread over the
+        cycles (as the starts of TwistTS), the warps at d = 1 (k = 1/2 for "tan")."""
+        m, C = np.array(self.periods), len(self.periods)
+        rel = np.zeros((self.n_series_, C))
+        for i, r in enumerate(rows):
+            g = TWO_PI * t[r, None] / m
+            X = np.column_stack([np.ones(len(r)), np.sin(g), np.cos(g)])
+            coef = np.linalg.lstsq(X, z[r], rcond=None)[0]
+            rel[i] = np.arctan2(coef[1 + C:], coef[1:1 + C]) * m / TWO_PI
+        nets = []
+        for c in start_shifts(self.periods, STARTS, self.seed, False, t):
+            net = GlobalSeasonalNet(self.periods, self.multipliers, self.n_series_, self.warp)
+            net.set_t0(rel + c)
+            if self.warp == "tan":             # as TwistTS._build
+                with torch.no_grad():
+                    net.delta.fill_(math.log(TAN_START_K))
+            nets.append(net)
+        return nets
+
+    def _grid_shifts(self, net, prep, common=False):
+        """Every series' shift of each clock (one clock at a time) on SHIFT_GRID points evenly
+        over the period, the shared shape (warps, multipliers, common head b) held and the
+        series' own head (c0, alpha, delta) solved at each point; common=True: (c0, alpha) only,
+        delta = 0, so that the series is placed against the common head alone (the start, before
+        any training). A series moves to the best point only if it lowers its penalised loss and
+        lies more than one grid step from where it is (nearer, the training refines it anyway).
+        Returns the number of moves."""
+        S, lam = self.n_series_, self.lambda_
+        moved, lam_grid = 0, math.inf if common else lam
+        with torch.no_grad():
+            g = net(prep)
+            W = torch.cat([torch.sin(g), torch.cos(g)], dim=1)
+            b = self._heads(W, prep, lam, getattr(net, "alpha_warm", None))["b"]
+            grid = torch.arange(SHIFT_GRID, dtype=DTYPE) / SHIFT_GRID
+            for c in range(len(self.periods)):
+                now = net.phi[:, c].clone()
+                loss = torch.empty(S, SHIFT_GRID + 1, dtype=DTYPE)
+                for k, v in enumerate([now] + [v.expand(S) for v in grid]):
+                    net.phi[:, c] = v
+                    g = net(prep)
+                    G, h, zz, n = moments(torch.cat([torch.sin(g), torch.cos(g)], dim=1),
+                                          prep["y"], prep["series"], S)
+                    c0, alpha, delta = heads_given_b(G, h, n, lam_grid, self.ridge, b)
+                    pen = 0.0 if math.isinf(lam_grid) else lam_grid * (delta ** 2).sum(1)
+                    loss[:, k] = (series_rss(G, h, zz, c0, alpha, delta, b) + pen
+                                  + self.ridge * n * alpha ** 2)
+                best = torch.argmin(loss[:, 1:], dim=1)
+                far = torch.remainder(grid[best] - now + 0.5, 1.0) - 0.5
+                move = (loss[torch.arange(S), best + 1] < loss[:, 0]) & (far.abs() > 1.0 / SHIFT_GRID)
+                net.phi[:, c] = torch.where(move, grid[best], now)
+                moved += int(move.sum())
+        return moved
+
+    def _rounds(self, prep):
+        """The shifts by grid and training in turn, until the grid moves no series (the first
+        training always runs; at most SHIFT_ROUNDS). Returns the moves of every grid."""
+        moves = []
+        for k in range(SHIFT_ROUNDS):
+            moves.append(self._grid_shifts(self._start_net, prep))
+            if k and not moves[-1]:
+                break
+            self._train(prep)
+        return moves
+
+    def _train(self, prep, iterations=None):
+        """L-BFGS (as TwistTS after its search) from _start_net, lbfgs_iter iterations unless
+        given; n_steps Adam steps instead without L-BFGS."""
+        kept = self.n_restarts, self.n_steps, self.lbfgs_iter
+        try:
+            self.n_restarts, self.n_steps = 1, 0 if self.lbfgs else self.n_steps
+            self.lbfgs_iter = iterations or self.lbfgs_iter
+            self._fit_prepared(prep)
+        finally:
+            self.n_restarts, self.n_steps, self.lbfgs_iter = kept
+        self._start_net = self.net_
 
     def _heads(self, W, prep, lam, alpha=None):
         G, h, zz, n = moments(W, prep["y"], prep["series"], self.n_series_)
@@ -294,24 +397,37 @@ class TwistGlobal(_TwistBase):
         prep = {"t": torch.tensor(t, dtype=DTYPE), "series": torch.as_tensor(s),
                 "y": torch.tensor((y - level) / self.scale_[s], dtype=DTYPE)}
         self.y_mean_, self.y_sd_, self._prep_train = 0.0, 1.0, prep
-        self.lambda_, self._start_net, self.sweeps_ = LAMBDA_START, None, 0
-        self._fit_prepared(prep)
+        self.lambda_, self.sweeps_ = LAMBDA_START, 0
+        # every start: the grid of the shifts and SCREEN_ITER iterations of L-BFGS; the best
+        # n_finish: the rounds of grid and training; the best of them is trained once more
+        # (it is at its optimum: only for the bookkeeping of _fit_prepared)
+        screened = []
+        for net in self._starts(t, prep["y"].numpy(), rows):
+            self._grid_shifts(net, prep, common=True)
+            self._start_net = net
+            self._train(prep, SCREEN_ITER)
+            screened.append((_finite(self.diagnostics_["objective_standardised"]), self.net_))
+        screened.sort(key=lambda v: v[0])
+        finished = []
+        for _, net in screened[:max(1, self.n_finish)]:
+            self._start_net = net
+            moves = self._rounds(prep)
+            finished.append((_finite(self.diagnostics_["objective_standardised"]), self.net_, moves))
+        best = min(finished, key=lambda v: v[0])
+        _, self._start_net, moves = best
+        moves = {"lambda_start": moves}
+        if best is not finished[-1]:
+            self._train(prep)
         diag = self.diagnostics_
+        diag["starts"] = {"screened": [v[0] for v in screened], "finished": [v[0] for v in finished]}
 
         gcv, gcv_edf = self._gcv(prep)                  # lambda given the trained phases
         self.lambda_ = float(LAMBDAS[int(np.argmin(gcv))])
-        if self.lambda_ != LAMBDA_START:                # polish the phases at this lambda
-            kept = self.n_restarts, self.n_steps, self.runs_, self.best_restart_
-            self._start_net = self.net_
-            try:
-                self.n_restarts, self.n_steps = 1, 0
-                self._fit_prepared(prep)
-            finally:
-                self.n_restarts, self.n_steps = kept[:2]
-                self._start_net = None
+        if self.lambda_ != LAMBDA_START:                # the rounds again at this lambda
+            moves["lambda"] = self._rounds(prep)
             diag["lbfgs_gain_after_lambda"] = self.diagnostics_["lbfgs_gain"]
             diag["objective_standardised"] = self.diagnostics_["objective_standardised"]
-            self.runs_, self.best_restart_ = kept[2:]
+        self._start_net = None
 
         # the level once more, from y less the fit, and the heads solved again
         W = self._waves(prep)
@@ -333,7 +449,7 @@ class TwistGlobal(_TwistBase):
         diag.update({"mse": float(torch.mean(rest ** 2)), "lambda": self.lambda_, "weight": weight,
                      "lambdas": LAMBDAS.copy(), "gcv": gcv, "edf_gcv": gcv_edf,
                      "edf": edf, "kappa": np.sum(self.alpha_ ** 2 * info) / info,
-                     "als_sweeps_most": self.sweeps_, "search": record})
+                     "als_sweeps_most": self.sweeps_, "search": record, "shift_moves": moves})
         self.diagnostics_ = diag
         return self
 
