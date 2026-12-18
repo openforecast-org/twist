@@ -163,4 +163,20 @@ simulation. Where "Model" is silent or had to be made precise:
 
 ## Changes after results
 
-(none yet)
+* **Recovery test (2) of tests/test_global.py** (2026-12-18). As first written it compared
+  the holdout RMSE and passed on its seed only. On 10 seeds (K = 10, n = 48, the test's
+  generator, 100 series), in units of each series' scale against the true mean: noise floor
+  RMSE 0.484; TwistTS 0.584, TwistGlobal 0.574 (ratio of means per seed 0.933 to 1.021, mean
+  0.984, below 1 on 7 of 10). The excess mean square splits into the level, 0.061 (TwistTS)
+  and 0.065 (global), with errors correlated 0.95 between the models since the level is
+  per series in both, and the seasonal shape, 0.057 and 0.042 (26% less with the global
+  model; less on 9 of 10 seeds). So the noise dominates, half of what is left is the level,
+  which pooling cannot touch, and the shape, which is pooled, gains as expected. The test now
+  compares the shape error. The level of two cycles by lowess has an error about 12 times
+  that of the mean of a constant level (0.061 against 0.005): a question for TwistTS, not
+  for pooling, left for later.
+* **lambda grid** (same day). GCV chose lambda = 10^3, the top of the grid, on 6 of the 10
+  seeds above. The grid is now even in logit(w), w = lambda / (1 + lambda), over
+  10^-3 ... 10^6, plus both ends: w = 0 (lambda = 0) and w = 1 (delta = 0, solved without
+  delta). On seed 1, GCV now chooses w = 1, the fully pooled head; the GCV values are
+  continuous into both ends (edf 39 at w = 0, 21 at w = 1).

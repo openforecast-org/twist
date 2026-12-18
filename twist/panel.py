@@ -31,7 +31,10 @@ from .level import smooth
 from .search import choose_terms_pooled
 from .ts import TAN_START_K, WARPS, SeasonalNet, build_multipliers, default_span, start_shifts
 
-LAMBDAS = 10.0 ** np.linspace(-3, 3, 13)     # the grid of lambda for GCV
+# the grid of lambda for GCV, even in log(lambda) = logit(w) for the weight w = lambda / (1 + lambda)
+# of the penalty in (1 - w) loss + w penalty, with both ends: w = 0 (lambda = 0, a head for
+# every series) and w = 1 (lambda = inf, delta = 0: one common head times alpha)
+LAMBDAS = np.r_[0.0, 10.0 ** np.linspace(-3, 6, 19), np.inf]
 LAMBDA_START = 1.0                            # lambda while the warps and shifts are trained
 ALS_TOL, ALS_MOST = 1e-10, 100                # stop: relative drop of the loss, most sweeps
 
@@ -63,6 +66,10 @@ def moments(W, z, series, n_series):
     return G, h, zz, G[:, 0, 0].clone()
 
 
+def _penalty(lam, delta):
+    return 0.0 if math.isinf(lam) else lam * (delta ** 2).sum()
+
+
 def solve_heads(G, h, zz, n, lam, ridge, alpha):
     """Heads given the phases by alternating least squares from alpha: (b, c0, delta) given
     alpha (one linear ridge problem, solved through its Schur complement for b), then
@@ -70,21 +77,27 @@ def solve_heads(G, h, zz, n, lam, ridge, alpha):
     S, p, _ = G.shape
     q, N = p - 1, n.sum()
     eye = torch.eye(q, dtype=DTYPE)
-    M = G + torch.diag(torch.cat([torch.zeros(1, dtype=DTYPE), torch.full((q,), lam, dtype=DTYPE)]))
-    pen_b = torch.zeros(S, p + 1, dtype=DTYPE)
+    pooled = math.isinf(lam)            # delta = 0: drop it from both halves of a sweep
+    K = 1 if pooled else p              # (c0, delta) or c0 alone
+    M = G[:, :K, :K] + torch.diag(torch.cat([torch.zeros(1, dtype=DTYPE),
+                                             torch.full((K - 1,), lam, dtype=DTYPE)]))
+    pen_b = torch.zeros(S, K + 1, dtype=DTYPE)
     pen_b[:, 1], pen_b[:, 2:] = ridge * n, lam
     before = math.inf
     for sweep in range(1, ALS_MOST + 1):
-        C = alpha[:, None, None] * G[:, :, 1:]                                   # (S, p, q)
+        C = alpha[:, None, None] * G[:, :K, 1:]                                  # (S, K, q)
         MC = torch.linalg.solve(M, C)
-        Mh = torch.linalg.solve(M, h[..., None])[..., 0]
+        Mh = torch.linalg.solve(M, h[:, :K, None])[..., 0]
         R = ((alpha ** 2)[:, None, None] * G[:, 1:, 1:] - C.transpose(1, 2) @ MC).sum(0) + ridge * N * eye
         r = (alpha[:, None] * h[:, 1:] - (C.transpose(1, 2) @ Mh[..., None])[..., 0]).sum(0)
         b = torch.linalg.solve(R, r)
-        Q = torch.zeros(p, p + 1, dtype=DTYPE)                    # (c0, alpha, delta) -> head
-        Q[0, 0], Q[1:, 1], Q[1:, 2:] = 1.0, b, eye
+        Q = torch.zeros(p, K + 1, dtype=DTYPE)                    # (c0, alpha, delta) -> head
+        Q[0, 0], Q[1:, 1] = 1.0, b
+        if not pooled:
+            Q[1:, 2:] = eye
         v = torch.linalg.solve(Q.T @ G @ Q + torch.diag_embed(pen_b), h @ Q)
-        c0, alpha, delta = v[:, 0], v[:, 1], v[:, 2:]
+        c0, alpha = v[:, 0], v[:, 1]
+        delta = torch.zeros(S, q, dtype=DTYPE) if pooled else v[:, 2:]
         # alpha_i b is unchanged by alpha * k, b / k: take the k with the least ridge penalty
         # (otherwise the sweeps creep along this almost flat direction)
         k = ((N * (b @ b)) / (n * alpha ** 2).sum().clamp(min=1e-300)) ** 0.25
@@ -92,12 +105,12 @@ def solve_heads(G, h, zz, n, lam, ridge, alpha):
             alpha, b = alpha * k, b / k
         beta = torch.cat([c0[:, None], alpha[:, None] * b + delta], dim=1)
         rss = zz - 2 * (beta * h).sum(1) + (beta[:, None, :] @ G @ beta[..., None])[:, 0, 0]
-        loss = rss.sum() + lam * (delta ** 2).sum() + ridge * (N * (b @ b) + (n * alpha ** 2).sum())
+        loss = rss.sum() + _penalty(lam, delta) + ridge * (N * (b @ b) + (n * alpha ** 2).sum())
         if before - loss <= ALS_TOL * abs(loss):
             break
         before = loss
     return {"c0": c0, "alpha": alpha, "delta": delta, "b": b, "sweeps": sweep,
-            "penalty": lam * (delta ** 2).sum() + ridge * (N * (b @ b) + (n * alpha ** 2).sum())}
+            "penalty": _penalty(lam, delta) + ridge * (N * (b @ b) + (n * alpha ** 2).sum())}
 
 
 def head_edf(G, alpha, lam, ridge):
@@ -107,16 +120,17 @@ def head_edf(G, alpha, lam, ridge):
     G = G.numpy()
     S, p, _ = G.shape
     q, N = p - 1, G[:, 0, 0].sum()
-    D = S * p + q
+    K = 1 if math.isinf(lam) else p     # (c0, delta) per series, or c0 alone when delta = 0
+    D = S * K + q
     A, own = np.zeros((D, D)), []
     for i in range(S):
-        Ai = np.zeros((p + q, p + q))
-        Ai[:p, :p], Ai[:p, p:] = G[i], alpha[i] * G[i][:, 1:]
-        Ai[p:, :p], Ai[p:, p:] = Ai[:p, p:].T, alpha[i] ** 2 * G[i][1:, 1:]
-        idx = np.r_[np.arange(i * p, (i + 1) * p), np.arange(S * p, D)]
+        Ai = np.zeros((K + q, K + q))
+        Ai[:K, :K], Ai[:K, K:] = G[i][:K, :K], alpha[i] * G[i][:K, 1:]
+        Ai[K:, :K], Ai[K:, K:] = Ai[:K, K:].T, alpha[i] ** 2 * G[i][1:, 1:]
+        idx = np.r_[np.arange(i * K, (i + 1) * K), np.arange(S * K, D)]
         A[np.ix_(idx, idx)] += Ai
         own.append((idx, Ai))
-    penalty = np.r_[np.tile(np.r_[0.0, np.full(q, lam)], S), np.full(q, ridge * N)]
+    penalty = np.r_[np.tile(np.r_[0.0, np.full(K - 1, lam)], S), np.full(q, ridge * N)]
     inverse = np.linalg.inv(A + np.diag(penalty))
     return np.array([np.sum(inverse[np.ix_(idx, idx)] * Ai) for idx, Ai in own])
 
@@ -315,7 +329,8 @@ class TwistGlobal(_TwistBase):
         G = moments(W, prep["y"], prep["series"], S)[0]
         info = np.array([float(torch.trace(G[i, 1:, 1:])) for i in range(S)])
         edf = head_edf(G, heads["alpha"].numpy(), self.lambda_, self.ridge)
-        diag.update({"mse": float(torch.mean(rest ** 2)), "lambda": self.lambda_,
+        weight = 1.0 if math.isinf(self.lambda_) else self.lambda_ / (1 + self.lambda_)
+        diag.update({"mse": float(torch.mean(rest ** 2)), "lambda": self.lambda_, "weight": weight,
                      "lambdas": LAMBDAS.copy(), "gcv": gcv, "edf_gcv": gcv_edf,
                      "edf": edf, "kappa": np.sum(self.alpha_ ** 2 * info) / info,
                      "als_sweeps_most": self.sweeps_, "search": record})

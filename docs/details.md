@@ -143,8 +143,12 @@ dropped. For series i,
   given b. The shifts and exponents are trained by the machinery of `TwistTS` (restarts,
   screening, Adam, L-BFGS) on this loss divided by N, with the heads solved again at every
   evaluation (variable projection).
-* **lambda** by generalised cross-validation given the trained phases over 13 values
-  10^-3 ... 10^3 (training runs at lambda = 1; the phases are polished at the chosen value).
+* **lambda** by generalised cross-validation given the trained phases (training runs at
+  lambda = 1; the phases are polished at the chosen value). The grid is even in
+  log(lambda) = logit(w), where w = lambda / (1 + lambda) is the weight of the penalty in
+  (1 - w) loss + w penalty: 19 values 10^-3 ... 10^6 and both ends, w = 0 (lambda = 0, a head
+  for every series) and w = 1 (delta = 0, the common head times alpha, solved without delta).
+  `diagnostics_["weight"]` gives the chosen w.
 * **harmonics="auto"**: the growth rule of `TwistTS`, one term for all series at a time,
   chosen and stopped by the rolling-origin error pooled over the standardised series.
 * **transform="log"** fits log y and forecasts exp of it (no bias correction).
