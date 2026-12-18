@@ -162,7 +162,11 @@ data (default 10) with random weights, and are trained by gradients with restart
      of the gradients with a step size per parameter and keeps the parameters of `Twist` within
      wide limits. It trains much better with fast cycles, where Adam's steps are too large, but
      with 16-8 units it overfits: lower in-sample errors in all nine test cases and holdout
-     errors 43% higher over five origins (branch `optimiser-steps`).
+     errors 43% higher over five origins (branch `optimiser-steps`). That was the old `Twist` with a time index.
+     Where Adam is the default now, Rprop is as good on average: with `hidden=(16, 8)` on the 15
+     data sets of `verification/cross_section.py`, the holdout RMSE is 0.98 times that with Adam
+     (95% interval 0.93-1.04), at 21% more time; in `TwistTS` with 3 or 6 harmonics, 0.998 and
+     0.999, at 2-3% more time (`verification/rprop.py`).
   2. An L-BFGS polish (`lbfgs=True`, `lbfgs_iter=200`), kept only if the objective improves.
 * **Restart screening** (`TwistTS`). All restarts run for `screen_steps=200` Adam steps,
   then only the `n_finish=2` with the lowest objective are finished. From the same 20 starts

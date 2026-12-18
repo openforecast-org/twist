@@ -1,3 +1,9 @@
+twist v0.18.1 (Release date: unreleased)
+=======
+
+Changes:
+* New experiment `verification/rprop.py`: Rprop against Adam where Adam is the default. The holdout RMSE is 2% lower on average with Rprop for `Twist(hidden=(16, 8))` over 15 data sets (95% interval 7% lower to 4% higher; 31% higher on mpg, 16 to 19% lower on Boston and airquality), at 21% more time per fit, and the same within 0.3% for `TwistTS` with 3 or 6 harmonics, at 2 to 3% more time. Adam stays the default; `optimizer="rprop"` is an option in both models.
+
 twist v0.18.0 (Release date: unreleased)
 =======
 
