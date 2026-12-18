@@ -12,7 +12,23 @@ from scipy.linalg import cho_solve_banded, cholesky_banded
 from scipy.optimize import minimize, minimize_scalar
 from scipy.sparse import csr_matrix
 
-LEVELS = (None, "lowess", "supsmu", "whittaker", "ma", "diff")
+# the public `level` of TwistTS and TwistGlobal -> the (method, trend) pair of the internals
+LEVELS = {None: (None, None), "theta": ("whittaker", "theta"), "drift": ("whittaker", "drift"),
+          "local": ("whittaker", "local"), "whittaker": ("whittaker", None), "lowess": ("lowess", None),
+          "supsmu": ("supsmu", None), "ma": ("ma", None), "diff": ("diff", None)}
+
+
+def resolve_level(level, exclude=()):
+    """(method, trend) of the public level; ValueError listing the accepted values otherwise."""
+    if level not in LEVELS or level in exclude:
+        accepted = [k for k in LEVELS if k not in exclude]
+        raise ValueError("level must be one of " + ", ".join(map(repr, accepted)) + f"; got {level!r}")
+    return LEVELS[level]
+
+
+def public_level(method, trend):
+    """The public level of a (method, trend) pair."""
+    return next(k for k, v in LEVELS.items() if v == (method, trend))
 LAMBDA_BOUNDS = (1e-4, 1e8)        # of the Whittaker smoother; at the upper bound the level is flat
 
 

@@ -53,7 +53,7 @@ You choose the periods, in the units of `t`. The harmonics and cross terms are c
 how well they forecast (`harmonics="auto"`, see
 [Choosing the cycles and harmonics](#choosing-the-cycles-and-harmonics)). The defaults are the
 recommended settings.
-By default a changing level is taken out with lowess (see
+By default a changing level is taken out with the Whittaker smoother and half its drift (`level="theta"`, see
 [Changing level](#changing-level-lowess-supsmu-and-differences)).
 
 **With features**, such as temperature and holidays, one row per time:
@@ -120,19 +120,24 @@ Both models have the same methods:
 
 A sum of sinusoids moves around a constant, so a level that wanders, such as a random
 walk, needs its own term. `level` adds one to `TwistTS`. The level never enters the phases,
-and forecasts keep its last value: there is no trend. The exception is `level="whittaker"` with
-`trend="drift"`, `"theta"` or `"local"`, whose forecasts follow the drift, half of it, or the
-last slope (see `docs/details.md`).
+and forecasts keep its last value: there is no trend. The exceptions are `level="drift"`,
+`"theta"` (the default) and `"local"`, a Whittaker level whose forecasts follow the drift, half
+of it, or the last slope (see `docs/details.md`).
 
 | `level` | What it does | When |
 |---|---|---|
-| `"lowess"` | `y = level + network`, the level from a lowess smoother | the default |
+| `"theta"` | the Whittaker level (Kalman smoother of the local level model with drift), forecasts with half the drift | the default |
+| `"drift"` | the same level, forecasts with the full drift | steady trends |
+| `"local"` | the local linear trend model, forecasts with the last slope | changing slopes |
+| `"whittaker"` | the same smoother without a trend, flat forecasts | no trend |
+| `"lowess"` | `y = level + network`, the level from a lowess smoother | the default before 0.26.0 |
 | `"supsmu"` | the same with Friedman's super smoother | an alternative to lowess |
 | `"diff"` | the changes of `y` are fitted by the changes of the network | short horizons |
 | `None` | no level | `y` with a constant level |
 
 ```python
-s = TwistTS(periods=[24, 168])                              # lowess
+s = TwistTS(periods=[24, 168])                              # theta
+s = TwistTS(periods=[24, 168], level="lowess")              # lowess
 s = TwistTS(periods=[24, 168], level=None)                  # no level
 ```
 

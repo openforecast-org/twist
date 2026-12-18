@@ -28,7 +28,7 @@ from torch import nn
 
 from .base import _TwistBase
 from .layers import DTYPE, TWO_PI
-from .level import TRENDS, extend, fit_level, smooth
+from .level import extend, fit_level, resolve_level, smooth
 from .search import STARTS, choose_terms_pooled
 from .ts import TAN_START_K, WARPS, SeasonalNet, build_multipliers, default_span, start_shifts
 
@@ -151,15 +151,14 @@ class TwistGlobal(_TwistBase):
         as TwistTS does, with the rolling-origin error pooled over the standardised series
         (twist/search.py, choose_terms_pooled); with no series long enough (three of the longest
         cycles before the first origin) one harmonic per clock is used, with a warning.
-    level : 'lowess' (the default), 'supsmu', 'whittaker', 'ma' or None
+    level : 'theta' (the default), 'drift', 'local', 'whittaker', 'lowess', 'supsmu', 'ma' or None
         The level of every series, as in TwistTS (smoothed, fitted, smoothed once more and the
-        heads solved again; flat in forecasts). whittaker: lambda by REML for every series.
+        heads solved again; flat in forecasts, except 'theta', 'drift' and 'local', whose forecasts
+        follow the series' own half drift, drift or last slope, level_[i]["slope"]). The Whittaker
+        levels: lambda by REML for every series.
     span : float or None
         The smoother's window in time units; None: from the longest period and the series' own
         sampling, as in TwistTS. Not used by whittaker.
-    trend : None (the default), 'drift', 'theta' or 'local'
-        Only with level='whittaker', as in TwistTS: forecasts of every series follow its own
-        drift (full or half) or last slope, level_[i]["slope"].
     transform : None (the default) or 'log'
         'log' fits log y (every observed y must be positive) and forecasts exp of it, without
         a bias correction.
@@ -179,19 +178,13 @@ class TwistGlobal(_TwistBase):
     """
 
     def __init__(self, periods=(24,), harmonics="auto", cross_terms=(), warp="power",
-                 level="lowess", span=None, transform=None, trend=None, **train_kw):
+                 level="theta", span=None, transform=None, **train_kw):
         super().__init__(**train_kw)
         if self.alias_penalty:
             raise ValueError("alias_penalty is not available in TwistGlobal")
-        if level not in (None, "lowess", "supsmu", "whittaker", "ma"):
-            raise ValueError("level must be None, 'lowess', 'supsmu', 'whittaker' or 'ma'")
+        self._method, self.trend = resolve_level(level, exclude=("diff",))
         if span is not None and not span > 0:
             raise ValueError("span must be positive")
-        if trend not in TRENDS:
-            raise ValueError("trend must be None, 'drift', 'theta' or 'local'")
-        if trend is not None and level != "whittaker":
-            raise ValueError("trend is only available with level='whittaker'")
-        self.trend = trend
         if transform not in (None, "log"):
             raise ValueError("transform must be None or 'log'")
         if warp not in WARPS:
@@ -413,11 +406,11 @@ class TwistGlobal(_TwistBase):
         # the level once more, from y less the fit, and the heads solved again
         W = self._waves(prep)
         z_fit = (self._fitted(W, prep["series"], self._heads(W, prep, self.lambda_)).numpy())
-        self.level_ = [] if self.level is not None else None
+        self.level_ = [] if self._method is not None else None
         for i, r in enumerate(rows):
-            if self.level is not None:
+            if self._method is not None:
                 times, values, level[r], slope = self._smooth(t[r], y[r] - self.scale_[i] * z_fit[r])
-                self.level_.append({"method": self.level, "t": times, "values": values})
+                self.level_.append({"method": self._method, "t": times, "values": values})
                 if self.trend is not None:
                     self.level_[-1].update(trend=self.trend, slope=slope)
         prep["y"] = torch.tensor((y - level) / self.scale_[s], dtype=DTYPE)
@@ -443,13 +436,13 @@ class TwistGlobal(_TwistBase):
     def _smooth(self, t, z):
         """(times, level at the times, level at t, slope of its forecasts) of one series; zeros
         without a level."""
-        if self.level is None:
+        if self._method is None:
             return None, None, np.zeros(len(z)), 0.0
         if self.trend is not None:
             times, values, record = fit_level(t, z, self.trend, periods=self.periods)
             return times, values, np.interp(t, times, values), record["slope"]
-        span = default_span(self.level, self.periods, t) if self.span is None else self.span
-        times, values = smooth(self.level, t, z, span, periods=self.periods)
+        span = default_span(self._method, self.periods, t) if self.span is None else self.span
+        times, values = smooth(self._method, t, z, span, periods=self.periods)
         return times, values, np.interp(t, times, values), 0.0
 
     def _gcv(self, prep):

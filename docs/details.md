@@ -256,15 +256,15 @@ The decisions where the design was silent are in `verification/global_plan.md`
   the smoother must be one linear map, so lambda is that of the fit of the cycles, held fixed, and
   the plain smoother (no harmonics; the cycles are fitted there) is used. `span` is not used.
   `level_["lambda"]` records it. Kitagawa and Gersch (1996), Harvey (1989).
-* **Whittaker level with a trend** (`trend=` with `level="whittaker"`; `twist/level.py`,
-  `whittaker_trend`). `trend="drift"`: the local level model with drift,
+* **Whittaker level with a trend** (`level="drift"`, `"theta"`, `"local"`; `twist/level.py`,
+  `whittaker_trend`). `level="drift"`: the local level model with drift,
   `l_j = l_{j-1} + g_j d + eta_j`. With `l_j = d tau_j + r_j`, `tau_j = (tau_j - tau_1) / step`
   the time in usual steps and `r` a random walk, the drift is one more fixed effect beside the
   harmonics: lambda by the REML above with the columns `[Z, tau]` (k + 1 of them), `(bhat, dhat)`
   by GLS, the level `A^-1 W (ybar - Z bhat - tau dhat) + tau dhat`. Forecasts: the last level plus
-  `dhat (t - t_n) / step`. `trend="theta"`: the same fit and level, forecasts with `dhat / 2`
+  `dhat (t - t_n) / step`. `level="theta"`: the same fit and level, forecasts with `dhat / 2`
   (the Theta method is exponential smoothing with half the OLS slope as drift; Hyndman and
-  Billah 2003). `trend="local"`: the local linear trend model `l_j = l_{j-1} + g_j b_{j-1} + eta_j`,
+  Billah 2003). `level="local"`: the local linear trend model `l_j = l_{j-1} + g_j b_{j-1} + eta_j`,
   `b_j = b_{j-1} + zeta_j`, `var(eta_j) = s2 g_j / lambda1`, `var(zeta_j) = s2 g_j / lambda2`, `l_1`, `b_1`
   diffuse. With the states interleaved, `x = (l_1, b_1, ..., l_n, b_n)`, the posterior mean minimises
   `sum w_j (ybar_j - l_j)^2 + lambda1 sum (l_j - l_{j-1} - g_j b_{j-1})^2 / g_j + lambda2 sum (b_j - b_{j-1})^2 / g_j`,

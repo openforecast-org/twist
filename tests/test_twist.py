@@ -366,7 +366,7 @@ def test_level_arguments():
         TwistTS(level="spline")
     with pytest.raises(ValueError, match="span"):
         TwistTS(level="lowess", span=0)
-    assert TwistTS().level == "lowess"
+    assert TwistTS().level == "theta"
     for name in ("level", "span", "unit_penalty"):               # not for cross-sections
         with pytest.raises(TypeError):
             Twist(**{name: 1})
