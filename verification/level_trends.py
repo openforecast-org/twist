@@ -11,6 +11,11 @@ Usage:
   .venv/bin/python verification/level_trends.py summary       -> verification/results/level_trends.{json,md}
   .venv/bin/python verification/level_trends.py plot          -> verification/level_trends_worst_<method>_XX.png
   .venv/bin/python verification/level_trends.py all WORKERS   -> run and summary in one call
+  .venv/bin/python verification/level_trends.py confirm WORKERS [--master-seed S] [--reuse FILE]
+      -> run, summary and the paired tests of theta against each other smoother (verification/paired_test.py)
+--master-seed S draws new series: the seed of series rep of cell is SeedSequence([S, cell, rep])
+instead of [cell, rep]. --reuse FILE copies fits already made on the same draws (a runs file, .gz
+allowed) instead of refitting them.
 The run appends one line per fit and skips fits already there, so it can be resumed. Under
 `claimset lab run` (CLAIMSET_RUN_DIR set) the runs file and the summary go to that fresh folder
 instead of verification/results/, and the overall numbers to $CLAIMSET_RESULTS."""
@@ -47,7 +52,7 @@ def series(cell, rep):
     if cell < len(first.CELLS):
         return first.series(cell, rep)
     _, n = CELLS[cell]
-    rng = np.random.default_rng([cell, rep])
+    rng = np.random.default_rng(first.seed_sequence(cell, rep))
     T = np.arange(n + H, dtype=float)
     level = 0.03 * np.maximum(T - rng.integers(n // 2, n), 0.0)
     y = level + first.shape((T % M) / M) + rng.normal(0, SD, n + H)
@@ -99,8 +104,10 @@ def one(task):
     return out
 
 
-def warm_up():
-    """Imports and one call of every level on a short series, so that no timing holds them."""
+def warm_up(master=None):
+    """Imports and one call of every level on a short series, so that no timing holds them. Sets the
+    master seed in the worker (the workers are started by forkserver and do not inherit it)."""
+    first.MASTER = master
     import torch
     torch.set_num_threads(1)
     t, y = series(0, 0)[:2]
@@ -117,12 +124,29 @@ def run(workers):
     tasks = [(c, r, m) for c in range(len(CELLS)) for r in range(REPS) for m in METHODS if (c, r, m) not in done]
     tasks.sort(key=lambda k: (-CELLS[k[0]][1], k[2] != "whittaker+local"))    # long series and local first
     print(f"{len(tasks)} fits to run on {workers} workers", flush=True)
-    with Pool(workers, initializer=warm_up, maxtasksperchild=20) as pool, open(RUNS, "a") as f:
+    with Pool(workers, initializer=warm_up, initargs=(first.MASTER,), maxtasksperchild=20) as pool, open(RUNS, "a") as f:
         for k, out in enumerate(pool.imap_unordered(one, tasks), 1):
             f.write(json.dumps(out) + "\n")
             f.flush()
             if k % 200 == 0:
                 print(k, flush=True)
+
+
+def reuse(path):
+    """Copies the fits of path (a runs file of the same draws) into RUNS."""
+    import gzip
+    with (gzip.open if path.endswith(".gz") else open)(path, "rt") as f, open(RUNS, "a") as g:
+        g.writelines(line for line in f if line.strip())
+
+
+def tests():
+    """Per-series log RMSSE ratios of theta to each other smoother; one-sided Wilcoxon tests, Holm over the six."""
+    import paired_test
+    table = load()
+    theta = "whittaker+theta"
+    ratios = {m: [np.log(table[(c, r, theta)]["rmsse"] / table[(c, r, m)]["rmsse"])
+                  for c in range(len(CELLS)) for r in range(REPS)] for m in METHODS if m != theta}
+    return paired_test.rows(ratios, "theta", "RMSSE")
 
 
 def load():
@@ -295,6 +319,22 @@ if __name__ == "__main__":
     elif sys.argv[1] == "all":
         run(int(sys.argv[2]))
         summary()
+    elif sys.argv[1] == "confirm":
+        args = sys.argv[3:]
+        if "--master-seed" in args:
+            first.MASTER = int(args[args.index("--master-seed") + 1])
+        if "--reuse" in args:
+            reuse(args[args.index("--reuse") + 1])
+        run(int(sys.argv[2]))
+        summary()
+        path = os.environ.get("CLAIMSET_RESULTS")
+        if path:
+            with open(path) as f:
+                res = json.load(f)
+            with open(path, "w") as f:
+                json.dump(res + tests(), f)
+        else:
+            print(json.dumps(tests(), indent=1))
     elif sys.argv[1] == "summary":
         summary()
     else:

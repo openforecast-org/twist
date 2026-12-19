@@ -1,3 +1,9 @@
+twist v0.27.1 (Release date: unreleased)
+=======
+
+Changes:
+* `verification/level_trends.py` and `verification/harmonics.py` have a confirmatory mode, `confirm WORKERS [--master-seed S] [--reuse FILE]`: `--master-seed` draws new simulated series (seeded by `SeedSequence([S, ...])` instead of the original seeds), `--reuse` takes fits already made on the same draws. It reports per-series paired tests: one-sided Wilcoxon signed-rank tests on log error ratios with Holm's correction (`verification/paired_test.py`), of the theta smoother against each other smoother (RMSSE) and of `harmonics="auto"` against 3 harmonics and against the best fixed count in hindsight (holdout RMSE). The original draws and the existing modes are unchanged; the package is unchanged.
+
 twist v0.27.0 (Release date: unreleased)
 =======
 

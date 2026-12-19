@@ -37,12 +37,18 @@ def shape(u):
 
 
 SEASONAL_MEAN = float(shape(np.arange(M) / M).mean())
+MASTER = None      # a master seed: None gives the original draws, an integer new ones (verification/level_trends.py --master-seed)
+
+
+def seed_sequence(cell, rep):
+    """The seed of series rep of cell: [cell, rep], or [MASTER, cell, rep] under a master seed."""
+    return np.random.SeedSequence([cell, rep] if MASTER is None else [MASTER, cell, rep])
 
 
 def series(cell, rep):
     """(t, y, true level over the sample, t ahead, y ahead) of series rep of cell."""
     dynamics, n = CELLS[cell]
-    rng = np.random.default_rng([cell, rep])
+    rng = np.random.default_rng(seed_sequence(cell, rep))
     T = np.arange(n + H, dtype=float)
     if dynamics == "constant":
         level = np.zeros(n + H)

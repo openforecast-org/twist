@@ -26,6 +26,13 @@ Since 0.26.0 the fits of every arm use the default smoother of TwistTS ("theta")
 search of "rolling" and "limit" still holds a lowess level fixed.
 
 Usage:  nice -n 19 python verification/harmonics.py run WORKERS | summary | all WORKERS   (run resumes)
+        nice -n 19 python verification/harmonics.py confirm WORKERS [--master-seed S] [--reuse FILE]
+The confirmatory mode fits 1, 2, 3, 6 harmonics and "auto" on 20 draws of each of the eight simulated
+series (not taylor) and tests auto against 3 harmonics and against the best fixed count of each
+series design in hindsight (verification/paired_test.py, on per-draw log holdout RMSE ratios). Without
+--master-seed the draws are the "fresh" ones (10 to 29); with it, draws 0 to 19 seeded by
+SeedSequence([S, draw, *map(ord, case)]). --reuse FILE copies the results of a harmonics.json made on
+the same draws instead of refitting them.
 Under `claimset lab run` (CLAIMSET_RUN_DIR set) the results file goes to that fresh folder instead
 of verification/results/, and "all" writes the headline numbers to $CLAIMSET_RESULTS.
 """
@@ -52,6 +59,7 @@ FIXED = ["1", "2", "3", "6"]
 FIRST = FIXED + ["rolling", "limit"]
 ARMS = FIRST + ["auto"]
 FRESH = range(10, 30)
+MASTER = None       # master seed of the confirmatory mode; None: the original draws
 CASES = {"plain": 10, "warped": 10, "sharp": 10, "cross": 10, "warped-ar": 10, "sharp-ar": 10,
          "warped-walk": 10, "monthly": 10, "taylor": 5}
 MOST, PATIENCE, ORIGINS = 20, 4, 4
@@ -66,7 +74,8 @@ def data(case, o):
         X, y, h = N.data("time-y")
         n, a = len(y) - 5 * h, o * h
         return y[a:a + n], y[a + n:a + n + h], (48, 336)
-    rng = np.random.default_rng([o, *map(ord, case)])
+    rng = np.random.default_rng(np.random.SeedSequence([o, *map(ord, case)] if MASTER is None
+                                                         else [MASTER, o, *map(ord, case)]))
     if case == "monthly":
         n, h = 120, 12
         t = np.arange(float(n + h))
@@ -220,11 +229,22 @@ def all_jobs():
             + [(c, o, a) for c in CASES if c != "taylor" for o in FRESH for a in FIXED + ["auto"]])
 
 
-def run(workers):
+def set_master(master):
+    """Sets the master seed in a worker (the workers are started by forkserver and do not inherit it)."""
+    global MASTER
+    MASTER = master
+
+
+def confirm_jobs():
+    draws = FRESH if MASTER is None else range(20)
+    return [(c, o, a) for c in CASES if c != "taylor" for o in draws for a in FIXED + ["auto"]]
+
+
+def run(workers, jobs=all_jobs):
     res = json.load(open(FILE)) if os.path.exists(FILE) else []
     done = {(q["case"], q["o"], q["arm"]) for q in res}
-    with Pool(workers) as pool:
-        for x in pool.imap_unordered(job, [j for j in all_jobs() if j not in done], chunksize=1):
+    with Pool(workers, initializer=set_master, initargs=(MASTER,)) as pool:
+        for x in pool.imap_unordered(job, [j for j in jobs() if j not in done], chunksize=1):
             res.append(x)
             json.dump(res, open(FILE + ".tmp", "w"))
             os.replace(FILE + ".tmp", FILE)
@@ -281,7 +301,39 @@ def summary():
         json.dump(res, open(path, "w"))
 
 
+def confirm():
+    """Geometric means of each arm and the paired tests of auto against 3 and against the best fixed count."""
+    import paired_test
+    q = {(r["case"], r["o"], r["arm"]): r for r in json.load(open(FILE))}
+    cases = sorted({c for c, _, _ in confirm_jobs()}, key=list(CASES).index)
+    draws = sorted({o for _, o, _ in confirm_jobs()})
+    lg = {(c, o, a): math.log(q[c, o, a]["holdout"]) for c, o, a in confirm_jobs()}
+    best = {c: min(FIXED, key=lambda a: np.mean([lg[c, o, a] for o in draws])) for c in cases}
+    ratios = {"3": [lg[c, o, "auto"] - lg[c, o, "3"] for c in cases for o in draws],
+              "best fixed": [lg[c, o, "auto"] - lg[c, o, best[c]] for c in cases for o in draws]}
+    res = [{"variable": "holdout RMSE in sds of y, geometric mean over the series of all cases", "value":
+            float(np.exp(np.mean([lg[c, o, a] for c in cases for o in draws]))), "conditions": {"harmonics": a}}
+           for a in FIXED + ["auto"]]
+    res += [{"variable": "best fixed harmonic count in hindsight", "value": int(best[c]), "conditions": {"case": c}}
+            for c in cases]
+    res += paired_test.rows(ratios, "auto", "holdout RMSE")
+    print(json.dumps(res, indent=1))
+    path = os.environ.get("CLAIMSET_RESULTS")
+    if path:
+        json.dump(res, open(path, "w"))
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "confirm":
+        args = sys.argv[3:]
+        if "--master-seed" in args:
+            MASTER = int(args[args.index("--master-seed") + 1])
+        if "--reuse" in args:
+            src = json.load(open(args[args.index("--reuse") + 1]))
+            want = set(confirm_jobs())
+            json.dump([r for r in src if (r["case"], r["o"], r["arm"]) in want], open(FILE, "w"))
+        run(int(sys.argv[2]), confirm_jobs)
+        confirm()
     if sys.argv[1] in ("run", "all"):
         run(int(sys.argv[2]))
     if sys.argv[1] in ("summary", "all"):
