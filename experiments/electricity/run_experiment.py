@@ -1,0 +1,365 @@
+# Copyright 2026 OpenForecast Ltd
+# SPDX-License-Identifier: Apache-2.0
+# Licensed under the Apache License, Version 2.0; see the LICENSE file.
+"""Forecasting experiment on hourly and daily electricity demand (questions Q2 and Q3).
+
+Q2: TwistTS against seasonal naive, TBATS, dynamic harmonic regression, ETS with several
+seasonal cycles (ADAM), LightGBM, a random forest, linear regression and a GAM, on the 12
+series (GEFCom2014-L, the ten GEFCom2017-D zones, vic_elec), hourly and daily, in two horizon
+sets (common.py). Q3: TwistGlobal fitted to the ten GEFCom2017-D zones together against TwistTS
+fitted to each zone alone, on the same origins.
+
+Every forecast is written to its own file under --cache (resumable: a file that exists is not
+computed again), then evaluated: RMSSE (M5: the RMSE over the scored steps over the root mean
+square of the one-step naive errors in the training window), per origin and per horizon step;
+summaries over series and origins; for Q2 a Friedman test with Nemenyi post-hoc comparisons per
+frequency and horizon set; for Q3 the RMSE ratio TwistGlobal / TwistTS per zone. Results go to
+$CLAIMSET_RESULTS (JSON list) and tables to $CLAIMSET_RUN_DIR (or --cache).
+
+Usage:
+  python run_experiment.py --question Q2 --data FILE [FILE ...] --cache DIR --workers N
+      [--max-origins K] [--series S ...] [--methods M ...] [--seeds K]
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from multiprocessing import Pool
+from pathlib import Path
+
+for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ[v] = "1"
+
+import numpy as np                                      # noqa: E402
+import pandas as pd                                     # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).parent))
+from common import (FREQS, GEF17, HERE, METHODS_Q2, METHODS_Q3, R_METHODS, SCHEMES,  # noqa: E402
+                    STOCHASTIC, load, origins, scale, seeds, time_index, window)
+
+CHUNK = 13          # origins per task
+
+
+def out_path(cache, method, series, freq, scheme, label, seed):
+    return Path(cache) / "fc" / method / f"{freq}_{scheme}" / f"{series}_{label}_s{seed}.json"
+
+
+def build_tasks(data, args):
+    tasks = []
+    methods = args.methods or (METHODS_Q2 if args.question == "Q2" else METHODS_Q3)
+    seed_list = seeds()[:args.seeds]
+    series_list = args.series or (list(data) if args.question == "Q2" else GEF17)
+    for freq in FREQS:
+        for scheme in SCHEMES:
+            for method in methods:
+                sds = seed_list if method in STOCHASTIC else [0]
+                if method == "twistglobal":
+                    times = data[freq][GEF17[0]][0]
+                    for sd in sds:
+                        for o in origins(GEF17[0], times, freq, scheme, args.max_origins):
+                            tasks.append({"kind": "global", "method": method, "freq": freq,
+                                          "scheme": scheme, "seed": sd, "origin": o})
+                    continue
+                for s in series_list:
+                    times, _ = data[freq][s]
+                    ors = origins(s, times, freq, scheme, args.max_origins)
+                    for sd in sds:
+                        for c in range(0, len(ors), CHUNK):
+                            tasks.append({"kind": "r" if method in R_METHODS else "py",
+                                          "method": method, "series": s, "freq": freq,
+                                          "scheme": scheme, "seed": sd,
+                                          "origins": ors[c:c + CHUNK]})
+    cost = {"tbats": 0, "dhr": 1, "twistglobal": 2, "adam": 3, "twistts": 4, "gam": 5}
+    tasks.sort(key=lambda t: (t["freq"] != "hourly", cost.get(t["method"], 9)))
+    return tasks
+
+
+def run_task(task):
+    data, cache = DATA, CACHE
+    freq, scheme, method = task["freq"], task["scheme"], task["method"]
+    if task["kind"] == "global":
+        o = task["origin"]
+        path = out_path(cache, method, "GEF17", freq, scheme, o["label"], task["seed"])
+        if path.exists():
+            return 0
+        from methods import twistglobal
+        panel = []
+        for z in GEF17:
+            times, y = data[freq][z]
+            tw, yw = window(times, y, freq, o["origin"])
+            panel.append((z, time_index(tw, freq), yw))
+        times = data[freq][GEF17[0]][0]
+        t_new = time_index(times[o["origin"]:o["origin"] + 1], freq)[0] + np.arange(1, o["H"] + 1) - 1
+        tic, wall = time.process_time(), time.time()
+        try:
+            fc, info = twistglobal(panel, t_new, freq, seed=task["seed"])
+            failed = not all(np.all(np.isfinite(v)) for v in fc.values())
+            err = None
+        except Exception as e:
+            fc, info, failed, err = {}, {}, True, f"{type(e).__name__}: {e}"[:300]
+        rec = {"method": method, "series": "GEF17", "freq": freq, "scheme": scheme,
+               "label": o["label"], "seed": task["seed"], "failed": failed, "error": err,
+               "forecast": None if failed else {k: v.tolist() for k, v in fc.items()},
+               "info": info, "cpu_seconds": time.process_time() - tic,
+               "wall_seconds": time.time() - wall}
+        _write(path, rec)
+        return 1
+    s = task["series"]
+    times, y = data[freq][s]
+    todo = [o for o in task["origins"]
+            if not out_path(cache, method, s, freq, scheme, o["label"], task["seed"]).exists()]
+    if not todo:
+        return 0
+    if task["kind"] == "r":
+        last = max(o["origin"] for o in todo)
+        lo = max(0, min(o["origin"] for o in todo) - FREQS[freq]["window"])
+        tfile = Path(cache) / "tasks" / f"{method}_{s}_{freq}_{scheme}_{todo[0]['label']}.json"
+        tfile.parent.mkdir(parents=True, exist_ok=True)
+        spec = {"method": method, "series": s, "freq": freq, "scheme": scheme,
+                "periods": list(FREQS[freq]["periods"]), "window": FREQS[freq]["window"],
+                "y": y[lo:last].tolist(), "t": time_index(times[lo:last], freq).tolist(),
+                "origins": [{"label": o["label"], "origin": o["origin"] - lo, "H": o["H"],
+                             "out": str(out_path(cache, method, s, freq, scheme, o["label"], 0))}
+                            for o in todo]}
+        for o in spec["origins"]:
+            Path(o["out"]).parent.mkdir(parents=True, exist_ok=True)
+        tfile.write_text(json.dumps(spec))
+        r = subprocess.run(["Rscript", str(HERE / "methods.R"), str(tfile)],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            print(f"R task {tfile.name} exited {r.returncode}: {r.stderr[-500:]}", flush=True)
+        tfile.unlink(missing_ok=True)
+        return len(todo)
+    import torch
+    torch.set_num_threads(1)
+    from methods import run_py
+    for o in todo:
+        tw, yw = window(times, y, freq, o["origin"])
+        t = time_index(tw, freq)
+        t_new = t[-1] + np.arange(1, o["H"] + 1)
+        fc, info = run_py(method, t, yw, t_new, freq, seed=task["seed"])
+        rec = {"method": method, "series": s, "freq": freq, "scheme": scheme,
+               "label": o["label"], "seed": task["seed"], "failed": info.pop("failed"),
+               "error": info.pop("error"), "forecast": None if fc is None else fc.tolist(),
+               "cpu_seconds": info.pop("cpu_seconds"), "wall_seconds": info.pop("wall_seconds"),
+               "info": info}
+        _write(out_path(cache, method, s, freq, scheme, o["label"], task["seed"]), rec)
+    return len(todo)
+
+
+def _write(path, rec):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(rec))
+    tmp.rename(path)
+
+
+def _init(data, cache):
+    global DATA, CACHE
+    DATA, CACHE = data, cache
+    try:
+        os.nice(0)
+    except OSError:
+        pass
+
+
+# ------------------------------------------------------------------------------- evaluation
+def read_forecasts(data, args, methods):
+    """One row per (method, series, freq, scheme, origin, seed) with the scaled errors."""
+    rows, steps = [], []
+    seed_list = seeds()[:args.seeds]
+    series_list = args.series or (list(data["hourly"]) if args.question == "Q2" else GEF17)
+    for freq in FREQS:
+        for scheme in SCHEMES:
+            for s in series_list:
+                times, y = data[freq][s]
+                for o in origins(s, times, freq, scheme, args.max_origins):
+                    _, yw = window(times, y, freq, o["origin"])
+                    sc = scale(yw)
+                    a, b = o["score"]
+                    actual = y[o["origin"]:o["origin"] + o["H"]][a:b]
+                    m = FREQS[freq]["snaive"]
+                    naive = yw[len(yw) - m + (np.arange(o["H"]) % m)][a:b]
+                    stamp = times[o["origin"]:o["origin"] + o["H"]][a:b]
+                    lead = (np.arange(a, b) - a) if (scheme == "weekly" or freq == "daily") \
+                        else np.asarray((stamp - stamp[0]) // pd.Timedelta("1D"))
+                    for method in methods:
+                        for sd in (seed_list if method in STOCHASTIC else [0]):
+                            if method == "twistglobal":
+                                p = out_path(args.cache, method, "GEF17", freq, scheme, o["label"], sd)
+                            else:
+                                p = out_path(args.cache, method, s, freq, scheme, o["label"], sd)
+                            rec = json.loads(p.read_text()) if p.exists() else None
+                            fc = None
+                            if rec is not None and not rec["failed"]:
+                                fc = rec["forecast"][s] if method == "twistglobal" else rec["forecast"]
+                                fc = np.asarray(fc, float)[a:b]
+                            failed = fc is None
+                            if failed:                     # fallback: seasonal naive, counted
+                                fc = naive
+                            e = (fc - actual) / sc
+                            rows.append({"method": method, "series": s, "freq": freq,
+                                         "scheme": scheme, "origin": o["label"], "seed": sd,
+                                         "rmsse": float(np.sqrt(np.mean(e ** 2))),
+                                         "rmse": float(np.sqrt(np.mean((fc - actual) ** 2))),
+                                         "failed": failed, "missing": rec is None,
+                                         "cpu": None if rec is None else rec["cpu_seconds"],
+                                         "warned": bool(rec and rec.get("info") and rec["info"].get("warnings"))})
+                            steps.append(pd.DataFrame({"method": method, "series": s, "freq": freq,
+                                                       "scheme": scheme, "seed": sd,
+                                                       "lead": lead + 1, "e2": e ** 2}))
+    return pd.DataFrame(rows), pd.concat(steps, ignore_index=True)
+
+
+def gmean(x):
+    return float(np.exp(np.mean(np.log(x))))
+
+
+def nemenyi_cd(k, n, alpha):
+    from scipy.stats import studentized_range
+    q = studentized_range.ppf(1 - alpha, k, 1e7) / np.sqrt(2)
+    return float(q * np.sqrt(k * (k + 1) / (6 * n)))
+
+
+def evaluate_q2(df, steps, alpha=0.01):
+    from scipy.stats import friedmanchisquare, rankdata
+    res = []
+    cells = [(f, s) for f in FREQS for s in SCHEMES]
+    # per (series, origin): mean over seeds of the RMSSE and of the RMSE
+    g = df.groupby(["method", "freq", "scheme", "series", "origin"], as_index=False)[["rmsse", "rmse"]].mean()
+    for freq, scheme in cells:
+        c = {"frequency": freq, "horizon set": scheme}
+        sub = g[(g.freq == freq) & (g.scheme == scheme)]
+        base = sub[sub.method == "snaive"].set_index(["series", "origin"])["rmse"]
+        for method, m in sub.groupby("method"):
+            cm = {"method": method, **c}
+            res += [{"variable": "RMSSE, mean over series and origins", "value": float(m.rmsse.mean()), "conditions": cm},
+                    {"variable": "RMSSE, median over series and origins", "value": float(m.rmsse.median()), "conditions": cm},
+                    {"variable": "RMSSE, first quartile over series and origins", "value": float(m.rmsse.quantile(0.25)), "conditions": cm},
+                    {"variable": "RMSSE, third quartile over series and origins", "value": float(m.rmsse.quantile(0.75)), "conditions": cm}]
+            ratio = m.set_index(["series", "origin"])["rmse"] / base
+            res.append({"variable": "relative RMSE to seasonal naive, geometric mean over series and origins",
+                        "value": gmean(ratio.to_numpy()), "conditions": cm})
+        # spread over seeds of the stochastic methods
+        raw = df[(df.freq == freq) & (df.scheme == scheme)]
+        for method in raw.method.unique():
+            r = raw[raw.method == method]
+            if r.seed.nunique() > 1:
+                per_seed = r.groupby("seed").rmsse.mean()
+                res.append({"variable": "RMSSE, standard deviation over seeds of the mean over series and origins",
+                            "value": float(per_seed.std(ddof=1)), "conditions": {"method": method, **c}})
+        # Friedman with Nemenyi: blocks are (series, origin), values the RMSSE (seed mean)
+        wide = sub.pivot_table(index=["series", "origin"], columns="method", values="rmsse")
+        wide = wide.dropna()
+        k, n = wide.shape[1], wide.shape[0]
+        stat, p = friedmanchisquare(*[wide[m].to_numpy() for m in wide.columns])
+        ranks = np.apply_along_axis(rankdata, 1, wide.to_numpy()).mean(axis=0)
+        cd = nemenyi_cd(k, n, alpha)
+        res += [{"variable": "Friedman test p-value", "value": float(p), "conditions": c},
+                {"variable": "Friedman test statistic", "value": float(stat), "conditions": c},
+                {"variable": "Nemenyi critical difference of mean ranks", "value": cd, "conditions": c},
+                {"variable": "number of blocks (series x origins) in the Friedman test", "value": n, "conditions": c}]
+        tw = ranks[list(wide.columns).index("twistts")] if "twistts" in wide.columns else None
+        for m, rk in zip(wide.columns, ranks):
+            res.append({"variable": "mean rank of RMSSE", "value": float(rk), "conditions": {"method": m, **c}})
+            if tw is not None and m != "twistts":
+                res.append({"variable": "mean rank difference, method minus TwistTS, over the Nemenyi critical difference",
+                            "value": float((rk - tw) / cd), "conditions": {"method": m, **c}})
+        # per horizon step (hourly monthly: per day of the target month)
+        st = steps[(steps.freq == freq) & (steps.scheme == scheme)]
+        ph = st.groupby(["method", "series", "seed", "lead"]).e2.mean().pow(0.5)
+        ph = ph.groupby(["method", "series", "lead"]).mean().groupby(["method", "lead"]).mean()
+        for (m, lead), v in ph.items():
+            res.append({"variable": "RMSSE at horizon step, mean over series", "value": float(v),
+                        "conditions": {"method": m, **c, "horizon step": int(lead)}})
+    # Holm adjustment over the four Friedman tests
+    fr = [r for r in res if r["variable"] == "Friedman test p-value"]
+    order = np.argsort([r["value"] for r in fr])
+    adj, running = {}, 0.0
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (len(fr) - rank) * fr[i]["value"]))
+        adj[i] = running
+    for i, r in enumerate(fr):
+        res.append({"variable": "Friedman test p-value, Holm-adjusted over the four tests",
+                    "value": adj[i], "conditions": r["conditions"]})
+    return res
+
+
+def evaluate_q3(df):
+    res = []
+    for freq in FREQS:
+        for scheme in SCHEMES:
+            c = {"frequency": freq, "horizon set": scheme}
+            sub = df[(df.freq == freq) & (df.scheme == scheme)]
+            w = sub.pivot_table(index=["series", "origin", "seed"], columns="method", values="rmse")
+            ratio = (w["twistglobal"] / w["twistts"]).rename("ratio").reset_index()
+            for z, r in ratio.groupby("series"):
+                res.append({"variable": "RMSE ratio TwistGlobal to TwistTS, geometric mean over origins and seeds",
+                            "value": gmean(r.ratio.to_numpy()), "conditions": {"zone": z, **c}})
+            res.append({"variable": "RMSE ratio TwistGlobal to TwistTS, geometric mean over origins and seeds",
+                        "value": gmean(ratio.ratio.to_numpy()), "conditions": {"zone": "all ten", **c}})
+            g = sub.groupby(["method", "series", "origin"], as_index=False).rmsse.mean()
+            for (m, z), r in g.groupby(["method", "series"]):
+                res.append({"variable": "RMSSE, mean over origins", "value": float(r.rmsse.mean()),
+                            "conditions": {"method": m, "zone": z, **c}})
+            for m, r in g.groupby("method"):
+                res.append({"variable": "RMSSE, mean over series and origins", "value": float(r.rmsse.mean()),
+                            "conditions": {"method": m, "zone": "all ten", **c}})
+                res.append({"variable": "RMSSE, median over series and origins", "value": float(r.rmsse.median()),
+                            "conditions": {"method": m, "zone": "all ten", **c}})
+    return res
+
+
+def diagnostics(df):
+    res = []
+    for (m, f, s), r in df.groupby(["method", "freq", "scheme"]):
+        c = {"method": m, "frequency": f, "horizon set": s}
+        res += [{"variable": "forecast failures (fits without a forecast, replaced by seasonal naive)",
+                 "value": int(r.failed.sum()), "conditions": c},
+                {"variable": "fits with warnings", "value": int(r.warned.sum()), "conditions": c},
+                {"variable": "number of fits", "value": int(len(r)), "conditions": c},
+                {"variable": "CPU seconds per fit, mean", "value": float(r.cpu.dropna().mean()) if r.cpu.notna().any() else float("nan"), "conditions": c}]
+    return res
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--question", choices=["Q2", "Q3"], required=True)
+    ap.add_argument("--data", nargs="+", required=True, help="hourly CSV files (daily: the matching *_daily)")
+    ap.add_argument("--cache", required=True)
+    ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--max-origins", type=int, default=None)
+    ap.add_argument("--series", nargs="*", default=None)
+    ap.add_argument("--methods", nargs="*", default=None)
+    ap.add_argument("--seeds", type=int, default=5)
+    args = ap.parse_args()
+    data = {"hourly": load(args.data),
+            "daily": load([f.replace("_hourly", "_daily") for f in args.data])}
+    Path(args.cache).mkdir(parents=True, exist_ok=True)
+    tasks = build_tasks(data, args)
+    print(f"{len(tasks)} tasks, {args.workers} workers", flush=True)
+    tic = time.time()
+    done = 0
+    with Pool(args.workers, initializer=_init, initargs=(data, args.cache), maxtasksperchild=20) as pool:
+        for i, n in enumerate(pool.imap_unordered(run_task, tasks), 1):
+            done += n
+            if i % 20 == 0 or i == len(tasks):
+                print(f"{i}/{len(tasks)} tasks, {done} fits, {time.time() - tic:.0f}s", flush=True)
+    methods = args.methods or (METHODS_Q2 if args.question == "Q2" else METHODS_Q3)
+    df, steps = read_forecasts(data, args, methods)
+    outdir = Path(os.environ.get("CLAIMSET_RUN_DIR", args.cache))
+    df.to_csv(outdir / f"rmsse_per_origin_{args.question}.csv", index=False)
+    res = evaluate_q2(df, steps) if args.question == "Q2" else evaluate_q3(df)
+    res += diagnostics(df)
+    res.append({"variable": "missing forecast files", "value": int(df.missing.sum()), "conditions": {}})
+    path = os.environ.get("CLAIMSET_RESULTS")
+    with open(path or outdir / f"results_{args.question}.json", "w") as f:
+        json.dump(res, f)
+    print(f"done in {time.time() - tic:.0f}s; {len(res)} results; missing {int(df.missing.sum())}, "
+          f"failed {int(df.failed.sum())}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

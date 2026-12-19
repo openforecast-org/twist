@@ -1,3 +1,9 @@
+twist v0.27.2 (Release date: unreleased)
+=======
+
+Changes:
+* New experiment `experiments/electricity/` (questions Q2 and Q3 of the claimset study twistts-design-eval): point forecasts of the mean of hourly and daily electricity demand (GEFCom2014-L, the ten GEFCom2017-D zones, vic_elec) by TwistTS, seasonal naive, TBATS (smooth::tbats), dynamic harmonic regression (forecast::auto.arima with Fourier terms), ADAM ETS with several seasonal cycles, LightGBM, a random forest, linear regression and a GAM on time-series features only, and TwistGlobal on the ten zones; rolling origin (52 weekly origins, h = 48 hours or 14 days; 12 monthly origins as in GEFCom), two-year moving training window, RMSSE. `export_raw.R` and `prepare_data.py` build the series from the public sources (data gitignored, hashes in `data/manifest.json`); `run_experiment.py` runs and evaluates (resumable per forecast). The package is unchanged.
+
 twist v0.27.1 (Release date: unreleased)
 =======
 
