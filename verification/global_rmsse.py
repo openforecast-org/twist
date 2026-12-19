@@ -25,9 +25,11 @@ def rmsse(t, y, th, yh, fc):
     return np.sqrt(np.mean((np.asarray(fc, float) - np.asarray(yh, float)) ** 2)) / scale
 
 
-def main():
+def main(parts=os.path.join(HERE, "global_sim_parts"), out_dir=None):
+    """out_dir: where global_rmsse.md goes (None: verification/results/); with
+    $CLAIMSET_RESULTS set, the mean and median RMSSE per cell are written there too."""
     cells = {}
-    for f in sorted(glob.glob(os.path.join(HERE, "global_sim_parts", "*.json"))):
+    for f in sorted(glob.glob(os.path.join(parts, "*.json"))):
         part = json.load(open(f))
         s = part["set"]
         key = (s["scenario"], s["K"], s["n"])
@@ -52,7 +54,22 @@ def main():
         if c["log"]:
             lg = np.array(c["log"])
             lines.append(f"| {sc} log | {K} | {n} | {lg.mean():.3f} | | {np.median(lg):.3f} | | | | |")
-    out = os.path.join(HERE, "results", "global_rmsse.md")
+    path = os.environ.get("CLAIMSET_RESULTS")
+    if path:
+        res = []
+        for (sc, K, n), c in sorted(cells.items()):
+            for model, key in (("TwistGlobal", "gl"), ("TwistTS", "ts"), ("TwistGlobal log", "log")):
+                if c[key]:
+                    v = np.array(c[key])
+                    cond = {"scenario": sc, "K": K, "n": n, "model": model}
+                    res += [{"variable": "RMSSE, mean over series", "value": float(v.mean()), "conditions": cond},
+                            {"variable": "RMSSE, median over series", "value": float(np.median(v)), "conditions": cond}]
+            res.append({"variable": "seconds of fit and forecast per set, TwistGlobal over the sum of TwistTS",
+                        "value": float(np.mean(c["sec_gl"]) / np.mean(c["sec_ts"])),
+                        "conditions": {"scenario": sc, "K": K, "n": n}})
+        with open(path, "w") as f:
+            json.dump(res, f)
+    out = os.path.join(out_dir or os.path.join(HERE, "results"), "global_rmsse.md")
     open(out, "w").write("\n".join(lines) + "\n")
     print("\n".join(lines))
 

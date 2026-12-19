@@ -13,7 +13,10 @@ file under verification/global_sim_parts/ (forecasts included; not committed; a 
 "summary" gathers the parts into verification/results/global_sim.json and global_sim.md and
 plots the ten worst series to verification/global_sim_worst_*.png (not committed).
 
-Usage:  nice -n 19 .venv/bin/python verification/global_sim.py run WORKERS [SCENARIO K N] | summary
+Usage:  nice -n 19 .venv/bin/python verification/global_sim.py run WORKERS [SCENARIO K N] | summary | all WORKERS
+Under `claimset lab run` (CLAIMSET_RUN_DIR set) the parts, results and plots go to that fresh
+folder instead, and "all" also writes global_rmsse.md there and the RMSSE per cell to
+$CLAIMSET_RESULTS.
 """
 import os
 
@@ -33,9 +36,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from twist import TwistGlobal, TwistTS  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PARTS = os.path.join(HERE, "global_sim_parts")
-JSON = os.path.join(HERE, "results", "global_sim.json")
-MD = os.path.join(HERE, "results", "global_sim.md")
+RUN_DIR = os.environ.get("CLAIMSET_RUN_DIR")
+PARTS = os.path.join(RUN_DIR or HERE, "global_sim_parts")
+JSON = os.path.join(RUN_DIR or os.path.join(HERE, "results"), "global_sim.json")
+MD = os.path.join(RUN_DIR or os.path.join(HERE, "results"), "global_sim.md")
+PLOTS = RUN_DIR or HERE
 SCENARIOS, KS, NS, REPS, H, M = (1, 2, 3, 4, 5, 6), (2, 10, 50), (48, 240), 10, 24, 24.0
 B, LEVEL_SD, NOISE_SD = 10000, 0.05, 0.5
 
@@ -252,14 +257,14 @@ def summary():
             if ax.figure is not fig_all:
                 ax.legend(fontsize=7)
                 ax.figure.tight_layout()
-                ax.figure.savefig(os.path.join(HERE, name), dpi=90)
+                ax.figure.savefig(os.path.join(PLOTS, name), dpi=90)
                 plt.close(ax.figure)
         lines.append(f"| {j} | {r['scenario']} | {r['K']} | {r['n']} | {r['rep']} | {r['series']} | "
                      f"{r['rmse_global'] / r['rmse_ts']:.2f} | {r['rmse_global'] / r['rmse_oracle']:.2f} | "
                      f"{r['rmse_ts'] / r['rmse_oracle']:.2f} | {name} |")
     axes.flat[0].legend(fontsize=7)
     fig_all.tight_layout()
-    fig_all.savefig(os.path.join(HERE, "global_sim_worst_all.png"), dpi=70)
+    fig_all.savefig(os.path.join(PLOTS, "global_sim_worst_all.png"), dpi=70)
     with open(MD, "w") as f:
         f.write("\n".join(lines) + "\n")
     print("\n".join(lines))
@@ -268,5 +273,10 @@ def summary():
 if __name__ == "__main__":
     if sys.argv[1] == "run":
         run(int(sys.argv[2]), tuple(int(v) for v in sys.argv[3:6]) if len(sys.argv) > 3 else None)
+    elif sys.argv[1] == "all":
+        import global_rmsse
+        run(int(sys.argv[2]))
+        summary()
+        global_rmsse.main(PARTS, RUN_DIR)
     else:
         summary()

@@ -10,7 +10,10 @@ Usage:
   .venv/bin/python verification/level_trends.py run WORKERS   -> verification/results/level_trends_runs.jsonl
   .venv/bin/python verification/level_trends.py summary       -> verification/results/level_trends.{json,md}
   .venv/bin/python verification/level_trends.py plot          -> verification/level_trends_worst_<method>_XX.png
-The run appends one line per fit and skips fits already there, so it can be resumed."""
+  .venv/bin/python verification/level_trends.py all WORKERS   -> run and summary in one call
+The run appends one line per fit and skips fits already there, so it can be resumed. Under
+`claimset lab run` (CLAIMSET_RUN_DIR set) the runs file and the summary go to that fresh folder
+instead of verification/results/, and the overall numbers to $CLAIMSET_RESULTS."""
 import os
 
 for _k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
@@ -28,7 +31,8 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 import level_methods as first  # noqa: E402
 
-RUNS = os.path.join(HERE, "results", "level_trends_runs.jsonl")
+OUT = os.environ.get("CLAIMSET_RUN_DIR") or os.path.join(HERE, "results")
+RUNS = os.path.join(OUT, "level_trends_runs.jsonl")
 M, SD, H, REPS, SEASONAL_MEAN = first.M, first.SD, first.H, first.REPS, first.SEASONAL_MEAN
 DYNAMICS = first.DYNAMICS + ("slope_break",)
 LENGTHS = first.LENGTHS
@@ -160,10 +164,24 @@ def summary():
                           "slope": table[(c, r, m)]["slope"], "lambda": table[(c, r, m)]["lambda"],
                           "lambda2": table[(c, r, m)].get("lambda2")}
                          for w, c, r in sorted(worst[m], reverse=True)[:10]] for m in NEW}}
-    with open(os.path.join(HERE, "results", "level_trends.json"), "w") as f:
+    with open(os.path.join(OUT, "level_trends.json"), "w") as f:
         json.dump(out, f, indent=1)
     write_md(out)
+    claimset_results(out)
 
+
+def claimset_results(out):
+    """The overall numbers of each method as claimset results, when run under claimset lab run."""
+    path = os.environ.get("CLAIMSET_RESULTS")
+    if not path:
+        return
+    names = {"mean": "RMSSE, mean over series, averaged over the 18 cells",
+             "median": "RMSSE, median over series, averaged over the 18 cells",
+             "sec_fit": "CPU seconds of a fit and forecast, averaged over the 18 cells"}
+    res = [{"variable": names[k], "value": out["overall"][m][k], "conditions": {"smoother": m}}
+           for m in METHODS for k in names]
+    with open(path, "w") as f:
+        json.dump(res, f)
 
 def true_slope(cell, rep):
     """The slope of the true level over the horizon, per step (0 for the random walks: no drift)."""
@@ -243,7 +261,7 @@ def write_md(out):
                      f"slope {w['slope']:+.4f} (true {true_slope(w['cell'], w['rep']):+.2f}), "
                      f"lambda {w['lambda']:.3g}{lam2}.")
         L.append("")
-    with open(os.path.join(HERE, "results", "level_trends.md"), "w") as f:
+    with open(os.path.join(OUT, "level_trends.md"), "w") as f:
         f.write("\n".join(L))
 
 
@@ -274,6 +292,9 @@ def plot():
 if __name__ == "__main__":
     if sys.argv[1] == "run":
         run(int(sys.argv[2]))
+    elif sys.argv[1] == "all":
+        run(int(sys.argv[2]))
+        summary()
     elif sys.argv[1] == "summary":
         summary()
     else:

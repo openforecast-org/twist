@@ -22,7 +22,12 @@ geometric mean and 1.05 on each. "auto": relative to "rolling" at most 1.01 and 
 of "rolling" against the fixed numbers. "auto" was developed after the first run, so it is also
 compared with the fixed numbers on 20 new draws of each simulated series ("fresh").
 
-Usage:  nice -n 19 python verification/harmonics.py run WORKERS | summary      (run resumes)
+Since 0.26.0 the fits of every arm use the default smoother of TwistTS ("theta"), not lowess; the
+search of "rolling" and "limit" still holds a lowess level fixed.
+
+Usage:  nice -n 19 python verification/harmonics.py run WORKERS | summary | all WORKERS   (run resumes)
+Under `claimset lab run` (CLAIMSET_RUN_DIR set) the results file goes to that fresh folder instead
+of verification/results/, and "all" writes the headline numbers to $CLAIMSET_RESULTS.
 """
 import itertools
 import json
@@ -42,7 +47,7 @@ import torch  # noqa: E402
 from twist import TwistTS  # noqa: E402
 from twist.level import smooth, stl_window  # noqa: E402
 
-FILE = os.path.join(HERE, "results", "harmonics.json")
+FILE = os.path.join(os.environ.get("CLAIMSET_RUN_DIR") or os.path.join(HERE, "results"), "harmonics.json")
 FIXED = ["1", "2", "3", "6"]
 FIRST = FIXED + ["rolling", "limit"]
 ARMS = FIRST + ["auto"]
@@ -108,7 +113,7 @@ class Search:
     def fit(self, start):
         h, x = split(self.terms, len(self.periods))
         kw = dict(n_restarts=10) if start is None else dict(n_restarts=1, n_steps=0, screen_steps=None)
-        self.m = TwistTS(periods=self.periods, harmonics=h, cross_terms=x, level=None, **kw)
+        self.m = TwistTS(periods=self.periods, harmonics=h, cross_terms=x, smoother=None, **kw)
         if start is not None:       # the multipliers of the new model, the warps of the last one
             start = dict(start, N=np.array(self.m.multipliers))
         self.m.fit(self.t, self.rest, start=start)
@@ -242,6 +247,7 @@ def summary():
               + f" | {mean('3', lambda r: r['fit']):.0f} |")
     print(f"rolling to the best fixed: mean {N.gm(best):.3f}, worst {max(best):.3f}; to 3: {N.gm(third):.3f}")
     print(f"limit to rolling: mean {N.gm(lim):.3f}, worst {max(lim):.3f}")
+    res = []
     for name, arms, draws in (("same draws", ARMS, lambda c: range(CASES[c])), ("fresh", FIXED + ["auto"], lambda c: FRESH)):
         rel = {"best fixed": [], "3": [], "rolling": []}
         print(f"\nauto, {name}\n| series | " + " | ".join(arms) + " | auto to best fixed | terms | seconds (3 harmonics) | structure found |\n" + "|---" * (5 + len(arms)) + "|")
@@ -261,7 +267,22 @@ def summary():
                   f"{np.mean([len(x['terms']) for x in r]):.1f} | {np.mean([x['search'] for x in r]):.1f} "
                   f"({np.mean([q[c, o, '3']['fit'] for o in O]):.1f}) | {found} |")
         print("; ".join(f"to {k}: mean {N.gm(x):.3f}, worst {max(x):.3f}" for k, x in rel.items() if x))
+        for a in arms:
+            res.append({"variable": "holdout RMSE in sds of y, geometric mean over the series of all cases",
+                        "value": N.gm([v for c in CASES if (c, draws(c)[0], "auto") in q
+                                       for v in [q[c, o, a]["holdout"] for o in draws(c)]]),
+                        "conditions": {"draws": name, "harmonics": a}})
+        for k, x in rel.items():
+            if x:
+                res += [{"variable": f"holdout RMSE of auto relative to {k}, {s} over cases", "value": float(f(x)),
+                         "conditions": {"draws": name}} for s, f in (("geometric mean", N.gm), ("worst", max))]
+    path = os.environ.get("CLAIMSET_RESULTS")
+    if path:
+        json.dump(res, open(path, "w"))
 
 
 if __name__ == "__main__":
-    run(int(sys.argv[2])) if sys.argv[1] == "run" else summary()
+    if sys.argv[1] in ("run", "all"):
+        run(int(sys.argv[2]))
+    if sys.argv[1] in ("summary", "all"):
+        summary()
