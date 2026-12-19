@@ -1,0 +1,870 @@
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
+/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/ts.py:315: UserWarning: harmonics='auto' needs more than three of the longest cycles: one harmonic per cycle is used
+  self._fit_cycles(t, y, start)
