@@ -1,0 +1,16 @@
+Traceback (most recent call last):
+  File "/home/config/Misc/Python/Libraries/openforecast-org/twist/experiments/electricity/run_experiment.py", line 366, in <module>
+    main()
+    ~~~~^^
+  File "/home/config/Misc/Python/Libraries/openforecast-org/twist/experiments/electricity/run_experiment.py", line 355, in main
+    res = evaluate_q2(df, steps) if args.question == "Q2" else evaluate_q3(df)
+          ~~~~~~~~~~~^^^^^^^^^^^
+  File "/home/config/Misc/Python/Libraries/openforecast-org/twist/experiments/electricity/run_experiment.py", line 258, in evaluate_q2
+    stat, p = friedmanchisquare(*[wide[m].to_numpy() for m in wide.columns])
+              ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/config/Misc/Python/Libraries/openforecast-org/twist/.venv/lib/python3.14/site-packages/scipy/stats/_axis_nan_policy.py", line 601, in axis_nan_policy_wrapper
+    res = hypotest_fun_out(*samples, **kwds)
+  File "/home/config/Misc/Python/Libraries/openforecast-org/twist/.venv/lib/python3.14/site-packages/scipy/stats/_stats_py.py", line 8751, in friedmanchisquare
+    raise ValueError('At least 3 samples must be given '
+                     f'for Friedman test, got {k}.')
+ValueError: At least 3 samples must be given for Friedman test, got 1.

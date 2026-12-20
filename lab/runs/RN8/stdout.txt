@@ -1,0 +1,2 @@
+4 tasks, 12 workers
+4/4 tasks, 4 fits, 160s

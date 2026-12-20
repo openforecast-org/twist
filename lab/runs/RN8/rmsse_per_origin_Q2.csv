@@ -1,0 +1,5 @@
+method,series,freq,scheme,origin,seed,rmsse,rmse,failed,missing,cpu,warned
+twistts,TOTAL,hourly,weekly,w52,2616496029,0.619987985651958,438.7363976617639,False,False,158.573789048,False
+twistts,TOTAL,hourly,monthly,m12,2616496029,1.1326981154575786,807.4478950589612,False,False,148.63007756899998,False
+twistts,TOTAL,daily,weekly,w52,2616496029,0.8374695751225881,20596.293532888027,False,False,1.8442660279999998,False
+twistts,TOTAL,daily,monthly,m12,2616496029,1.5991811798193583,39343.70214454459,False,False,1.9262439029999998,False
