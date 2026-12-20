@@ -35,7 +35,8 @@ for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
 import numpy as np                                      # noqa: E402
 import pandas as pd                                     # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(1, str(Path(__file__).resolve().parents[2]))       # the twist package
 from common import (FREQS, GEF17, HERE, METHODS_Q2, METHODS_Q3, R_METHODS, SCHEMES,  # noqa: E402
                     STOCHASTIC, load, origins, scale, seeds, time_index, window)
 
