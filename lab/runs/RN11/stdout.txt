@@ -1,0 +1,903 @@
+[
+ {
+  "variable": "holdout RMSE in sds of y, geometric mean over the series of all cases",
+  "value": 0.5886111727923946,
+  "conditions": {
+   "harmonics": "1"
+  }
+ },
+ {
+  "variable": "holdout RMSE in sds of y, geometric mean over the series of all cases",
+  "value": 0.5628311541129886,
+  "conditions": {
+   "harmonics": "2"
+  }
+ },
+ {
+  "variable": "holdout RMSE in sds of y, geometric mean over the series of all cases",
+  "value": 0.5563457693940809,
+  "conditions": {
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "holdout RMSE in sds of y, geometric mean over the series of all cases",
+  "value": 0.5453320671776476,
+  "conditions": {
+   "harmonics": "6"
+  }
+ },
+ {
+  "variable": "holdout RMSE in sds of y, geometric mean over the series of all cases",
+  "value": 0.5310873293322697,
+  "conditions": {
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "best fixed harmonic count in hindsight",
+  "value": 1,
+  "conditions": {
+   "case": "plain"
+  }
+ },
+ {
+  "variable": "best fixed harmonic count in hindsight",
+  "value": 2,
+  "conditions": {
+   "case": "warped"
+  }
+ },
+ {
+  "variable": "best fixed harmonic count in hindsight",
+  "value": 6,
+  "conditions": {
+   "case": "sharp"
+  }
+ },
+ {
+  "variable": "best fixed harmonic count in hindsight",
+  "value": 6,
+  "conditions": {
+   "case": "cross"
+  }
+ },
+ {
+  "variable": "best fixed harmonic count in hindsight",
+  "value": 2,
+  "conditions": {
+   "case": "warped-ar"
+  }
+ },
+ {
+  "variable": "best fixed harmonic count in hindsight",
+  "value": 6,
+  "conditions": {
+   "case": "sharp-ar"
+  }
+ },
+ {
+  "variable": "best fixed harmonic count in hindsight",
+  "value": 2,
+  "conditions": {
+   "case": "warped-walk"
+  }
+ },
+ {
+  "variable": "best fixed harmonic count in hindsight",
+  "value": 2,
+  "conditions": {
+   "case": "monthly"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.5274831660743214,
+  "conditions": {
+   "case": "plain",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.0061576190893755005,
+  "conditions": {
+   "case": "plain",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "plain",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0013197613765425,
+  "conditions": {
+   "case": "plain",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.5326708478908744,
+  "conditions": {
+   "case": "plain",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.006350652650383154,
+  "conditions": {
+   "case": "plain",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "plain",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.011167522694325,
+  "conditions": {
+   "case": "plain",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.526787931708424,
+  "conditions": {
+   "case": "plain",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.006187671301516285,
+  "conditions": {
+   "case": "plain",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "plain",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0,
+  "conditions": {
+   "case": "plain",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.5330149308739125,
+  "conditions": {
+   "case": "warped",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.0061742452351629005,
+  "conditions": {
+   "case": "warped",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "warped",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0,
+  "conditions": {
+   "case": "warped",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.5372941531548072,
+  "conditions": {
+   "case": "warped",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.006612333147400558,
+  "conditions": {
+   "case": "warped",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "warped",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0080283347295331,
+  "conditions": {
+   "case": "warped",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.5347018088598041,
+  "conditions": {
+   "case": "warped",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.006121665732087721,
+  "conditions": {
+   "case": "warped",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "warped",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.003164785615153,
+  "conditions": {
+   "case": "warped",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.44746596082341217,
+  "conditions": {
+   "case": "sharp",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.0048564143042058765,
+  "conditions": {
+   "case": "sharp",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "sharp",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0,
+  "conditions": {
+   "case": "sharp",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.48960138152390453,
+  "conditions": {
+   "case": "sharp",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.004615001932439358,
+  "conditions": {
+   "case": "sharp",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "sharp",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0941645273373557,
+  "conditions": {
+   "case": "sharp",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.45125941677785725,
+  "conditions": {
+   "case": "sharp",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.004984744326903031,
+  "conditions": {
+   "case": "sharp",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "sharp",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0084776413997267,
+  "conditions": {
+   "case": "sharp",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.4747214685810843,
+  "conditions": {
+   "case": "cross",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.005135508734927921,
+  "conditions": {
+   "case": "cross",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "cross",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0,
+  "conditions": {
+   "case": "cross",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.5856798774643985,
+  "conditions": {
+   "case": "cross",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.007209360485353297,
+  "conditions": {
+   "case": "cross",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "cross",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.2337337075042396,
+  "conditions": {
+   "case": "cross",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.5557264903349017,
+  "conditions": {
+   "case": "cross",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.0072713043641748,
+  "conditions": {
+   "case": "cross",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "cross",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.170636946325467,
+  "conditions": {
+   "case": "cross",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.7180242227972324,
+  "conditions": {
+   "case": "warped-ar",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.05082536970958536,
+  "conditions": {
+   "case": "warped-ar",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "warped-ar",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0166284036841482,
+  "conditions": {
+   "case": "warped-ar",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.7067404162066303,
+  "conditions": {
+   "case": "warped-ar",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.047959083808335246,
+  "conditions": {
+   "case": "warped-ar",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "warped-ar",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0006520091316151,
+  "conditions": {
+   "case": "warped-ar",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.7062799152524094,
+  "conditions": {
+   "case": "warped-ar",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.04897422192611216,
+  "conditions": {
+   "case": "warped-ar",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "warped-ar",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0,
+  "conditions": {
+   "case": "warped-ar",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.5721217201601826,
+  "conditions": {
+   "case": "sharp-ar",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.04008829866227428,
+  "conditions": {
+   "case": "sharp-ar",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "sharp-ar",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0,
+  "conditions": {
+   "case": "sharp-ar",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.6025497491053164,
+  "conditions": {
+   "case": "sharp-ar",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.038671251448124694,
+  "conditions": {
+   "case": "sharp-ar",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "sharp-ar",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0531845372635296,
+  "conditions": {
+   "case": "sharp-ar",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.5739363248248999,
+  "conditions": {
+   "case": "sharp-ar",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.04110401771948005,
+  "conditions": {
+   "case": "sharp-ar",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "sharp-ar",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0031717108453935,
+  "conditions": {
+   "case": "sharp-ar",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.613495009879164,
+  "conditions": {
+   "case": "warped-walk",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.05141084782167676,
+  "conditions": {
+   "case": "warped-walk",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "warped-walk",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.004956285367874,
+  "conditions": {
+   "case": "warped-walk",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.611259805662124,
+  "conditions": {
+   "case": "warped-walk",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.05077476135210418,
+  "conditions": {
+   "case": "warped-walk",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "warped-walk",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0012948333742584,
+  "conditions": {
+   "case": "warped-walk",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.6104693495743333,
+  "conditions": {
+   "case": "warped-walk",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.0509542705368185,
+  "conditions": {
+   "case": "warped-walk",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "warped-walk",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0,
+  "conditions": {
+   "case": "warped-walk",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.5139118575640056,
+  "conditions": {
+   "case": "monthly",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.03680928559888633,
+  "conditions": {
+   "case": "monthly",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "monthly",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.003251052120603,
+  "conditions": {
+   "case": "monthly",
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.5188671857143136,
+  "conditions": {
+   "case": "monthly",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.03690287723720265,
+  "conditions": {
+   "case": "monthly",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "monthly",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0129247697187227,
+  "conditions": {
+   "case": "monthly",
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "mean holdout RMSE in sds of y over the series of the cell",
+  "value": 0.5122465174372198,
+  "conditions": {
+   "case": "monthly",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "Monte Carlo standard error of the mean holdout RMSE in sds of y of the cell",
+  "value": 0.036965051705372474,
+  "conditions": {
+   "case": "monthly",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "number of series in the cell",
+  "value": 20,
+  "conditions": {
+   "case": "monthly",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "regret, mean holdout RMSE in sds of y relative to the lowest of the cell",
+  "value": 1.0,
+  "conditions": {
+   "case": "monthly",
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "maximum regret over the cells",
+  "value": 1.0166284036841482,
+  "conditions": {
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "mean regret over the cells",
+  "value": 1.003269437818646,
+  "conditions": {
+   "harmonics": "auto"
+  }
+ },
+ {
+  "variable": "maximum regret over the cells",
+  "value": 1.2337337075042396,
+  "conditions": {
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "mean regret over the cells",
+  "value": 1.0518937802191974,
+  "conditions": {
+   "harmonics": "3"
+  }
+ },
+ {
+  "variable": "maximum regret over the cells",
+  "value": 1.170636946325467,
+  "conditions": {
+   "harmonics": "best fixed"
+  }
+ },
+ {
+  "variable": "mean regret over the cells",
+  "value": 1.0231813855232175,
+  "conditions": {
+   "harmonics": "best fixed"
+  }
+ }
+]
