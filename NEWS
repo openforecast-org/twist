@@ -1,3 +1,9 @@
+twist v0.27.3 (Release date: unreleased)
+=======
+
+Changes:
+* Faster fits with bit-identical results: the REML of the Whittaker smoothers keeps, per (weights, gaps, fixed effects), what does not depend on y at its grid of lambdas and solves only the column of y there; `fit_level` keeps its last 64 results (harmonics="auto" smooths the same series several times); `seasonal_columns` keeps its SVD; `panel.moments` forms the outer products by blocks of rows. Hourly electricity fits: TwistTS 1.8x, TwistGlobal 1.9x faster; forecasts equal (np.array_equal) for TwistTS and TwistGlobal with all smoothers tried (`verification/speed.py`, `verification/results/speed.md`). The record also lists result-changing speed-ups and why harmonics="auto" cannot search an annual cycle on two years of hourly data.
+
 twist v0.27.2 (Release date: unreleased)
 =======
 

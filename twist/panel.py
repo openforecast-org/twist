@@ -65,11 +65,17 @@ class GlobalSeasonalNet(SeasonalNet):
         return None                    # the rows of different series are not one sequence
 
 
+MOMENT_ROWS = 4096                            # rows per block of the products in moments
+
+
 def moments(W, z, series, n_series):
     """Per series: G = X'X, h = X'z, z'z and the count, X = [1, W]."""
     X = torch.cat([torch.ones(len(W), 1, dtype=DTYPE), W], dim=1)
     p = X.shape[1]
-    G = torch.zeros(n_series, p, p, dtype=DTYPE).index_add_(0, series, X[:, :, None] * X[:, None, :])
+    G = torch.zeros(n_series, p, p, dtype=DTYPE)
+    for a in range(0, len(X), MOMENT_ROWS):        # by blocks of rows, added in the same order
+        x = X[a:a + MOMENT_ROWS]
+        G.index_add_(0, series[a:a + MOMENT_ROWS], x[:, :, None] * x[:, None, :])
     h = torch.zeros(n_series, p, dtype=DTYPE).index_add_(0, series, X * z[:, None])
     zz = torch.zeros(n_series, dtype=DTYPE).index_add_(0, series, z * z)
     return G, h, zz, G[:, 0, 0].clone()

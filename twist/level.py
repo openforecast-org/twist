@@ -5,7 +5,9 @@
 the greybox package, the Whittaker smoother of the local level model, or the centred moving
 average of one period) or differences. It is added to the network and never enters the clocks."""
 
+import hashlib
 import math
+from collections import OrderedDict
 
 import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
@@ -106,6 +108,7 @@ def whittaker_solve(w, inv_gap, lam, R):
     return cho_solve_banded((cholesky_banded(_band(w, inv_gap, lam)), False), R)
 
 
+_svd_cache = OrderedDict()
 SEASONAL_HARMONICS = 12            # most harmonics per period among the fixed effects of REML
 
 
@@ -125,7 +128,18 @@ def seasonal_columns(times, w, periods):
         return np.zeros((len(times), 0))
     Z = np.column_stack(cols)
     Z -= (w @ Z) / N
-    _, d, Vt = np.linalg.svd(np.sqrt(w)[:, None] * Z, full_matrices=False)
+    h = hashlib.blake2b(digest_size=20)          # the SVD is kept: harmonics="auto" asks often
+    for a in (times, w, Z):
+        h.update(repr(a.shape).encode())
+        h.update(np.ascontiguousarray(a).view(np.uint8))
+    key = h.digest()
+    if key not in _svd_cache:
+        _, d, Vt = np.linalg.svd(np.sqrt(w)[:, None] * Z, full_matrices=False)
+        _svd_cache[key] = d, Vt
+        if len(_svd_cache) > GRID_CACHE:
+            _svd_cache.popitem(last=False)
+    _svd_cache.move_to_end(key)
+    d, Vt = _svd_cache[key]
     keep = d > 1e-8 * max(d.max(), 1e-300)
     return Z @ (Vt[keep].T / d[keep]) if keep.any() else np.zeros((len(times), 0))
 
@@ -137,20 +151,68 @@ def reml_criterion(log_lam, w, inv_gap, mean, within, Z=None):
     A = W + lambda D' G^-1 D, M = W - W A^-1 W, S the minimum over level and effects of the
     penalised sum of squares (with the squares within times), N the observations, n the
     distinct times and k the columns of Z."""
-    lam = math.exp(log_lam)
     Z = np.zeros((len(w), 0)) if Z is None else Z
-    c = cholesky_banded(_band(w, inv_gap, lam))
-    R = np.column_stack([mean, Z])
-    MR = w[:, None] * R - w[:, None] * cho_solve_banded((c, False), w[:, None] * R)
-    G = R.T @ MR                                  # [y Z]' M [y Z]
-    N, n, k = w.sum(), len(w), Z.shape[1]
-    S, logdet = within + G[0, 0], 0.0
-    if k:
-        L = np.linalg.cholesky(G[1:, 1:])
-        u = np.linalg.solve(L, G[1:, 0])
-        S, logdet = S - u @ u, 2 * np.log(np.diag(L)).sum()
-    return ((N - 1 - k) * math.log(max(S, 1e-300) / (N - 1 - k)) + 2 * np.log(c[1]).sum() + logdet
-            - (n - 1) * log_lam)
+    return _Criterion(w, inv_gap, mean, within, Z)(log_lam)
+
+
+class _Criterion:
+    """reml_criterion for one (w, gaps, y, Z) at any log lambda, with the same arithmetic.
+    [y Z] and W [y Z] are formed once. What does not depend on y (the Cholesky factor of A,
+    log|A|, the Cholesky factor of Z' M Z) is kept in cache, a dict by log lambda shared by the
+    calls with the same w, gaps and Z: there only the column of y is solved, the other columns
+    of the product [y Z]' M [y Z] are zeros (the product keeps its shape, so its column of y
+    is the same number for number) and the rest comes from the cache."""
+
+    def __init__(self, w, inv_gap, mean, within, Z, cache=None):
+        self.w, self.inv_gap, self.within, self.Z, self.cache = w, inv_gap, within, Z, cache
+        self.R = np.column_stack([mean, Z])
+        self.WR = w[:, None] * self.R
+
+    def __call__(self, log_lam):
+        lam, w, R, WR = math.exp(log_lam), self.w, self.R, self.WR
+        N, n, k = w.sum(), len(w), self.Z.shape[1]
+        kept = None if self.cache is None else self.cache.get(log_lam)
+        c = cholesky_banded(_band(w, self.inv_gap, lam))
+        if kept is None:
+            MR = WR - w[:, None] * cho_solve_banded((c, False), WR)
+            G = R.T @ MR                              # [y Z]' M [y Z]
+            L = np.linalg.cholesky(G[1:, 1:]) if k else None
+            kept = (2 * np.log(c[1]).sum(), L, 2 * np.log(np.diag(L)).sum() if k else 0.0)
+            if self.cache is not None:
+                self.cache[log_lam] = kept
+        else:
+            MR = np.zeros_like(R)
+            MR[:, 0] = WR[:, 0] - w * cho_solve_banded((c, False), WR[:, 0])
+            G = R.T @ MR
+        logdet_a, L, logdet = kept
+        S = self.within + G[0, 0]
+        if k:
+            u = np.linalg.solve(L, G[1:, 0])
+            S = S - u @ u
+        return ((N - 1 - k) * math.log(max(S, 1e-300) / (N - 1 - k)) + logdet_a + logdet
+                - (n - 1) * log_lam)
+
+
+GRID_CACHE = 64                    # (w, gaps, Z) whose grid of reml_lambda is kept
+_grid_cache = OrderedDict()
+
+
+def _cached_grid(w, inv_gap, Z):
+    """The cache of _Criterion for these w, gaps and Z (by their bytes), the least recently
+    used dropped beyond GRID_CACHE."""
+    h = hashlib.blake2b(digest_size=20)
+    for a in (w, inv_gap, Z):
+        a = np.ascontiguousarray(a, dtype=float)
+        h.update(repr(a.shape).encode())
+        h.update(a.view(np.uint8))
+    key = h.digest()
+    if key in _grid_cache:
+        _grid_cache.move_to_end(key)
+    else:
+        _grid_cache[key] = {}
+        if len(_grid_cache) > GRID_CACHE:
+            _grid_cache.popitem(last=False)
+    return _grid_cache[key]
 
 
 def reml_lambda(w, inv_gap, mean, within, Z=None):
@@ -166,9 +228,11 @@ def reml_lambda(w, inv_gap, mean, within, Z=None):
     if within + w @ (mean - centre) ** 2 <= 1e-24 * max(1.0, w @ mean ** 2):
         return LAMBDA_BOUNDS[1]
     mean = np.where(observed, mean - centre, 0.0)         # exact: the smoother keeps constants
-    f = lambda x: reml_criterion(x, w, inv_gap, mean, within, Z)  # noqa: E731
+    Z = np.zeros((len(w), 0)) if Z is None else Z
+    f = _Criterion(w, inv_gap, mean, within, Z)              # what the grid points share is kept
     grid = np.linspace(lo, hi, 25)
-    values = [f(x) for x in grid]
+    on_grid = _Criterion(w, inv_gap, mean, within, Z, _cached_grid(w, inv_gap, Z))
+    values = [on_grid(x) for x in grid]
     j = int(np.argmin(values))
     best = minimize_scalar(f, bounds=(grid[max(j - 1, 0)], grid[min(j + 1, 24)]), method="bounded",
                            options={"xatol": 1e-4})
@@ -386,11 +450,30 @@ def whittaker_trend(t, y, trend, lam=None, periods=()):
 
 def fit_level(t, y, trend=None, lam=None, periods=()):
     """(times, level, record) of level="whittaker": record holds lambda, and with a trend also
-    trend, lambda2 (local) and slope (per unit of t, for the forecasts)."""
-    if trend is None:
-        times, level, lam = whittaker(t, y, lam, periods)
-        return times, level, {"lambda": lam}
-    return whittaker_trend(t, y, trend, lam, periods)
+    trend, lambda2 (local) and slope (per unit of t, for the forecasts). The last LEVEL_CACHE
+    results are kept by their inputs (harmonics="auto" smooths the same y more than once)."""
+    t, y = (np.ascontiguousarray(v, dtype=float).ravel() for v in (t, y))
+    h = hashlib.blake2b(digest_size=20)
+    for a in (t, y):
+        h.update(repr(a.shape).encode())
+        h.update(a.view(np.uint8))
+    key = (h.digest(), trend, None if lam is None else repr(lam), repr(tuple(map(float, periods))))
+    if key in _level_cache:
+        _level_cache.move_to_end(key)
+    else:
+        if trend is None:
+            times, level, lam_ = whittaker(t, y, lam, periods)
+            _level_cache[key] = times, level, {"lambda": lam_}
+        else:
+            _level_cache[key] = whittaker_trend(t, y, trend, lam, periods)
+        if len(_level_cache) > LEVEL_CACHE:
+            _level_cache.popitem(last=False)
+    times, level, record = _level_cache[key]
+    return times.copy(), level.copy(), dict(record)
+
+
+LEVEL_CACHE = 64
+_level_cache = OrderedDict()
 
 
 def extend(t, times, values, slope=0.0):
