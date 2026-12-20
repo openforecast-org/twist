@@ -1,0 +1,4 @@
+36 tasks, 12 workers
+20/36 tasks, 20 fits, 22s
+36/36 tasks, 36 fits, 219s
+done in 220s; 1511 results; missing 0, failed 4
