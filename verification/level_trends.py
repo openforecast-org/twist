@@ -12,7 +12,7 @@ Usage:
   .venv/bin/python verification/level_trends.py plot          -> verification/level_trends_worst_<method>_XX.png
   .venv/bin/python verification/level_trends.py all WORKERS   -> run and summary in one call
   .venv/bin/python verification/level_trends.py confirm WORKERS [--master-seed S] [--reuse FILE]
-      -> run, summary and the paired tests of theta against each other smoother (verification/paired_test.py)
+      -> run, summary and the regret of each smoother over the cells (verification/regret.py)
 --master-seed S draws new series: the seed of series rep of cell is SeedSequence([S, cell, rep])
 instead of [cell, rep]. --reuse FILE copies fits already made on the same draws (a runs file, .gz
 allowed) instead of refitting them.
@@ -140,13 +140,12 @@ def reuse(path):
 
 
 def tests():
-    """Per-series log RMSSE ratios of theta to each other smoother; one-sided Wilcoxon tests, Holm over the six."""
-    import paired_test
+    """Regret of each smoother in each of the 18 cells (mean RMSSE / the lowest of the seven) and its
+    maximum and mean over the cells, with the Monte Carlo standard errors (verification/regret.py)."""
+    import regret
     table = load()
-    theta = "whittaker+theta"
-    ratios = {m: [np.log(table[(c, r, theta)]["rmsse"] / table[(c, r, m)]["rmsse"])
-                  for c in range(len(CELLS)) for r in range(REPS)] for m in METHODS if m != theta}
-    return paired_test.rows(ratios, "theta", "RMSSE")
+    losses = {CELLS[c]: {m: [table[(c, r, m)]["rmsse"] for r in range(REPS)] for m in METHODS} for c in range(len(CELLS))}
+    return regret.rows(losses, "RMSSE", key="smoother", cell_names=("dynamics", "n"))
 
 
 def load():

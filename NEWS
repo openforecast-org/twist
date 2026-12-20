@@ -1,3 +1,9 @@
+twist v0.27.2 (Release date: unreleased)
+=======
+
+Changes:
+* The confirmatory mode of `verification/level_trends.py` and `verification/harmonics.py` reports, instead of paired Wilcoxon tests, the regret of each method in each design cell (its mean loss over the cell's series divided by the lowest of the compared methods in that cell; Savage 1951), its maximum and mean over the cells, and the Monte Carlo standard error of each mean (`verification/regret.py`, which replaces `verification/paired_test.py`). In `harmonics.py` the compared arms are auto, 3 harmonics and the best fixed count of each design in hindsight, now chosen by the lowest mean (not geometric-mean) holdout RMSE. The package is unchanged.
+
 twist v0.27.3 (Release date: unreleased)
 =======
 

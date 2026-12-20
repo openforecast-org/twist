@@ -28,8 +28,9 @@ search of "rolling" and "limit" still holds a lowess level fixed.
 Usage:  nice -n 19 python verification/harmonics.py run WORKERS | summary | all WORKERS   (run resumes)
         nice -n 19 python verification/harmonics.py confirm WORKERS [--master-seed S] [--reuse FILE]
 The confirmatory mode fits 1, 2, 3, 6 harmonics and "auto" on 20 draws of each of the eight simulated
-series (not taylor) and tests auto against 3 harmonics and against the best fixed count of each
-series design in hindsight (verification/paired_test.py, on per-draw log holdout RMSE ratios). Without
+series (not taylor) and reports the regret (verification/regret.py) of auto, 3 harmonics and the best
+fixed count of each design in hindsight (the one of 1, 2, 3, 6 with the lowest mean holdout RMSE over
+the design's draws), each design a cell, the loss the holdout RMSE in sds of y. Without
 --master-seed the draws are the "fresh" ones (10 to 29); with it, draws 0 to 19 seeded by
 SeedSequence([S, draw, *map(ord, case)]). --reuse FILE copies the results of a harmonics.json made on
 the same draws instead of refitting them.
@@ -302,21 +303,21 @@ def summary():
 
 
 def confirm():
-    """Geometric means of each arm and the paired tests of auto against 3 and against the best fixed count."""
-    import paired_test
+    """Geometric means of each arm, and the regret of auto, 3 and the best fixed count over the designs."""
+    import regret
     q = {(r["case"], r["o"], r["arm"]): r for r in json.load(open(FILE))}
     cases = sorted({c for c, _, _ in confirm_jobs()}, key=list(CASES).index)
     draws = sorted({o for _, o, _ in confirm_jobs()})
     lg = {(c, o, a): math.log(q[c, o, a]["holdout"]) for c, o, a in confirm_jobs()}
-    best = {c: min(FIXED, key=lambda a: np.mean([lg[c, o, a] for o in draws])) for c in cases}
-    ratios = {"3": [lg[c, o, "auto"] - lg[c, o, "3"] for c in cases for o in draws],
-              "best fixed": [lg[c, o, "auto"] - lg[c, o, best[c]] for c in cases for o in draws]}
+    loss = {(c, a): [q[c, o, a]["holdout"] for o in draws] for c in cases for a in FIXED + ["auto"]}
+    best = {c: min(FIXED, key=lambda a: np.mean(loss[c, a])) for c in cases}
+    losses = {(c,): {"auto": loss[c, "auto"], "3": loss[c, "3"], "best fixed": loss[c, best[c]]} for c in cases}
     res = [{"variable": "holdout RMSE in sds of y, geometric mean over the series of all cases", "value":
             float(np.exp(np.mean([lg[c, o, a] for c in cases for o in draws]))), "conditions": {"harmonics": a}}
            for a in FIXED + ["auto"]]
     res += [{"variable": "best fixed harmonic count in hindsight", "value": int(best[c]), "conditions": {"case": c}}
             for c in cases]
-    res += paired_test.rows(ratios, "auto", "holdout RMSE")
+    res += regret.rows(losses, "holdout RMSE in sds of y", key="harmonics", cell_names=("case",))
     print(json.dumps(res, indent=1))
     path = os.environ.get("CLAIMSET_RESULTS")
     if path:
