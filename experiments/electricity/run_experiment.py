@@ -251,23 +251,6 @@ def evaluate_q2(df, steps, alpha=0.01):
                 per_seed = r.groupby("seed").rmsse.mean()
                 res.append({"variable": "RMSSE, standard deviation over seeds of the mean over series and origins",
                             "value": float(per_seed.std(ddof=1)), "conditions": {"method": method, **c}})
-        # Friedman with Nemenyi: blocks are (series, origin), values the RMSSE (seed mean)
-        wide = sub.pivot_table(index=["series", "origin"], columns="method", values="rmsse")
-        wide = wide.dropna()
-        k, n = wide.shape[1], wide.shape[0]
-        stat, p = friedmanchisquare(*[wide[m].to_numpy() for m in wide.columns])
-        ranks = np.apply_along_axis(rankdata, 1, wide.to_numpy()).mean(axis=0)
-        cd = nemenyi_cd(k, n, alpha)
-        res += [{"variable": "Friedman test p-value", "value": float(p), "conditions": c},
-                {"variable": "Friedman test statistic", "value": float(stat), "conditions": c},
-                {"variable": "Nemenyi critical difference of mean ranks", "value": cd, "conditions": c},
-                {"variable": "number of blocks (series x origins) in the Friedman test", "value": n, "conditions": c}]
-        tw = ranks[list(wide.columns).index("twistts")] if "twistts" in wide.columns else None
-        for m, rk in zip(wide.columns, ranks):
-            res.append({"variable": "mean rank of RMSSE", "value": float(rk), "conditions": {"method": m, **c}})
-            if tw is not None and m != "twistts":
-                res.append({"variable": "mean rank difference, method minus TwistTS, over the Nemenyi critical difference",
-                            "value": float((rk - tw) / cd), "conditions": {"method": m, **c}})
         # per horizon step (hourly monthly: per day of the target month)
         st = steps[(steps.freq == freq) & (steps.scheme == scheme)]
         ph = st.groupby(["method", "series", "seed", "lead"]).e2.mean().pow(0.5)
@@ -275,6 +258,24 @@ def evaluate_q2(df, steps, alpha=0.01):
         for (m, lead), v in ph.items():
             res.append({"variable": "RMSSE at horizon step, mean over series", "value": float(v),
                         "conditions": {"method": m, **c, "horizon step": int(lead)}})
+        # Friedman with Nemenyi: blocks are (series, origin), values the RMSSE (seed mean)
+        wide = sub.pivot_table(index=["series", "origin"], columns="method", values="rmsse")
+        wide = wide.dropna()
+        k, n = wide.shape[1], wide.shape[0]
+        if k >= 3:                                 # pilots may run fewer methods
+            stat, p = friedmanchisquare(*[wide[m].to_numpy() for m in wide.columns])
+            ranks = np.apply_along_axis(rankdata, 1, wide.to_numpy()).mean(axis=0)
+            cd = nemenyi_cd(k, n, alpha)
+            res += [{"variable": "Friedman test p-value", "value": float(p), "conditions": c},
+                    {"variable": "Friedman test statistic", "value": float(stat), "conditions": c},
+                    {"variable": "Nemenyi critical difference of mean ranks", "value": cd, "conditions": c},
+                    {"variable": "number of blocks (series x origins) in the Friedman test", "value": n, "conditions": c}]
+            tw = ranks[list(wide.columns).index("twistts")] if "twistts" in wide.columns else None
+            for m, rk in zip(wide.columns, ranks):
+                res.append({"variable": "mean rank of RMSSE", "value": float(rk), "conditions": {"method": m, **c}})
+                if tw is not None and m != "twistts":
+                    res.append({"variable": "mean rank difference, method minus TwistTS, over the Nemenyi critical difference",
+                                "value": float((rk - tw) / cd), "conditions": {"method": m, **c}})
     # Holm adjustment over the four Friedman tests
     fr = [r for r in res if r["variable"] == "Friedman test p-value"]
     order = np.argsort([r["value"] for r in fr])
