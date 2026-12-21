@@ -1,0 +1,40 @@
+multiprocessing.pool.RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/multiprocessing/pool.py", line 125, in worker
+    result = (True, func(*args, **kwds))
+                    ~~~~^^^^^^^^^^^^^^^
+  File "/home/config/Misc/Python/Libraries/openforecast-org/twist/verification/global_sim.py", line 300, in task_twist
+    fcs[name], sec, sel = fit_global(series, transform, arm)
+                          ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/config/Misc/Python/Libraries/openforecast-org/twist/verification/global_sim.py", line 113, in fit_global
+    m = TwistGlobal(periods=[M], transform=transform, smoother=smoother).fit(t, y, lab)
+  File "/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/panel.py", line 511, in fit
+    terms, record = choose_terms_pooled(
+                    ~~~~~~~~~~~~~~~~~~~^
+        self, [(t[r], y[r], sd) for r, sd in zip(rows, spread)],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        lambda tt, zz: self._smooth(tt, zz)[2:])
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/search.py", line 351, in choose_terms_pooled
+    check_searchable(model, t)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/config/Misc/Python/Libraries/openforecast-org/twist/twist/search.py", line 89, in check_searchable
+    raise ValueError(
+    ...<4 lines>...
+        f"for example harmonics=[{fix}] for periods ({', '.join(f'{m:g}' for m in model.periods)}).")
+ValueError: harmonics='auto' needs more than three cycles of every searched period in the sample (3 cycles plus 3 sampling steps, to place its rolling origins); period 24 repeats 2.00 times in the sample. So few cycles cannot be told apart from the level: give their harmonics as numbers, for example harmonics=[3] for periods (24).
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/config/Misc/Python/Libraries/openforecast-org/twist/verification/global_sim.py", line 372, in <module>
+    confirm_twist(int(sys.argv[2]), int(sys.argv[sys.argv.index("--master-seed") + 1]))
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/config/Misc/Python/Libraries/openforecast-org/twist/verification/global_sim.py", line 325, in confirm_twist
+    for spec, sec in pool.imap_unordered(task_twist, todo):
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/pool.py", line 873, in next
+    raise value
+ValueError: harmonics='auto' needs more than three cycles of every searched period in the sample (3 cycles plus 3 sampling steps, to place its rolling origins); period 24 repeats 2.00 times in the sample. So few cycles cannot be told apart from the level: give their harmonics as numbers, for example harmonics=[3] for periods (24).
