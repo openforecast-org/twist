@@ -62,7 +62,7 @@ class _TwistBase:
 
     def _objective(self, net, prep):
         """Objective on standardised y: MSE + penalties. Returns (objective, mse, coef)."""
-        c, fitted = ridge_head(net(prep), prep["y"], self.ridge, prep.get("pairs"))
+        c, fitted = ridge_head(net(prep), prep["y"], self.ridge, prep.get("pairs"), prep.get("linear"))
         mse = torch.mean((prep["y"] - fitted) ** 2)
         obj = mse + self._extra_penalty(net)
         if self.lambda_exponent > 0:
@@ -282,7 +282,7 @@ class _TwistBase:
 
     def _predict_prepared(self, prep):
         with torch.no_grad():
-            return (design(self.net_(prep)) @ self.coef_).numpy()
+            return (design(self.net_(prep), linear=prep.get("linear")) @ self.coef_).numpy()
 
     def _refit_head_prepared(self, prep, y):
         """Re-solve the head for the current hidden parameters on (inputs, y).
@@ -294,7 +294,8 @@ class _TwistBase:
         y = np.asarray(y, dtype=float).ravel()
         mean, sd = float(y.mean()), float(y.std()) or 1.0
         with torch.no_grad():
-            c = ridge_head(self.net_(prep), torch.tensor((y - mean) / sd, dtype=DTYPE), self.ridge)[0]
+            c = ridge_head(self.net_(prep), torch.tensor((y - mean) / sd, dtype=DTYPE), self.ridge,
+                           linear=prep.get("linear"))[0]
             c = c * sd
             c[0] += mean
         self.coef_ = c

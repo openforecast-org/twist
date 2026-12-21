@@ -14,10 +14,12 @@ from scipy.linalg import cho_solve_banded, cholesky_banded
 from scipy.optimize import minimize, minimize_scalar
 from scipy.sparse import csr_matrix
 
-# the public `smoother` of TwistTS and TwistGlobal -> the (method, trend) pair of the internals
+# the public `smoother` of TwistTS and TwistGlobal -> the (method, trend) pair of the internals;
+# "twist" has no smoother: a + b t and a trend clock in the network (twist/search.py, trend_clock)
 SMOOTHERS = {None: (None, None), "theta": ("whittaker", "theta"), "drift": ("whittaker", "drift"),
           "local": ("whittaker", "local"), "whittaker": ("whittaker", None), "lowess": ("lowess", None),
-          "supsmu": ("supsmu", None), "ma": ("ma", None), "rw": ("diff", None)}
+          "supsmu": ("supsmu", None), "ma": ("ma", None), "rw": ("diff", None),
+          "twist": ("twist", None)}
 
 
 def resolve_level(smoother, exclude=()):

@@ -22,7 +22,14 @@ between its observations one time step apart (never across series), as in TwistT
 z_i are the changes of y_i over s_i, W_i(t) - W_i(t-1) take the place of W_i(t), c0_i is the
 drift, and the ridge on b weighs every unit by its mean power in the changes
 (twist.layers.wave_power). The forecasts start from the series' last observation and carry no
-drift."""
+drift.
+
+With smoother='twist' there is no level (l_i = 0): every series has its own a_i + b_i t and its
+own trend clock (period M_i = 2 n_i from its own start, warp d_i of its own, harmonics 1..K shared
+in number), whose coefficients, with c0_i, form the per-series block of the head: the r = 2 + 2K
+columns [1, (t - start_i) / M_i, sines and cosines of the trend clock] with coefficients of
+series i alone, a and b unpenalised and the trend waves under the ridge (ridge * n_i). The
+shared head b + delta_i is on the seasonal terms only. docs/details.md, "Global model"."""
 
 import copy
 import math
@@ -35,8 +42,8 @@ from torch import nn
 from .base import _TwistBase
 from .layers import DTYPE, TWO_PI, wave_power
 from .level import extend, fit_level, last_before, neighbours, resolve_level, smooth
-from .search import STARTS, choose_terms_pooled, parse_harmonics
-from .ts import TAN_START_K, WARPS, SeasonalNet, build_multipliers, default_span, start_shifts
+from .search import STARTS, choose_terms_pooled, trend_clock
+from .ts import TAN_START_K, WARPS, SeasonalNet, _warp, build_multipliers, default_span, parse_clocks, start_shifts
 
 # the grid of lambda for GCV, even in log(lambda) = logit(w) for the weight w = lambda / (1 + lambda)
 # of the penalty in (1 - w) loss + w penalty, with both ends: w = 0 (lambda = 0, a head for
@@ -49,16 +56,34 @@ SCREEN_ITER = 20                              # L-BFGS iterations of every start
 
 class GlobalSeasonalNet(SeasonalNet):
     """SeasonalNet with shifts t0 of every clock for every series (n_series x clocks); the
-    warps and the multipliers are shared. prep["series"] holds the series of every row."""
+    warps and the multipliers are shared. prep["series"] holds the series of every row.
 
-    def __init__(self, periods, multipliers, n_series, warp="power"):
+    trend = (M, start), one per series (smoother='twist'): the trend clock of every series, last,
+    at (t - start_i) / M_i with the power warp of its own exponent exp(trend_delta_i)."""
+
+    def __init__(self, periods, multipliers, n_series, warp="power", trend=None):
         super().__init__(periods, multipliers, "period", warp)
         self.phi = nn.Parameter(torch.zeros(n_series, len(periods), dtype=DTYPE))
+        self.series_trend = trend is not None
+        if self.series_trend:
+            self.register_buffer("trend_M", torch.as_tensor(np.asarray(trend[0], dtype=float), dtype=DTYPE))
+            self.register_buffer("trend_start", torch.as_tensor(np.asarray(trend[1], dtype=float), dtype=DTYPE))
+            self.trend_delta = nn.Parameter(torch.zeros(n_series, dtype=DTYPE))
 
     def hidden_values(self, prep):
         u = torch.remainder(prep["t"][:, None] + self.t0()[prep["series"]], self.m) / self.m
         c = self._warp(u, self.exponents())
+        if self.series_trend:
+            s = prep["series"]
+            v = (prep["t"] - self.trend_start[s]) / self.trend_M[s]
+            c = torch.cat([c, _warp(v, torch.exp(self.trend_delta)[s])[:, None]], dim=1)
         return [c, TWO_PI * c @ self.N.T]
+
+    def exponent_params(self):
+        return [self.delta, self.trend_delta] if self.series_trend else [self.delta]
+
+    def log_exponents_all(self):
+        return torch.cat([self.delta, self.trend_delta]) if self.series_trend else self.delta
 
     def phase_steps(self, prep, create_graph=False):
         return None                    # the rows of different series are not one sequence
@@ -88,71 +113,92 @@ def _penalty(lam, delta):
     return 0.0 if math.isinf(lam) else lam * (delta ** 2).sum()
 
 
-def solve_heads(G, h, zz, n, lam, ridge, power=None):
+def solve_heads(G, h, zz, n, lam, ridge, power=None, r=1):
     """Heads given the phases: (b, c0_i, delta_i) of one linear ridge problem, solved in closed
     form through the Schur complement of the per-series blocks (c0_i, delta_i) for b; delta = 0
     and the blocks c0_i alone when lambda is infinite. power: weights of the ridge on the
-    units of b (wave_power, with differences); None: 1."""
+    units of b (wave_power, with differences); None: 1. r: the first r columns of the design
+    are the series' own (1 alone; with smoother='twist' also the time and the trend waves, and
+    c0_i is then the row of their r coefficients)."""
     S, p, _ = G.shape
-    q, N = p - 1, n.sum()
-    M = _blocks(G, lam)
+    q, N = p - r, n.sum()
+    M = _blocks(G, lam, r, ridge)
     K = M.shape[1]                      # (c0, delta) per series, or c0 alone
-    C = G[:, :K, 1:]                                                          # (S, K, q)
+    C = G[:, :K, r:]                                                          # (S, K, q)
     MC = torch.linalg.solve(M, C)
     Mh = torch.linalg.solve(M, h[:, :K, None])[..., 0]
     eye = torch.eye(q, dtype=DTYPE) if power is None else torch.diag(power)
-    R = (G[:, 1:, 1:] - C.transpose(1, 2) @ MC).sum(0) + ridge * N * eye
-    r = (h[:, 1:] - (C.transpose(1, 2) @ Mh[..., None])[..., 0]).sum(0)
-    b = torch.linalg.solve(R, r)
-    c0, delta = heads_given_b(G, h, lam, b)
+    R = (G[:, r:, r:] - C.transpose(1, 2) @ MC).sum(0) + ridge * N * eye
+    rhs = (h[:, r:] - (C.transpose(1, 2) @ Mh[..., None])[..., 0]).sum(0)
+    b = torch.linalg.solve(R, rhs)
+    c0, delta = heads_given_b(G, h, lam, b, r, ridge)
     return {"c0": c0, "delta": delta, "b": b,
-            "penalty": _penalty(lam, delta) + ridge * N * (b @ b if power is None else power @ b ** 2)}
+            "penalty": _penalty(lam, delta) + ridge * N * (b @ b if power is None else power @ b ** 2)
+            + _trend_penalty(G, c0, ridge)}
 
 
-def _blocks(G, lam):
+def _trend_penalty(G, c0, ridge):
+    """ridge * n_i * |trend coefficients of series i|^2 summed (smoother='twist'); 0 otherwise."""
+    if c0.dim() == 1 or c0.shape[1] <= 2:
+        return 0.0
+    return ridge * (G[:, 0, 0] * (c0[:, 2:] ** 2).sum(1)).sum()
+
+
+def _blocks(G, lam, r=1, ridge=0.0):
     """The per-series blocks of the normal equations in (c0_i, delta_i), or c0_i alone when
-    lambda is infinite (delta = 0)."""
-    K = 1 if math.isinf(lam) else G.shape[1]
-    return G[:, :K, :K] + torch.diag(torch.cat([torch.zeros(1, dtype=DTYPE),
-                                                torch.full((K - 1,), lam, dtype=DTYPE)]))
+    lambda is infinite (delta = 0). With r > 1 (smoother='twist') c0_i has r entries, the
+    third onwards (the trend waves) under the ridge ridge * n_i."""
+    if r == 1:
+        K = 1 if math.isinf(lam) else G.shape[1]
+        return G[:, :K, :K] + torch.diag(torch.cat([torch.zeros(1, dtype=DTYPE),
+                                                    torch.full((K - 1,), lam, dtype=DTYPE)]))
+    K = r if math.isinf(lam) else G.shape[1]
+    d = torch.zeros(G.shape[0], K, dtype=DTYPE)
+    d[:, 2:r] = ridge * G[:, 0, 0, None]
+    d[:, r:] = lam
+    return G[:, :K, :K] + torch.diag_embed(d)
 
 
-def heads_given_b(G, h, lam, b):
+def heads_given_b(G, h, lam, b, r=1, ridge=0.0):
     """(c0, delta) of every series given the common head b: per series a ridge problem in
-    (c0, delta) on z less W b, delta = 0 when lambda is infinite."""
+    (c0, delta) on z less W b, delta = 0 when lambda is infinite. r, ridge: as solve_heads."""
     S, p, _ = G.shape
-    M = _blocks(G, lam)
+    M = _blocks(G, lam, r, ridge)
     K = M.shape[1]
-    v = torch.linalg.solve(M, (h[:, :K] - G[:, :K, 1:] @ b)[..., None])[..., 0]
-    delta = v[:, 1:] if K > 1 else torch.zeros(S, p - 1, dtype=DTYPE)
-    return v[:, 0], delta
+    v = torch.linalg.solve(M, (h[:, :K] - G[:, :K, r:] @ b)[..., None])[..., 0]
+    delta = v[:, r:] if K > r else torch.zeros(S, p - r, dtype=DTYPE)
+    return (v[:, 0] if r == 1 else v[:, :r]), delta
 
 
 def series_rss(G, h, zz, c0, delta, b):
     """Residual sum of squares of every series from its moments."""
-    beta = torch.cat([c0[:, None], b + delta], dim=1)
+    beta = torch.cat([c0[:, None] if c0.dim() == 1 else c0, b + delta], dim=1)
     return zz - 2 * (beta * h).sum(1) + (beta[:, None, :] @ G @ beta[..., None])[:, 0, 0]
 
 
-def head_edf(G, lam, ridge, power=None):
+def head_edf(G, lam, ridge, power=None, r=1):
     """Effective degrees of freedom of the head given the phases (the linear problem in
     (c0_i, delta_i, b)): trace of its hat matrix, split into the share of every series' rows.
-    power: as in solve_heads."""
+    power, r: as in solve_heads."""
     G = G.numpy()
     S, p, _ = G.shape
-    q, N = p - 1, G[:, 0, 0].sum()
-    K = 1 if math.isinf(lam) else p     # (c0, delta) per series, or c0 alone when delta = 0
+    q, N = p - r, G[:, 0, 0].sum()
+    K = r if math.isinf(lam) else p     # (c0, delta) per series, or c0 alone when delta = 0
     D = S * K + q
     A, own = np.zeros((D, D)), []
     for i in range(S):
         Ai = np.zeros((K + q, K + q))
-        Ai[:K, :K], Ai[:K, K:] = G[i][:K, :K], G[i][:K, 1:]
-        Ai[K:, :K], Ai[K:, K:] = Ai[:K, K:].T, G[i][1:, 1:]
+        Ai[:K, :K], Ai[:K, K:] = G[i][:K, :K], G[i][:K, r:]
+        Ai[K:, :K], Ai[K:, K:] = Ai[:K, K:].T, G[i][r:, r:]
         idx = np.r_[np.arange(i * K, (i + 1) * K), np.arange(S * K, D)]
         A[np.ix_(idx, idx)] += Ai
         own.append((idx, Ai))
-    penalty = np.r_[np.tile(np.r_[0.0, np.full(K - 1, lam)], S),
-                    np.full(q, ridge * N) if power is None else ridge * N * power.numpy()]
+    if r == 1:
+        blocks = np.tile(np.r_[0.0, np.full(K - 1, lam)], S)
+    else:               # the trend waves of series i under ridge * n_i (smoother='twist')
+        blocks = np.concatenate([np.r_[0.0, 0.0, np.full(r - 2, ridge * G[i, 0, 0]), np.full(K - r, lam)]
+                                 for i in range(S)])
+    penalty = np.r_[blocks, np.full(q, ridge * N) if power is None else ridge * N * power.numpy()]
     inverse = np.linalg.inv(A + np.diag(penalty))
     return np.array([np.sum(inverse[np.ix_(idx, idx)] * Ai) for idx, Ai in own])
 
@@ -168,7 +214,7 @@ class TwistGlobal(_TwistBase):
         (twist/search.py, choose_terms_pooled); a list such as ['auto', 'auto', 3] searches only
         the clocks marked 'auto'. Series with too few cycles of a searched period take no part in
         the search; if no series has more than three, ValueError (give those harmonics).
-    smoother : 'theta' (the default), 'drift', 'local', 'whittaker', 'lowess', 'supsmu', 'ma', 'rw' or None
+    smoother : 'theta' (the default), 'drift', 'local', 'whittaker', 'lowess', 'supsmu', 'ma', 'rw', 'twist' or None
         How the non-seasonal component (the level or trend, as in STL) is estimated and
         extrapolated: y = level + network. y is smoothed, the network is fitted to the rest, y
         less the network is smoothed, and the head is solved once more (no training), for every
@@ -185,6 +231,10 @@ class TwistGlobal(_TwistBase):
         * 'rw': random walk, the level is the last observation: the changes of every series
           (between its own observations one time step apart) are fitted by the changes of the
           network plus a drift, as in TwistTS; the forecasts carry no drift.
+        * 'twist': no level; every series has its own a_i + b_i t and trend clock (M_i = 2 n_i,
+          its own warp d_i), with K trend harmonics shared in number, K at most the smallest
+          K_max_i; their coefficients are the series' own (own_, slope_). The scale is the sd of
+          y less its least-squares line. See TwistTS and docs/details.md, "Global model".
         * None: no level.
 
         level_[i]["lambda"] is the last lambda of the Whittaker smoothers, level_[i]["slope"] the
@@ -226,12 +276,13 @@ class TwistGlobal(_TwistBase):
         self.smoother, self.span, self.transform, self.warp = smoother, span, transform, warp
         self.periods = [float(p) for p in periods]
         self.harmonics = harmonics
-        self.searched, given = parse_harmonics(len(self.periods), harmonics)
-        self.auto = any(self.searched)
-        if isinstance(given, Integral) and given < 1:
+        if isinstance(harmonics, Integral) and harmonics < 1:
             raise ValueError("harmonics must be at least 1")
-        self.multipliers, self.term_labels = build_multipliers(len(self.periods), given, cross_terms)
+        self.searched, given = parse_clocks(len(self.periods), harmonics, cross_terms, self._method == "twist")
+        self.auto = any(self.searched)
+        self.multipliers, self.term_labels = build_multipliers(len(self.searched), given, cross_terms)
         self.fixed_terms = self.multipliers
+        self._trend, self.r_ = None, 1          # smoother='twist': trend clocks, columns of c0_i
         self.lambda_ = LAMBDA_START
         self._start_net = None
 
@@ -249,18 +300,20 @@ class TwistGlobal(_TwistBase):
         cosines."""
         m, C = np.array(self.periods), len(self.periods)
         rel = np.zeros((self.n_series_, C))
+        k = 1 if self._trend is None else 2      # smoother='twist': [1, t, sin, cos]
         for i, r in enumerate(rows):
             if pairs is None:
                 g = TWO_PI * t[r, None] / m
-                X = np.column_stack([np.ones(len(r)), np.sin(g), np.cos(g)])
+                X = np.column_stack([np.ones(len(r))] + ([t[r]] if k == 2 else []) + [np.sin(g), np.cos(g)])
             else:
                 g, before = (TWO_PI * t[p[r], None] / m for p in pairs)
                 X = np.column_stack([np.ones(len(r)), np.sin(g) - np.sin(before), np.cos(g) - np.cos(before)])
             coef = np.linalg.lstsq(X, z[r], rcond=None)[0]
-            rel[i] = np.arctan2(coef[1 + C:], coef[1:1 + C]) * m / TWO_PI
+            rel[i] = np.arctan2(coef[k + C:], coef[k:k + C]) * m / TWO_PI
         nets = []
+        trend = None if self._trend is None else (self._trend["M"], self._trend["start"])
         for c in start_shifts(self.periods, STARTS, self.seed, False, t):
-            net = GlobalSeasonalNet(self.periods, self.multipliers, self.n_series_, self.warp)
+            net = GlobalSeasonalNet(self.periods, self.multipliers, self.n_series_, self.warp, trend)
             net.set_t0(rel + c)
             if self.warp == "tan":             # as TwistTS._build
                 with torch.no_grad():
@@ -278,8 +331,7 @@ class TwistGlobal(_TwistBase):
         S, lam = self.n_series_, self.lambda_
         moved, lam_grid = 0, math.inf if common else lam
         with torch.no_grad():
-            g = net(prep)
-            W = torch.cat([torch.sin(g), torch.cos(g)], dim=1)
+            W = self._design(net(prep), prep)
             b = self._heads(W, prep, lam)["b"]
             grid = torch.arange(SHIFT_GRID, dtype=DTYPE) / SHIFT_GRID
             for c in range(len(self.periods)):
@@ -287,11 +339,12 @@ class TwistGlobal(_TwistBase):
                 loss = torch.empty(S, SHIFT_GRID + 1, dtype=DTYPE)
                 for k, v in enumerate([now] + [v.expand(S) for v in grid]):
                     net.phi[:, c] = v
-                    g = net(prep)
-                    D, rows, _ = self._changes(torch.cat([torch.sin(g), torch.cos(g)], dim=1), prep)
+                    D, rows, _ = self._changes(self._design(net(prep), prep), prep)
                     G, h, zz, n = moments(D, prep["y"], rows, S)
-                    c0, delta = heads_given_b(G, h, lam_grid, b)
+                    c0, delta = heads_given_b(G, h, lam_grid, b, self.r_, self.ridge)
                     pen = 0.0 if math.isinf(lam_grid) else lam_grid * (delta ** 2).sum(1)
+                    if self.r_ > 2:                 # the trend waves of every series (ridge * n_i)
+                        pen = pen + self.ridge * G[:, 0, 0] * (c0[:, 2:] ** 2).sum(1)
                     loss[:, k] = series_rss(G, h, zz, c0, delta, b) + pen
                 best = torch.argmin(loss[:, 1:], dim=1)
                 far = torch.remainder(grid[best] - now + 0.5, 1.0) - 0.5
@@ -338,13 +391,22 @@ class TwistGlobal(_TwistBase):
     def _heads(self, W, prep, lam):
         D, rows, power = self._changes(W, prep)
         G, h, zz, n = moments(D, prep["y"], rows, self.n_series_)
-        return solve_heads(G, h, zz, n, lam, self.ridge, power)
+        return solve_heads(G, h, zz, n, lam, self.ridge, power, self.r_)
+
+    def _design(self, g, prep):
+        """The design without its column of ones: the sines and cosines of the phases g; with
+        smoother='twist' first the series' own columns, the time (t - start_i) / M_i and the
+        waves of the trend terms, then those of the seasonal terms."""
+        if self._trend is None:
+            return torch.cat([torch.sin(g), torch.cos(g)], dim=1)
+        T = self._trend_terms
+        return torch.cat([prep["linear"][:, None], torch.sin(g[:, T]), torch.cos(g[:, T]),
+                          torch.sin(g[:, ~T]), torch.cos(g[:, ~T])], dim=1)
 
     def _objective(self, net, prep):
         """Pooled loss / N with the heads solved for the current phases. The heads are held
         fixed in the gradient: at the minimum over the heads their own gradient is zero."""
-        g = net(prep)
-        W = torch.cat([torch.sin(g), torch.cos(g)], dim=1)
+        W = self._design(net(prep), prep)
         with torch.no_grad():
             heads = self._heads(W.detach(), prep, self.lambda_)
         D, rows, power = self._changes(W, prep)
@@ -362,19 +424,27 @@ class TwistGlobal(_TwistBase):
     @staticmethod
     def _fitted(W, series, heads):
         B = heads["b"] + heads["delta"]
-        return heads["c0"][series] + (W * B[series]).sum(1)
+        c0 = heads["c0"]
+        if c0.dim() == 1:
+            return c0[series] + (W * B[series]).sum(1)
+        r = c0.shape[1]                  # smoother='twist': the series' own r - 1 columns first
+        return c0[series, 0] + (W[:, :r - 1] * c0[series, 1:]).sum(1) + (W[:, r - 1:] * B[series]).sum(1)
 
     @staticmethod
     def _pack(heads):
-        return torch.cat([heads["c0"], heads["delta"].ravel(), heads["b"]])
+        return torch.cat([heads["c0"].reshape(-1), heads["delta"].ravel(), heads["b"]])
 
     def _set_coef_from_std(self, c):
-        """The heads (c0, delta, b) from their packed vector."""
-        S = self.n_series_
+        """The heads (c0, delta, b) from their packed vector; with smoother='twist' also own_,
+        the r coefficients of every series' own columns (c0_ is their first)."""
+        S, r = self.n_series_, self.r_
         c = c.detach().numpy()
-        q = (len(c) - S) // (S + 1)
-        self.c0_, self.delta_ = c[:S].copy(), c[S:S + S * q].reshape(S, q).copy()
-        self.b_ = c[S + S * q:].copy()
+        q = (len(c) - S * r) // (S + 1)
+        if r > 1:
+            self.own_ = c[:S * r].reshape(S, r).copy()
+            self.slope_ = self.own_[:, 1] / self._trend["M"]
+        self.c0_, self.delta_ = c[:S * r:r].copy(), c[S * r:S * r + S * q].reshape(S, q).copy()
+        self.b_ = c[S * r + S * q:].copy()
         self.coef_ = torch.as_tensor(c)
 
     def _restart_summary(self, net):
@@ -416,6 +486,17 @@ class TwistGlobal(_TwistBase):
         for r in rows:
             level[r] = self._smooth(t[r], y[r])[2]
         spread = self.scale_ = np.array([np.std(y[r] - level[r]) or 1.0 for r in rows])
+        twist, self._trend, self.r_ = self._method == "twist", None, 1
+        if twist:       # no level: the scale from y less its least-squares line
+            spread = self.scale_ = np.array([np.std(y[r] - np.polyval(np.polyfit(t[r], y[r], 1), t[r])) or 1.0
+                                             for r in rows])
+            clocks = np.array([trend_clock(t[r], self.periods) for r in rows])
+            kmax = int(clocks[:, 2].min())
+            given = max((row[-1] for row in self.fixed_terms), default=0)
+            if given > kmax:
+                raise ValueError(f"{given} harmonics of the trend clock are above its limit K_max = {kmax} of the "
+                                 "shortest series (2 n_i / max(periods) - 2; Rayleigh resolution, see "
+                                 "twist.search.trend_clock): give at most K_max, or 'auto'")
         rw = self._method == "diff"
         if rw:          # the changes within every series: y(t) - y(t-1) = drift + g(t) - g(t-1)
             pairs = [[r[k] for k in neighbours(t[r])] for r in rows]
@@ -430,10 +511,18 @@ class TwistGlobal(_TwistBase):
             terms, record = choose_terms_pooled(
                 self, [(t[r], y[r], sd) for r, sd in zip(rows, spread)],
                 lambda tt, zz: self._smooth(tt, zz)[2:])
+            if twist:   # trend harmonics that a series too short for the search cannot resolve
+                terms = [row for row in terms if row[-1] <= kmax]
             self._set_terms(terms)
+        if twist:
+            self._trend = {"start": clocks[:, 0], "M": clocks[:, 1], "K_max": clocks[:, 2].astype(int)}
+            self._trend_terms = torch.as_tensor(np.array(self.multipliers)[:, -1] != 0)
+            self.r_ = 2 + 2 * int(self._trend_terms.sum())
 
         prep = {"t": torch.tensor(t, dtype=DTYPE), "series": torch.as_tensor(s),
                 "y": torch.tensor((y - level) / self.scale_[s], dtype=DTYPE)}
+        if twist:
+            prep["linear"] = torch.tensor((t - self._trend["start"][s]) / self._trend["M"][s], dtype=DTYPE)
         if rw:
             prep["y"] = torch.tensor(change / self.scale_[by], dtype=DTYPE)
             prep["pairs"] = torch.as_tensor(now), torch.as_tensor(before)
@@ -486,7 +575,10 @@ class TwistGlobal(_TwistBase):
             z_fit = (self._fitted(W, prep["series"], self._heads(W, prep, self.lambda_)).numpy())
             self.level_ = [] if self._method is not None else None
             for i, r in enumerate(rows):
-                if self._method is not None:
+                if twist:       # no level (zero); the trend clock of the series
+                    self.level_.append({"method": "twist", **{k: v[i].item() for k, v in self._trend.items()},
+                                        "d": float(torch.exp(self.net_.trend_delta[i].detach()))})
+                elif self._method is not None:
                     times, values, level[r], slope = self._smooth(t[r], y[r] - self.scale_[i] * z_fit[r])
                     self.level_.append({"method": self._method, "t": times, "values": values})
                     if self.trend is not None:
@@ -500,8 +592,8 @@ class TwistGlobal(_TwistBase):
         self._set_coef_from_std(self._pack(heads))
 
         G = moments(D, prep["y"], by, S)[0]
-        info = np.array([float(torch.trace(G[i, 1:, 1:])) for i in range(S)])
-        edf = head_edf(G, self.lambda_, self.ridge, power)
+        info = np.array([float(torch.trace(G[i, self.r_:, self.r_:])) for i in range(S)])
+        edf = head_edf(G, self.lambda_, self.ridge, power, self.r_)
         weight = 1.0 if math.isinf(self.lambda_) else self.lambda_ / (1 + self.lambda_)
         diag.update({"mse": float(torch.mean(rest ** 2)), "lambda": self.lambda_, "weight": weight,
                      "lambdas": LAMBDAS.copy(), "gcv": gcv, "edf_gcv": gcv_edf,
@@ -511,13 +603,12 @@ class TwistGlobal(_TwistBase):
 
     def _waves(self, prep):
         with torch.no_grad():
-            g = self.net_(prep)
-            return torch.cat([torch.sin(g), torch.cos(g)], dim=1)
+            return self._design(self.net_(prep), prep)
 
     def _smooth(self, t, z):
         """(times, level at the times, level at t, slope of its forecasts) of one series; zeros
         without a level."""
-        if self._method in (None, "diff"):
+        if self._method in (None, "diff", "twist"):
             return None, None, np.zeros(len(z)), 0.0
         if self.trend is not None:
             times, values, record = fit_level(t, z, self.trend, periods=self.periods)
@@ -534,9 +625,9 @@ class TwistGlobal(_TwistBase):
         G, h, zz, n = moments(W, prep["y"], rows, self.n_series_)
         N, values, edfs = len(W), [], []
         for lam in LAMBDAS:
-            heads = solve_heads(G, h, zz, n, float(lam), self.ridge, power)
+            heads = solve_heads(G, h, zz, n, float(lam), self.ridge, power, self.r_)
             rss = float(((prep["y"] - self._fitted(W, rows, heads)) ** 2).sum())
-            edf = head_edf(G, float(lam), self.ridge, power).sum()
+            edf = head_edf(G, float(lam), self.ridge, power, self.r_).sum()
             values.append(N * rss / (N - edf) ** 2 if N > edf else math.inf)
             edfs.append(edf)
         return np.array(values), np.array(edfs)
@@ -558,13 +649,22 @@ class TwistGlobal(_TwistBase):
             raise ValueError("t and series must have the same length")
         s = self._index(series)
         prep = {"t": torch.tensor(t, dtype=DTYPE), "series": torch.as_tensor(s)}
+        if self._trend is not None:
+            prep["linear"] = torch.tensor((t - self._trend["start"][s]) / self._trend["M"][s], dtype=DTYPE)
         W = self._waves(prep).numpy()
-        z = self.c0_[s] + np.sum(W * (self.b_ + self.delta_)[s], axis=1)
+        if self._trend is None:
+            z = self.c0_[s] + np.sum(W * (self.b_ + self.delta_)[s], axis=1)
+        else:           # a_i + b_i t and the trend clock continued, then the cycles
+            r = self.r_
+            z = (self.own_[s, 0] + np.sum(W[:, :r - 1] * self.own_[s, 1:], axis=1)
+                 + np.sum(W[:, r - 1:] * (self.b_ + self.delta_)[s], axis=1))
         out = self.scale_[s] * z
         if self.level_ is not None:
             for i in np.unique(s):
                 at = s == i
                 lv = self.level_[i]
+                if lv["method"] == "twist":
+                    continue
                 if lv["method"] == "diff":      # y less the network at the observation before t
                     out[at] += last_before(t[at], lv["t"], lv["values"])
                 else:
@@ -580,4 +680,5 @@ class TwistGlobal(_TwistBase):
                 "b": self.b_.copy(), "lambda": self.lambda_, "labels": self.labels_.copy(),
                 "t0": net.t0().detach().numpy().copy(), "c0": self.c0_.copy(),
                 "delta": self.delta_.copy(),
-                "scale": self.scale_.copy(), "level": self.level_, "transform": self.transform}
+                "scale": self.scale_.copy(), "level": self.level_, "transform": self.transform,
+                **({} if self._trend is None else {"own": self.own_.copy(), "slope": self.slope_.copy()})}

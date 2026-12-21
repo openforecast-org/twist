@@ -10,7 +10,11 @@ missing ones. The way and the number of terms with the lowest MSE over the origi
 
 Only the searched clocks (model.searched; harmonics "auto" or an entry "auto" of the list) get new
 terms; the harmonics given as numbers, and the cross terms given, are in every fit from the start
-and never change. Cross terms are searched among the searched clocks only."""
+and never change. Cross terms are searched among the searched clocks only.
+
+With smoother="twist" the trend clock (trend_clock) is one more clock, the last: its harmonics
+are searched as those of the other clocks (from none, up to the Rayleigh limit K_max of every
+sample), never in cross terms; a + b t are in every head, unpenalised."""
 
 import itertools
 import math
@@ -23,9 +27,35 @@ from .level import neighbours
 ORIGINS, PATIENCE, MOST, STARTS = 4, 4, 20, 10
 
 
+def trend_clock(t, periods):
+    """smoother="twist": (start, M, K_max) of the trend clock of a sample with times t.
+
+    n = t_max - t_min + step is the length of the sample in time units; the clock has period
+    M = 2 n and starts at t_min, so that it does not wrap over the sample and a horizon of up to
+    n. K_max: harmonic k of the clock has frequency k / M; it is resolved from the lowest
+    seasonal frequency 1 / m_max only if the two differ by at least the Rayleigh resolution
+    1 / n of a sample of length n (Priestley 1981, Spectral Analysis and Time Series, section
+    6.1), k / M <= 1 / m_max - 1 / n, so k <= 2 n / m_max - 2 (unwarped frequencies). K_max may
+    be 0: then the trend is a + b t alone."""
+    u = np.unique(np.asarray(t, dtype=float))
+    step = float(np.median(np.diff(u))) if len(u) > 1 else 1.0
+    n = float(u[-1] - u[0] + step)
+    return float(u[0]), 2.0 * n, max(0, int(math.floor(2.0 * n / max(periods) - 2.0 + 1e-9)))
+
+
+def searched_periods(model):
+    """The periods of the searched clocks; all periods when only the trend clock of
+    smoother="twist" is searched (the rolling origins then use the longest period)."""
+    return [m for m, s in zip(model.periods, model.searched) if s] or list(model.periods)
+
+
 def initial_terms(model):
-    """Where the search starts: the first harmonic of every searched clock and the fixed terms."""
-    terms = [r for r, s in zip(np.eye(len(model.periods), dtype=int).tolist(), model.searched) if s]
+    """Where the search starts: the first harmonic of every searched clock and the fixed terms.
+    The trend clock of smoother="twist" (the last entry of model.searched, one more than there
+    are periods) starts without harmonics."""
+    C = len(model.periods)
+    terms = [r for c, (r, s) in enumerate(zip(np.eye(len(model.searched), dtype=int).tolist(), model.searched))
+             if s and c < C]
     return terms + [r for r in model.fixed_terms if r not in terms]
 
 
@@ -52,7 +82,7 @@ def check_searchable(model, t):
     sample the data cannot separate the level from the cycle, so its harmonics are the user's."""
     step = float(np.median(np.diff(np.unique(t))))
     span = t.max() + step - t.min()
-    short = [m for m, s in zip(model.periods, model.searched) if s and span - 3 * m < 3 * step]
+    short = [m for m in searched_periods(model) if span - 3 * m < 3 * step]
     if short:
         given = model.harmonics if isinstance(model.harmonics, (list, tuple)) else ["auto"] * len(model.periods)
         fix = ", ".join("3" if m in short else repr(h) for m, h in zip(model.periods, given))
@@ -71,7 +101,13 @@ def _positions(t, m):
 
 
 def _clocks(theta, u, warp):
-    """Warped positions for theta = (shifts as shares of the periods, logs of the shapes)."""
+    """Warped positions for theta = (shifts as shares of the periods, logs of the shapes). With
+    the trend clock of smoother="twist" (u has one column more than there are shifts) theta ends
+    with the log of its exponent: its position is neither shifted nor wrapped, its warp is the
+    power whatever warp is (see TwistTS)."""
+    C = len(theta) // 2
+    if u.shape[1] > C:
+        return np.hstack([_clocks(theta[:2 * C], u[:, :C], warp), np.maximum(u[:, C:], 0.0) ** np.exp(theta[2 * C])])
     phi, log_shape = np.split(theta, 2)
     shape = np.exp(log_shape)
     u = np.remainder(u + phi, 1.0)
@@ -85,13 +121,19 @@ def _waves(clocks, N):
     return np.hstack([np.sin(g), np.cos(g)])
 
 
-def _head(X, y, share, ridge):
+def _head(X, y, share, ridge, free=0):
     """Intercept and coefficients by ridge least squares (as twist.layers.ridge_head), the rows
-    weighted by their shares of the observations."""
+    weighted by their shares of the observations. The last `free` columns of X are not
+    penalised (the time of smoother="twist")."""
     mean, ym = share @ X, share @ y
     Z = (X - mean) * np.sqrt(share)[:, None]
-    power = (share @ X ** 2).reshape(2, -1).sum(0)          # 1, or less for differences
-    c = np.linalg.solve(Z.T @ Z + ridge * np.diag(np.tile(power, 2)), Z.T @ ((y - ym) * np.sqrt(share)))
+    if free:
+        power = (share @ X[:, :-free] ** 2).reshape(2, -1).sum(0)
+        penalty = np.r_[np.tile(power, 2), np.zeros(free)]
+    else:
+        power = (share @ X ** 2).reshape(2, -1).sum(0)      # 1, or less for differences
+        penalty = np.tile(power, 2)
+    c = np.linalg.solve(Z.T @ Z + ridge * np.diag(penalty), Z.T @ ((y - ym) * np.sqrt(share)))
     return ym - mean @ c, c
 
 
@@ -102,7 +144,9 @@ class Path:
     All terms repeat with the cycles, so observations at the same position in every cycle are
     replaced by their mean with their share as its weight. The least squares solution is the
     same, and hourly data with a weekly cycle come down to 168 rows. With smoother="rw", the rows
-    are changes, and so are the waves; level is not used."""
+    are changes, and so are the waves; level is not used. With smoother="twist" the trend clock
+    is fitted with the cycles (its own M and K_max from this sample, trend_clock) and the time
+    (t - start) / M is a column of the head; no rows are merged then, level is zero."""
 
     def __init__(self, t, y, model, level, plain, theta=None):
         self.raw, self.plain, self.end = y, plain, np.argmax(t)
@@ -110,6 +154,10 @@ class Path:
         self.m = np.array(model.periods)
         self.C, self.last = len(self.m), t[[self.end]]
         u, self.diff = _positions(t, self.m), model._method == "diff"
+        self.trend = int(model._method == "twist")          # 1: one more clock
+        if self.trend:
+            self.start, self.M, self.kmax = trend_clock(t, model.periods)
+            u = self.positions(t)
         if self.diff:
             now, before = neighbours(t)
             u, y = np.hstack([u[now], u[before]]), y[now] - y[before]
@@ -121,22 +169,31 @@ class Path:
         self.y = self.means(y)
         self.warp, self.ridge = model.warp, model.ridge
         self.step = float(np.median(np.diff(np.unique(t))))
-        self.straight = np.zeros(2 * self.C)
+        self.straight = np.zeros(2 * self.C + self.trend)
         self.trained = model.fix_exponents is not True
         self.terms, self.searched = initial_terms(model), model.searched
         if theta is None:
             rng = np.random.default_rng(model.seed)
             q = np.column_stack([np.arange(STARTS)] + [rng.permutation(STARTS) for _ in self.m[1:]])
             shape = math.log(0.5) if self.warp == "tan" else 0.0
-            theta = [np.r_[(r + 0.5) / STARTS, np.full(self.C, shape)] for r in q]
+            theta = [np.r_[(r + 0.5) / STARTS, np.full(self.C, shape), np.zeros(self.trend)] for r in q]
         else:
             theta = [theta]
         self.train(theta)
 
-    def waves(self, theta, terms, warp=None):
-        """Sines and cosines of the terms at the rows of the sample, or their changes."""
-        N, parts = np.array(terms, dtype=float), np.split(self.u, 2, axis=1) if self.diff else [self.u]
-        X = [_waves(_clocks(theta, u, warp or self.warp), N) for u in parts]
+    def positions(self, t):
+        """Positions in the cycles, and on the trend clock (not wrapped) with smoother="twist"."""
+        u = _positions(t, self.m)
+        return np.hstack([u, ((t - self.start) / self.M)[:, None]]) if self.trend else u
+
+    def waves(self, theta, terms, warp=None, u=None):
+        """Sines and cosines of the terms at the rows of the sample, or their changes; with
+        smoother="twist" followed by the time on the trend clock. u: other positions."""
+        u = self.u if u is None else u
+        N, parts = np.array(terms, dtype=float), np.split(u, 2, axis=1) if self.diff else [u]
+        X = [_waves(_clocks(theta, v, warp or self.warp), N) for v in parts]
+        if self.trend:
+            return np.hstack([X[0], u[:, self.C:]])
         return X[0] - X[1] if self.diff else X[0]
 
     def means(self, z):
@@ -147,29 +204,35 @@ class Path:
 
         def errors(theta):
             X = self.waves(theta, self.terms)
-            c0, c = _head(X, self.y, self.share, self.ridge)
+            c0, c = _head(X, self.y, self.share, self.ridge, int(self.trend))
             return (self.y - c0 - X @ c) * root
         if not self.trained:
             self.theta = self.straight
             return
-        wide = np.r_[np.full(self.C, np.inf), np.full(self.C, math.log(10.0))]
+        wide = np.r_[np.full(self.C, np.inf), np.full(self.C + self.trend, math.log(10.0))]
         fits = [least_squares(errors, s, bounds=(-wide, wide), max_nfev=50, ftol=1e-7, xtol=1e-7)
                 for s in starts]
         self.theta = min(fits, key=lambda f: f.cost).x
 
     def candidates(self):
         """Harmonics up to two above the highest one of a clock and below half its observations
-        per cycle, and cross terms of two clocks with multipliers 1 and 2."""
+        per cycle, and cross terms of two clocks with multipliers 1 and 2; with smoother="twist"
+        the trend harmonics up to two above the highest one and up to K_max."""
         for c in range(self.C):
             if not self.searched[c]:
                 continue
             have = {r[c] for r in self.terms if sum(v != 0 for v in r) == 1 and r[c]}
             for n in range(1, max(have) + 3):
                 if n not in have and 2 * n * self.step < self.m[c]:
-                    yield [n if i == c else 0 for i in range(self.C)]
+                    yield [n if i == c else 0 for i in range(len(self.searched))]
+        if self.trend and self.searched[self.C]:
+            have = {r[self.C] for r in self.terms if r[self.C]}
+            for n in range(1, min(max(have, default=0) + 2, self.kmax) + 1):
+                if n not in have:
+                    yield [0] * self.C + [n]
         for i, j in itertools.combinations([c for c in range(self.C) if self.searched[c]], 2):
             for a, b in itertools.product((1, 2), (1, -1, 2, -2)):
-                r = [0] * self.C
+                r = [0] * len(self.searched)
                 r[i], r[j] = a, b
                 if r not in self.terms:
                     yield r
@@ -186,11 +249,12 @@ class Path:
         """For every candidate term, the drop in the weighted sum of squares if it were added
         alone (the head solved again, the warps as they are)."""
         clock = (self.straight, "power") if self.plain else (self.theta, self.warp)
-        X = np.column_stack([np.ones(len(self.u)), self.waves(clock[0], self.terms, clock[1])])
+        X = np.column_stack([np.ones(len(self.u)), self.waves(clock[0], self.terms, clock[1])])   # and the time
         root = np.sqrt(self.share)
         Q = np.linalg.qr(X * root[:, None])[0]
         rest = self.y * root - Q @ (Q.T @ (self.y * root))
-        new = self.waves(clock[0], rows, clock[1]) * root[:, None]
+        new = self.waves(clock[0], rows, clock[1])
+        new = (new[:, :-1] if self.trend else new) * root[:, None]
         size = np.linalg.norm(new, axis=0)
         new = new - Q @ (Q.T @ new)
         gain = []
@@ -203,11 +267,14 @@ class Path:
     def add(self, row):
         """Adds the term and trains the warps again."""
         self.terms.append(row)
-        self.train([self.theta] + ([np.r_[self.theta[:self.C], np.zeros(self.C)]] if self.plain else []))
+        self.train([self.theta] + ([np.r_[self.theta[:self.C], np.zeros(len(self.theta) - self.C)]] if self.plain else []))
 
     def forecast(self, t):
         """The level is smoothed and the head solved once more, as in TwistTS.fit."""
         N, X = np.array(self.terms, dtype=float), self.waves(self.theta, self.terms)
+        if self.trend:              # no level: a + b t and the trend clock are in the head
+            c0, c = _head(X, self.y, self.share, self.ridge, 1)
+            return c0 + self.waves(self.theta, self.terms, u=self.positions(t)) @ c
         new, last = (_waves(_clocks(self.theta, _positions(z, self.m), self.warp), N) for z in (t, self.last))
         c0, c = _head(X, self.y, self.share, self.ridge)
         if self.diff:
@@ -221,7 +288,7 @@ def origins(model, t):
     """(ends of the training samples, sampling step, longest searched period); ends is None when
     the sample holds fewer than three of the longest searched cycles before the first origin. A
     forecast origin is kept only if its test window holds observations (gaps)."""
-    longest = max(m for m, s in zip(model.periods, model.searched) if s)
+    longest = max(searched_periods(model))
     step = float(np.median(np.diff(np.unique(t))))
     stop = t.max() + step                                   # the first time after the sample
     by = min(longest, (stop - t.min() - 3 * longest) / (ORIGINS - 1))

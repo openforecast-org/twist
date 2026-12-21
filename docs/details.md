@@ -211,6 +211,38 @@ dropped. For series i,
 The decisions where the design was silent are in `verification/global_plan.md`
 ("Implementation decisions").
 
+**Trend clock** (`smoother="twist"`, 0.29.0). As in `TwistTS`, with what is per series kept per
+series:
+
+    y_i(t) = s_i * (P_i(t) beta_i + W_i(t) (b + delta_i)),
+    P_i = [1, u_i, sin and cos of k 2 pi u_i ** d_i, k = 1..K], u_i = (t - start_i) / M_i.
+
+* No level (`l_i = 0`). `a_i`, `b_i` and the trend coefficients are the series' own block
+  `beta_i` of the head (`own_`; `c0_` is `a_i`, `slope_` is `b_i` per unit of t): trends are not
+  shared. They join `c0_i` in the per-series blocks of the closed-form solve (the Schur
+  complement for b is unchanged in form), `a_i` and `b_i` unpenalised, the trend waves under the
+  ridge `ridge * n_i`, as in the head of `TwistTS`. The shared `b + delta_i` acts on the
+  seasonal terms only; GCV for lambda and the edf count the trend columns in the series' blocks.
+* `M_i = 2 n_i` and `start_i` from every series' own times, so a series that starts late or is
+  short has its own clock.
+* Warp `d_i` per series, not shared. The trend coefficients are per series, so a shared d would
+  tie otherwise independent trends together, pulled by the series with the strongest trend; it
+  adds one parameter per series, next to the shifts per series that are already trained.
+  Seasonal warps stay shared. The power warp, also with `warp="tan"` (as in `TwistTS`).
+* K is shared in number (the terms are shared), so it is limited by the shortest series:
+  `K <= min_i K_max_i`. In the pooled search a trend harmonic is a candidate only while every
+  origin sample of every series taking part resolves it; series too short for the search take no
+  part, so afterwards trend harmonics above `min_i K_max_i` over all series are dropped. A
+  number above it is a ValueError.
+* Scale `s_i`: the standard deviation of `y_i` less its least-squares line in t (the analogue
+  of `y_i` less its smoothed level; the line is then refitted inside the head). It only weighs
+  the series against one another and sets the units of the ridge.
+* `transform="log"`: the model is fitted to log y as before, so the trend is multiplicative and
+  the forecasts are exp of the continued trend (no bias correction).
+* `"rw"` and `"twist"` are alternative values of `smoother`; they are not combined.
+* The series are aligned for the starts by least squares on `[1, t, sin, cos]` (t added so that
+  the trend does not tilt the first harmonics).
+
 ## Both models
 
 * **Head.** Each phase enters as a sine and cosine pair. The coefficients are solved by ridge
@@ -221,7 +253,7 @@ The decisions where the design was silent are in `verification/global_plan.md`
   log-exponent (`lambda_exponent`, default 0), the layer ridges above, and an aliasing penalty
   (`alias_penalty`, in `TwistTS`). Because `y` is standardised, penalty weights do not depend on its units.
   Predictions and `diagnostics_["mse"]` are in the original units.
-* **Smoother** (`smoother`, `span`, in `TwistTS`; the level or trend as in STL). Values: `"theta"` (default), `"drift"`, `"local"`, `"whittaker"`, `"lowess"`, `"supsmu"`, `"ma"`, `"rw"` or `None`, listed in the README. With `"lowess"` or `"supsmu"`, `y = level + network`, the level
+* **Smoother** (`smoother`, `span`, in `TwistTS`; the level or trend as in STL). Values: `"theta"` (default), `"drift"`, `"local"`, `"whittaker"`, `"lowess"`, `"supsmu"`, `"ma"`, `"rw"`, `"twist"` (see **Trend clock** below) or `None`, listed in the README. With `"lowess"` or `"supsmu"`, `y = level + network`, the level
   with a coefficient of 1: smooth `y`, fit the network to the rest, smooth `y` less the network
   and solve the head again, which was as good
   as training again. Outside the sample the level is flat. `lowess` runs without its
@@ -244,6 +276,50 @@ The decisions where the design was silent are in `verification/global_plan.md`
   as a share of the observations; it is the number of observations a span holds at the usual
   spacing (the median step between distinct times), so a gap in the times does not narrow it.
   Missing values of `y` (NaN) are dropped in `fit` and `refit_head`, leaving a gap.
+* **Trend clock** (`smoother="twist"`, 0.29.0; `twist/ts.py`, `twist.search.trend_clock`). No
+  smoother: `y = a + b t + T(t) + network + noise`, the trend `T` itself a TWIST clock.
+  * `a` and `b` are columns of the head (`[1, waves, (t - start) / M]`), not penalised by the
+    ridge; they are solved with the waves in the same variable projection, so nothing is fitted
+    before the network and there is no REML.
+  * The trend clock has period `M = 2 n`, n the length of the sample in time units
+    (`t_max - t_min + step`, step the median step), and starts at `t_min`; its shift is fixed,
+    not trained. Its position `u = (t - start) / M` is not wrapped: it covers [0, 1/2) over the
+    sample and reaches 1 only at a horizon of n, so the clock never wraps over the sample and
+    any shorter horizon. In the search of `harmonics="auto"` every training sample (one per
+    rolling origin) has its own n, start and M.
+  * Warp: `u ** d`, d trained with the other shapes (and under `lambda_exponent` as they are).
+    With `warp="tan"` the seasonal clocks get the tan warp and the trend clock keeps the power
+    warp: the tan warp exists to remove the kink of `u ** d` at the cycle boundary, which the
+    trend clock never crosses, and it is symmetric about `u = 1/2`, which here is the end of the
+    sample, so it would shape the forecasts by where the sample happens to end. `u ** d` is
+    monotone from `u = 0` at the start, and its d only redistributes the trend's resolution
+    over the sample. Before `start` the clock stays at 0.
+  * Harmonics `k = 1..K` of the trend clock enter the head as sine-cosine pairs (ridge as the
+    other waves). The trend clock is the last clock: `N` has one more column, and the list form
+    of `harmonics` may have one more entry for it (a number K, 0 for none, a list of
+    harmonics, or "auto"). Without that entry (an int, or one entry per period) it is "auto".
+    "auto" starts from no trend harmonic and offers the harmonics up to two above the highest
+    one as candidates in the same growth search (by the same rolling origins) as the seasonal
+    terms; when only the trend clock is searched the origins use the longest period, which
+    then needs more than three cycles as usual. No cross terms with the trend clock
+    (ValueError).
+  * Upper limit (Rayleigh): harmonic k has frequency k / M; it is resolved from the lowest
+    seasonal frequency 1 / m_max only if they differ by at least the Rayleigh resolution 1 / n
+    of a record of length n (Priestley 1981, *Spectral Analysis and Time Series*, section 6.1):
+    `k / (2 n) <= 1 / m_max - 1 / n`, so `K_max = floor(2 n / m_max - 2)` on unwarped
+    frequencies, and 0 when that is negative (then the trend is `a + b t`). The search
+    never offers more than the K_max of the sample it runs on; a number above the K_max of
+    the whole sample is a ValueError. Two years of hourly data with an annual cycle give
+    K_max = 2; with a weekly cycle as the longest, 206.
+  * Forecasts: `a + b t` and the trend clock continued along its own time, plus the cycles.
+    `level_` holds `start`, `M`, `K_max` and the fitted `d`; `get_params()["b"]` is the slope
+    per unit of t and `"c0"` the value of `a + b t` at `start`.
+  * Features (`X`) are not available with it (ValueError): the trend clock would have to be
+    refitted against them by the backfitting of the features, which is not designed.
+  * On a simulated hourly series of 30 days (a line plus two slow waves, a daily cycle with two
+    harmonics, noise sd 0.2; `tests/test_twist_trend.py`) the default fit chose the trend
+    harmonics 1 and 3 (K_max = 58) and recovered the trend with an RMSE of 0.015 in the sample; the
+    48-hour forecast RMSE was 0.18.
 * **Whittaker level** (`smoother="whittaker"`, `twist/level.py`). The local level model
   `y_i = l(t_i) + e_i`, `e ~ N(0, s2)`, `l_j - l_{j-1} ~ N(0, s2 g_j / lambda)` over the sorted
   distinct times `tau_1 < ... < tau_n`, the gaps `g_j = (tau_j - tau_{j-1}) / step` in usual steps

@@ -134,6 +134,7 @@ slope (`"theta"`, `"drift"`, `"local"`). `TwistGlobal` takes the same values.
 | `"supsmu"` | Friedman's super smoother of the greybox package |
 | `"ma"` | centred moving average of one period |
 | `"rw"` | random walk: the level is the last observation; the changes of `y` are fitted by the changes of the network (in `TwistGlobal` within every series) |
+| `"twist"` | no smoother: `a + b t` and a trend clock of period twice the sample, harmonics up to a Rayleigh limit, fitted with the cycles (not with features `X`; docs/details.md, "Trend clock") |
 | `None` | no non-seasonal component |
 
 ```python

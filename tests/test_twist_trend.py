@@ -1,0 +1,116 @@
+# Copyright 2026 OpenForecast Ltd
+# SPDX-License-Identifier: Apache-2.0
+# Licensed under the Apache License, Version 2.0; see the LICENSE file.
+"""smoother='twist': the level is a + b t and a trend clock (simulated data only), and the
+other smoothers are unchanged by it."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from twist import TwistGlobal, TwistTS
+from twist.search import trend_clock
+
+from default_cases import compute
+
+DATA = Path(__file__).parent / "data" / "default_cases_0.28.0.npz"
+
+
+def series(n, seed=3, horizon=48):
+    """Hourly: a smooth trend (line plus slow waves) and a daily cycle with two harmonics."""
+    rng = np.random.default_rng(seed)
+    t = np.arange(n + horizon, dtype=float)
+    trend = 10 + 0.004 * t + 1.5 * np.sin(2 * np.pi * t / (1.3 * n)) + 0.5 * np.cos(2 * np.pi * t / (0.7 * n))
+    season = np.sin(2 * np.pi * t / 24) + 0.4 * np.cos(4 * np.pi * t / 24)
+    return t, trend, trend + season + 0.2 * rng.standard_normal(len(t))
+
+
+def trend_part(model, t):
+    """a + b (t - start) and the trend terms of a fitted TwistTS."""
+    p = model.get_params()
+    g, rows = model.phases(t), p["N"][:, -1] != 0
+    return (p["c0"] + p["b"] * (t - model.level_["start"]) + np.sin(g[:, rows]) @ p["a"][rows]
+            + np.cos(g[:, rows]) @ p["e"][rows])
+
+
+def test_k_max_is_the_rayleigh_limit():
+    # n = 240 hours, m_max = 24: 2 n / m_max - 2 = 18
+    assert trend_clock(np.arange(240.0), (24,)) == (0.0, 480.0, 18)
+    assert trend_clock(np.arange(5.0, 41.0), (24, 12)) == (5.0, 72.0, 1)       # n = 36: exactly 1
+    assert trend_clock(np.arange(35.0), (24,))[2] == 0                      # 2 * 35 / 24 - 2 < 1
+    assert trend_clock(np.arange(10.0), (24,))[2] == 0                      # never negative
+    assert trend_clock(np.arange(0.0, 480.0, 2.0), (24,)) == (0.0, 960.0, 38)   # n in time units
+
+
+def test_recovers_a_smooth_trend_and_cycles():
+    n = 24 * 30
+    t, trend, y = series(n)
+    model = TwistTS(periods=(24,), smoother="twist").fit(t[:n], y[:n])
+    level = model.level_
+    assert (level["start"], level["M"], level["K_max"]) == (0.0, 2.0 * n, 58)
+    assert np.any(model.get_params()["N"][:, -1] != 0)            # the trend clock is used
+    assert np.max(model.get_params()["N"][:, -1]) <= level["K_max"]
+    assert np.sqrt(np.mean((trend_part(model, t[:n]) - trend[:n]) ** 2)) < 0.05
+    assert np.sqrt(np.mean((model.predict(t[n:]) - y[n:]) ** 2)) < 0.3   # noise sd 0.2
+
+
+def test_given_harmonics_and_round_trip():
+    n = 24 * 20
+    t, _, y = series(n, seed=4)
+    model = TwistTS(periods=(24,), harmonics=[2, 3], smoother="twist", n_restarts=4).fit(t[:n], y[:n])
+    assert model.get_params()["N"][:, -1].tolist() == [0, 0, 1, 2, 3]
+    other = TwistTS(periods=(24,), harmonics=[2, 3], smoother="twist").set_params(model.get_params())
+    assert other.smoother == "twist"
+    np.testing.assert_allclose(other.predict(t), model.predict(t), rtol=0, atol=1e-10)
+    before = model.predict(t)
+    model.refit_head(t[:n], y[:n])                       # the same data: the same head
+    np.testing.assert_allclose(model.predict(t), before, rtol=0, atol=1e-8)
+
+
+def test_k_max_zero_is_a_line():
+    t = np.arange(30.0)                                   # n = 30 < 1.5 * 24: K_max = 0
+    y = 3 + 0.5 * t + np.sin(2 * np.pi * t / 24)
+    model = TwistTS(periods=(24,), harmonics=[1, 0], smoother="twist", n_restarts=2).fit(t, y)
+    assert model.level_["K_max"] == 0
+    assert model.get_params()["N"].tolist() == [[1, 0]]
+    assert model.get_params()["b"] == pytest.approx(0.5, abs=1e-4)
+    with pytest.raises(ValueError, match="K_max = 0"):
+        TwistTS(periods=(24,), harmonics=[1, 1], smoother="twist").fit(t, y)
+
+
+def test_errors():
+    t, _, y = series(24 * 10)
+    with pytest.raises(ValueError, match="does not take features X"):
+        TwistTS(periods=(24,), smoother="twist").fit(t, y, X=np.ones((len(t), 1)))
+    with pytest.raises(ValueError, match="cross terms with the trend clock"):
+        TwistTS(periods=(24,), harmonics=[1, 1], cross_terms=[{0: 1, 1: 1}], smoother="twist")
+
+
+def test_global_twist():
+    rng = np.random.default_rng(5)
+    T, Y, S = [], [], []
+    for i in range(3):
+        n = 24 * (25 + 5 * i)
+        t = np.arange(n + 48, dtype=float) + 7 * i
+        tr = 20 + 3 * i + (0.003 + 0.002 * i) * (t - t[0]) + (1 + 0.3 * i) * np.sin(2 * np.pi * (t - t[0]) / (1.4 * n) + i)
+        T.append(t)
+        Y.append(tr + (1 + 0.2 * i) * np.sin(2 * np.pi * (t + 2 * i) / 24) + 0.2 * rng.standard_normal(len(t)))
+        S.append(np.full(len(t), i))
+    fit = [np.concatenate([v[:-48] for v in w]) for w in (T, Y, S)]
+    model = TwistGlobal(periods=(24,), smoother="twist").fit(*fit)
+    assert [lv["M"] for lv in model.level_] == [2.0 * 24 * (25 + 5 * i) for i in range(3)]
+    assert [lv["start"] for lv in model.level_] == [0.0, 7.0, 14.0]
+    assert model.own_.shape == (3, model.r_) and model.slope_.shape == (3,)
+    for t, y, s in zip(T, Y, S):
+        assert np.sqrt(np.mean((model.predict(t[-48:], s[-48:]) - y[-48:]) ** 2)) < 0.35   # noise sd 0.2
+    with pytest.raises(ValueError, match="K_max = 48"):
+        TwistGlobal(periods=(24,), harmonics=[1, 49], smoother="twist").fit(*fit)
+
+
+def test_other_smoothers_unchanged():
+    """Bit for bit as version 0.28.0 (tests/default_cases.py)."""
+    reference, now = np.load(DATA), compute()
+    assert sorted(reference) == sorted(now)
+    for key in reference:
+        assert np.array_equal(reference[key], now[key], equal_nan=True), key

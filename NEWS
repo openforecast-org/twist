@@ -1,3 +1,12 @@
+twist v0.29.0 (Release date: unreleased)
+=======
+
+Changes:
+* New `smoother="twist"` for `TwistTS` and `TwistGlobal`: no smoother; the level is `a + b t` (unpenalised columns of the head) plus a trend clock, a TWIST clock of period M = 2 n (n the length of the sample in time units; of each training sample in the search) anchored at the first time, not wrapped, warped by `u ** d` with d trained (the power warp also with `warp="tan"`: the trend clock never crosses a cycle boundary, and the tan warp is symmetric about the end of the sample). Its harmonics 1..K enter the same head. With `harmonics="auto"` (or "auto" in a list) they are candidates in the growth search; the list form takes one more entry for the trend clock (a number, 0 for none, or "auto"; "auto" when left out). K is at most K_max = floor(2 n / max(periods) - 2), the Rayleigh resolution (Priestley 1981, section 6.1); a larger number is a ValueError, K_max = 0 leaves `a + b t`. Forecasts continue the line and the trend clock. Not with features `X` (ValueError). `level_` holds start, M, K_max and d; `get_params()` has "b". `twist.search.trend_clock` computes (start, M, K_max).
+* `TwistGlobal(smoother="twist")`: per series a_i, b_i, its own trend clock (M_i = 2 n_i, start_i, warp d_i per series) and trend coefficients (`own_`, `slope_`), in the per-series blocks of the closed-form head; the shared head acts on the seasonal terms only. K is shared in number and at most min_i K_max_i. The scale is the sd of y less its least-squares line. Design and reasons in docs/details.md ("Global model").
+* All other smoothers and defaults are bit-identical to 0.28.0: `tests/test_twist_trend.py` compares six `TwistTS` and three `TwistGlobal` fits on simulated data with `tests/data/default_cases_0.28.0.npz`, made by 0.28.0 (np.array_equal).
+* Internal: `twist.layers.design` and `ridge_head` take an optional unpenalised `linear` column; `solve_heads`, `heads_given_b` and `head_edf` of `twist.panel` take the number r of per-series columns.
+
 twist v0.28.0 (Release date: unreleased)
 =======
 

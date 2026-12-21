@@ -194,13 +194,15 @@ class PowerLayer(_Exponents, _Offsets):
 
 
 # ---------------------------------------------------------------- least-squares head
-def design(phases, pairs=None):
+def design(phases, pairs=None, linear=None):
     """[1, sin(g_1..K), cos(g_1..K)]. pairs = (rows, rows before them): the sines and cosines
-    of the first less those of the second."""
+    of the first less those of the second. linear (smoother="twist"): one more column at the
+    end, the time on the trend clock, (t - start) / M."""
     waves = torch.cat([torch.sin(phases), torch.cos(phases)], dim=1)
     if pairs is not None:
         waves = waves[pairs[0]] - waves[pairs[1]]
-    return torch.cat([torch.ones(len(waves), 1, dtype=DTYPE), waves], dim=1)
+    X = torch.cat([torch.ones(len(waves), 1, dtype=DTYPE), waves], dim=1)
+    return X if linear is None else torch.cat([X, linear[:, None]], dim=1)
 
 
 def wave_power(X):
@@ -211,15 +213,19 @@ def wave_power(X):
     return (sines + cosines).clamp(min=1e-24)
 
 
-def ridge_head(phases, y, ridge, pairs=None):
+def ridge_head(phases, y, ridge, pairs=None, linear=None):
     """Solve min mean((y - X c)^2) + ridge * sum_k v_k (a_k^2 + e_k^2), differentiably.
 
     X = [1, sin g, cos g]; c = (c_0, a_1..K, e_1..K); the intercept is not penalised; v_k = 1,
-    or wave_power(X) with pairs. Returns (c, fitted values).
+    or wave_power(X) with pairs. With linear (smoother="twist", no pairs): X = [1, sin g, cos g,
+    linear] and c ends with its coefficient b, which is not penalised either.
+    Returns (c, fitted values).
     """
-    X = design(phases, pairs)
+    X = design(phases, pairs, linear)
     n, p = X.shape
     v = torch.ones(p - 1, dtype=DTYPE) if pairs is None else wave_power(X).repeat(2)
+    if linear is not None:
+        v[-1] = 0.0
     A = X.T @ X / n + ridge * torch.diag(torch.cat([torch.zeros(1, dtype=DTYPE), v]))
     c = torch.linalg.solve(A, X.T @ y / n)
     return c, X @ c
