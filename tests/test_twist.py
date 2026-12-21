@@ -427,10 +427,18 @@ def test_the_search_computes_the_same_head_and_fit_as_the_model(warp, level):
 def test_auto_arguments_and_short_samples():
     with pytest.raises(ValueError, match="auto"):
         TwistTS(harmonics="all")
+    with pytest.raises(ValueError, match="auto"):
+        TwistTS(periods=[24, 168], harmonics=["auto", "all"])
+    with pytest.raises(ValueError, match="one entry per clock"):
+        TwistTS(periods=[24, 168], harmonics=["auto"])
     t, y = daily_weekly(400)                                     # under three weeks
-    with pytest.warns(UserWarning, match="three of the longest"):
-        m = TwistTS(periods=[24, 168]).fit(t, y)           # auto is the default
-    assert m.term_labels == [{0: 1}, {1: 1}] and m.diagnostics_["search"]["mse"] is None
+    with pytest.raises(ValueError) as e:
+        TwistTS(periods=[24, 168]).fit(t, y)                     # auto is the default: no fallback
+    message = str(e.value)
+    assert "period 168 repeats 2.38 times" in message and "period 24 " not in message
+    assert "harmonics=['auto', 3] for periods (24, 168)" in message
+    with pytest.raises(ValueError, match=r"harmonics=\['auto', 3\]"):
+        TwistTS(periods=[24, 168], harmonics=["auto", "auto"]).fit(t, y)
     given = TwistTS(periods=[24], harmonics="auto", cross_terms=[], fix_exponents=True).fit(t, y)
     np.testing.assert_array_equal(given.report()["exponents"], [1.0])
 
@@ -604,3 +612,37 @@ def test_missing_values_are_dropped():
     b = TwistTS(**kw).fit(t[seen], y[seen])
     np.testing.assert_allclose(a.predict(t), b.predict(t), atol=1e-10)
     np.testing.assert_allclose(a.refit_head(t, y).predict(t), b.refit_head(t[seen], y[seen]).predict(t), atol=1e-10)
+
+
+def test_auto_and_fixed_harmonics_mixed():
+    """Two years of hourly data with an annual cycle: too few years to search its harmonics
+    (ValueError), but with them given the daily and weekly ones are searched, with origins from
+    the week, and the given annual harmonics are recovered."""
+    n = 2 * 8766
+    t = np.arange(float(n))
+    day, week, year = 2 * np.pi * ((t % 24) / 24) ** 1.5, 2 * np.pi * t / 168, 2 * np.pi * t / 8766
+    annual = np.cos(year) + 0.5 * np.sin(2 * year) + 0.3 * np.cos(3 * year)
+    y = np.sin(day) + 0.6 * np.cos(2 * day) + 0.5 * np.sin(week) + annual
+    y = y + 0.2 * np.random.default_rng(0).normal(size=n)
+    with pytest.raises(ValueError, match=r"period 8766 repeats 2.00 times.*harmonics=\['auto', 'auto', 3\]"):
+        TwistTS(periods=[24, 168, 8766]).fit(t, y)
+    m = TwistTS(periods=[24, 168, 8766], harmonics=["auto", "auto", 3]).fit(t, y)
+    labels = m.term_labels
+    assert [lab for lab in labels if 2 in lab] == [{2: 1}, {2: 2}, {2: 3}]     # as given, no cross terms
+    assert {0: 2} in labels and {1: 1} in labels and len(labels) > 5          # searched
+    p, g = m.get_params(), m.phases(t)
+    yearly = p["N"][:, 2] != 0
+    fitted = np.sin(g[:, yearly]) @ p["a"][yearly] + np.cos(g[:, yearly]) @ p["e"][yearly]
+    assert np.sqrt(np.mean((fitted - fitted.mean() - annual) ** 2)) < 0.05 * annual.std()
+
+
+def test_a_list_of_auto_is_auto_and_ints_are_not_searched():
+    t, y = daily_weekly()
+    ahead = np.arange(840.0, 1000.0)
+    auto = TwistTS(periods=[24, 168], harmonics="auto").fit(t, y)
+    listed = TwistTS(periods=[24, 168], harmonics=["auto", "auto"]).fit(t, y)
+    assert listed.multipliers == auto.multipliers
+    np.testing.assert_array_equal(listed.predict(ahead), auto.predict(ahead))
+    assert not TwistTS(periods=[24, 168], harmonics=[3, 2]).auto
+    m = TwistTS(periods=[24, 168], harmonics=["auto", 2]).fit(t, y)
+    assert [lab for lab in m.term_labels if 1 in lab] == [{1: 1}, {1: 2}]       # no cross terms with the week

@@ -26,7 +26,6 @@ drift."""
 
 import copy
 import math
-import warnings
 from numbers import Integral
 
 import numpy as np
@@ -36,7 +35,7 @@ from torch import nn
 from .base import _TwistBase
 from .layers import DTYPE, TWO_PI, wave_power
 from .level import extend, fit_level, last_before, neighbours, resolve_level, smooth
-from .search import STARTS, choose_terms_pooled
+from .search import STARTS, choose_terms_pooled, parse_harmonics
 from .ts import TAN_START_K, WARPS, SeasonalNet, build_multipliers, default_span, start_shifts
 
 # the grid of lambda for GCV, even in log(lambda) = logit(w) for the weight w = lambda / (1 + lambda)
@@ -166,8 +165,9 @@ class TwistGlobal(_TwistBase):
     ----------
     periods, harmonics, cross_terms, warp : as for TwistTS. harmonics='auto' grows the terms
         as TwistTS does, with the rolling-origin error pooled over the standardised series
-        (twist/search.py, choose_terms_pooled); with no series long enough (three of the longest
-        cycles before the first origin) one harmonic per clock is used, with a warning.
+        (twist/search.py, choose_terms_pooled); a list such as ['auto', 'auto', 3] searches only
+        the clocks marked 'auto'. Series with too few cycles of a searched period take no part in
+        the search; if no series has more than three, ValueError (give those harmonics).
     smoother : 'theta' (the default), 'drift', 'local', 'whittaker', 'lowess', 'supsmu', 'ma', 'rw' or None
         How the non-seasonal component (the level or trend, as in STL) is estimated and
         extrapolated: y = level + network. y is smoothed, the network is fitted to the rest, y
@@ -225,13 +225,12 @@ class TwistGlobal(_TwistBase):
             raise ValueError(f"warp must be one of {sorted(WARPS)}")
         self.smoother, self.span, self.transform, self.warp = smoother, span, transform, warp
         self.periods = [float(p) for p in periods]
-        self.auto = isinstance(harmonics, str)
-        if self.auto and harmonics != "auto":
-            raise ValueError("harmonics must be whole numbers or 'auto'")
-        if not self.auto and isinstance(harmonics, Integral) and harmonics < 1:
+        self.harmonics = harmonics
+        self.searched, given = parse_harmonics(len(self.periods), harmonics)
+        self.auto = any(self.searched)
+        if isinstance(given, Integral) and given < 1:
             raise ValueError("harmonics must be at least 1")
-        self.multipliers, self.term_labels = build_multipliers(
-            len(self.periods), 1 if self.auto else harmonics, cross_terms)
+        self.multipliers, self.term_labels = build_multipliers(len(self.periods), given, cross_terms)
         self.fixed_terms = self.multipliers
         self.lambda_ = LAMBDA_START
         self._start_net = None
@@ -431,9 +430,6 @@ class TwistGlobal(_TwistBase):
             terms, record = choose_terms_pooled(
                 self, [(t[r], y[r], sd) for r, sd in zip(rows, spread)],
                 lambda tt, zz: self._smooth(tt, zz)[2:])
-            if record["mse"] is None:
-                warnings.warn("harmonics='auto' needs a series with more than three of the longest "
-                              "cycles: one harmonic per cycle is used", stacklevel=2)
             self._set_terms(terms)
 
         prep = {"t": torch.tensor(t, dtype=DTYPE), "series": torch.as_tensor(s),

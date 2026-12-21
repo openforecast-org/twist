@@ -90,6 +90,23 @@ data (default 10) with random weights, and are trained by gradients with restart
   same function and follow, to first order, the same path (on simulated data all 20 restarts
   then ended at one wrong optimum, 2.4 to 4.1 times the noise variance). Results:
   `verification/smooth_warp.py`. The NumPy reference does not cover this warp yet.
+* **harmonics="auto"** (`twist/search.py`). Terms are added one at a time, the one that lowers
+  the in-sample MSE most first, with the warps trained so far ("warped") or without them
+  ("plain"), and the way and number of terms with the lowest forecast MSE over four rolling
+  origins are kept. The forecasts cover the longest searched cycle; the sample must hold more
+  than three of every searched cycle (3 cycles plus 3 sampling steps), else `fit` raises a
+  ValueError that names the periods: with fewer cycles the data cannot separate the level from
+  the cycle, and there is no fallback. Such a cycle's harmonics are then the user's choice:
+  `harmonics` takes one entry per clock, a number (or list of numbers) or `"auto"`, for example
+  `["auto", "auto", 3]` for periods `(24, 168, 8766)` on two years of hourly data. Only the
+  clocks marked `"auto"` get new harmonics; the given ones, and the given `cross_terms`, are in
+  every fit of the search (every origin and both ways, their warps trained with the others) and
+  in the final fit, and the origins come from the longest searched cycle (here a week). Cross
+  terms are searched among the searched clocks only: none involving a clock with given
+  harmonics is added (give it in `cross_terms` if wanted). The REML of the Whittaker level
+  takes harmonics 1 ... min(12, m / 2) of every period as fixed effects whatever `harmonics`
+  says, so given harmonics up to 12 are among its unpenalised columns. A list of only `"auto"`
+  is `"auto"`, and a list of only numbers is no search; both fit exactly as before.
 
 * **Features** (`fit(t, y, X)`; `twist/features.py`). `y = level + cycles + features`, the features
   as units grown as in `Twist`. A smoother applied to `y` first would take slow effects, such as
@@ -180,7 +197,9 @@ dropped. For series i,
   for every series) and w = 1 (delta = 0, the common head, solved without delta).
   `diagnostics_["weight"]` gives the chosen w.
 * **harmonics="auto"**: the growth rule of `TwistTS`, one term for all series at a time,
-  chosen and stopped by the rolling-origin error pooled over the standardised series.
+  chosen and stopped by the rolling-origin error pooled over the standardised series. A list
+  with `"auto"` entries searches those clocks only, as in `TwistTS`. A series with too few cycles
+  of a searched period takes no part in the search; if no series has enough, ValueError.
 * **transform="log"** fits log y and forecasts exp of it (no bias correction).
 * **Diagnostics** (after the fit, not used in it): `diagnostics_["lambda"]`, `["gcv"]`, the
   per-series effective degrees of freedom of the head `["edf"]`, and

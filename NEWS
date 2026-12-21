@@ -1,3 +1,10 @@
+twist v0.28.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistTS` and `TwistGlobal`: `harmonics` also takes one entry per clock mixing numbers (or lists of numbers) and "auto", e.g. `["auto", "auto", 3]` for periods (24, 168, 8766). The "auto" clocks are searched as with `harmonics="auto"`; the given harmonics (and the given cross terms) are in every fit of the search, at every origin, and in the final fit. The rolling origins come from the longest searched cycle. Cross terms are searched among the searched clocks only (none with a clock whose harmonics are given). In the REML of the Whittaker level the given harmonics, up to the 12th, are fixed effects as before (all harmonics 1 ... min(12, m / 2) of every period are).
+* API change: when a searched period repeats three times or fewer in the sample (3 cycles plus 3 steps are needed for the rolling origins), `fit` raises a ValueError naming the periods, how many times they repeat, and the list form that fixes it, instead of falling back to one harmonic per clock with a warning (`diagnostics_["search"]["mse"]` None). With two years of hourly data and an annual cycle, `harmonics="auto"` now raises: give the annual harmonics. `TwistGlobal` raises when no series has enough cycles (series with too few still take no part). With all entries "auto" or all numbers, fits are bit-identical to 0.27.4 (simulated TwistTS and TwistGlobal cases; np.array_equal).
+
 twist v0.27.4 (Release date: unreleased)
 =======
 

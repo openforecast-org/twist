@@ -6,7 +6,11 @@
 Terms are added one at a time, that which lowers the in-sample MSE most first. This is done in two
 ways: "warped" looks for the next term with the warps trained so far, "plain" without warps (they
 are trained afterwards), because a warp trained with too few harmonics can bend to imitate the
-missing ones. The way and the number of terms with the lowest MSE over the origins are used."""
+missing ones. The way and the number of terms with the lowest MSE over the origins are used.
+
+Only the searched clocks (model.searched; harmonics "auto" or an entry "auto" of the list) get new
+terms; the harmonics given as numbers, and the cross terms given, are in every fit from the start
+and never change. Cross terms are searched among the searched clocks only."""
 
 import itertools
 import math
@@ -20,9 +24,44 @@ ORIGINS, PATIENCE, MOST, STARTS = 4, 4, 20, 10
 
 
 def initial_terms(model):
-    """Where the search starts: the first harmonic of every clock and the fixed terms."""
-    terms = [list(r) for r in np.eye(len(model.periods), dtype=int).tolist()]
+    """Where the search starts: the first harmonic of every searched clock and the fixed terms."""
+    terms = [r for r, s in zip(np.eye(len(model.periods), dtype=int).tolist(), model.searched) if s]
     return terms + [r for r in model.fixed_terms if r not in terms]
+
+
+def parse_harmonics(n_clocks, harmonics):
+    """(searched, harmonics for build_multipliers): searched[c] is True for a clock whose
+    harmonics are chosen by the search, "auto" or an entry "auto" of a list; such a clock
+    starts from its first harmonic."""
+    if isinstance(harmonics, str):
+        if harmonics != "auto":
+            raise ValueError("harmonics must be whole numbers or 'auto'")
+        return [True] * n_clocks, 1
+    if isinstance(harmonics, (list, tuple)) and any(isinstance(h, str) for h in harmonics):
+        if any(isinstance(h, str) and h != "auto" for h in harmonics):
+            raise ValueError("harmonics must be whole numbers or 'auto'")
+        if len(harmonics) != n_clocks:
+            raise ValueError("harmonics must be an int or have one entry per clock")
+        return [isinstance(h, str) for h in harmonics], [1 if isinstance(h, str) else h for h in harmonics]
+    return [False] * n_clocks, harmonics
+
+
+def check_searchable(model, t):
+    """Raises ValueError, naming the periods, when a searched period repeats too few times in
+    the sample for the rolling origins of origins(): 3 cycles plus 3 sampling steps. On such a
+    sample the data cannot separate the level from the cycle, so its harmonics are the user's."""
+    step = float(np.median(np.diff(np.unique(t))))
+    span = t.max() + step - t.min()
+    short = [m for m, s in zip(model.periods, model.searched) if s and span - 3 * m < 3 * step]
+    if short:
+        given = model.harmonics if isinstance(model.harmonics, (list, tuple)) else ["auto"] * len(model.periods)
+        fix = ", ".join("3" if m in short else repr(h) for m, h in zip(model.periods, given))
+        raise ValueError(
+            "harmonics='auto' needs more than three cycles of every searched period in the sample "
+            "(3 cycles plus 3 sampling steps, to place its rolling origins); "
+            + "; ".join(f"period {m:g} repeats {span / m:.2f} times in the sample" for m in short)
+            + ". So few cycles cannot be told apart from the level: give their harmonics as numbers, "
+            f"for example harmonics=[{fix}] for periods ({', '.join(f'{m:g}' for m in model.periods)}).")
 
 
 def _positions(t, m):
@@ -84,7 +123,7 @@ class Path:
         self.step = float(np.median(np.diff(np.unique(t))))
         self.straight = np.zeros(2 * self.C)
         self.trained = model.fix_exponents is not True
-        self.terms = initial_terms(model)
+        self.terms, self.searched = initial_terms(model), model.searched
         if theta is None:
             rng = np.random.default_rng(model.seed)
             q = np.column_stack([np.arange(STARTS)] + [rng.permutation(STARTS) for _ in self.m[1:]])
@@ -122,11 +161,13 @@ class Path:
         """Harmonics up to two above the highest one of a clock and below half its observations
         per cycle, and cross terms of two clocks with multipliers 1 and 2."""
         for c in range(self.C):
+            if not self.searched[c]:
+                continue
             have = {r[c] for r in self.terms if sum(v != 0 for v in r) == 1 and r[c]}
             for n in range(1, max(have) + 3):
                 if n not in have and 2 * n * self.step < self.m[c]:
                     yield [n if i == c else 0 for i in range(self.C)]
-        for i, j in itertools.combinations(range(self.C), 2):
+        for i, j in itertools.combinations([c for c in range(self.C) if self.searched[c]], 2):
             for a, b in itertools.product((1, 2), (1, -1, 2, -2)):
                 r = [0] * self.C
                 r[i], r[j] = a, b
@@ -177,10 +218,11 @@ class Path:
 
 
 def origins(model, t):
-    """(ends of the training samples, sampling step, longest period); ends is None when the
-    sample holds fewer than three of the longest cycles before the first origin. A forecast
-    origin is kept only if its test window holds observations (gaps)."""
-    longest, step = max(model.periods), float(np.median(np.diff(np.unique(t))))
+    """(ends of the training samples, sampling step, longest searched period); ends is None when
+    the sample holds fewer than three of the longest searched cycles before the first origin. A
+    forecast origin is kept only if its test window holds observations (gaps)."""
+    longest = max(m for m, s in zip(model.periods, model.searched) if s)
+    step = float(np.median(np.diff(np.unique(t))))
     stop = t.max() + step                                   # the first time after the sample
     by = min(longest, (stop - t.min() - 3 * longest) / (ORIGINS - 1))
     if by < step:
@@ -197,10 +239,8 @@ def choose_terms(model, t, y, level_of):
         return Path(t[rows], y[rows], model, lambda z: level_of(t[rows], z), plain,
                     None if before is None else before.theta)
     kinds = [False, True] if model.fix_exponents is not True else [True]
+    check_searchable(model, t)
     ends, step, longest = origins(model, t)
-    if ends is None:                                        # too short: the smallest model
-        path = new(slice(None), False, None)
-        return path, {"mse": None, "reason": "fewer than three of the longest cycles"}
     starts, first = [], None
     for e in ends:                  # every origin starts from the warps of the one before it
         first = new(t < e - 0.5 * step, False, first)
@@ -232,7 +272,7 @@ def choose_terms_pooled(model, samples, level_of):
     term, the one whose gain summed over all paths is largest, and the size is chosen by the
     forecast MSE averaged over the series. Each series weighs by 1 / scale^2 (standardised
     series) and by 1 / its number of origins. Series too short for the origins take no part;
-    if none is long enough, the starting terms are returned with record["mse"] None. The terms
+    if none is long enough, ValueError (check_searchable on the longest series). The terms
     returned are those evaluated, in the order they were added (no path on the whole sample)."""
     usable = []
     for t, y, scale in samples:
@@ -240,7 +280,9 @@ def choose_terms_pooled(model, samples, level_of):
         if ends:
             usable.append((t, y, ends, step, longest, 1.0 / (scale ** 2 * len(ends))))
     if not usable:
-        return initial_terms(model), {"mse": None, "reason": "no series has three of the longest cycles"}
+        t = max((t for t, _, _ in samples), key=lambda t: np.ptp(t))
+        check_searchable(model, t)
+        raise ValueError("harmonics='auto': no series has a rolling origin with observations in its test window")
     kinds = [False, True] if model.fix_exponents is not True else [True]
 
     def new(t, y, rows, plain, before):

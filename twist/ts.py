@@ -16,7 +16,7 @@ from .features import EPS, RIDGE, Joint, choose_number
 from .growth import Units
 from .layers import DTYPE, TWO_PI, angles, design
 from .level import extend, fit_level, last_before, neighbours, public_level, resolve_level, smooth, stl_window
-from .search import choose_terms
+from .search import choose_terms, parse_harmonics
 
 
 def _warp(u, d):
@@ -177,11 +177,14 @@ class TwistTS(_TwistBase):
     periods : sequence of numbers
         One clock per entry, with that period (in units of the time index). Repeat a
         period to give a cycle more than one clock, e.g. (24, 24, 168).
-    harmonics : 'auto', int, or one int / list of ints per clock
+    harmonics : 'auto', int, or one entry per clock: an int, a list of ints or 'auto'
         Whole-number multipliers for each clock alone: 3 means 1, 2, 3. 'auto' (default): fit chooses the
         harmonics and cross terms (next to those in cross_terms) by their forecasts of the next
-        longest cycle from four rolling origins, see twist/search.py. It needs more than three of
-        the longest cycles, or one harmonic per clock is used, with a warning. The trace is in
+        longest cycle from four rolling origins, see twist/search.py. A list such as
+        ['auto', 'auto', 3] searches the clocks marked 'auto' and keeps the others as given, in
+        every fit of the search; cross terms are searched among the searched clocks only, and the
+        origins use the longest searched cycle. Every searched period needs more than three cycles
+        in the sample (ValueError otherwise: give its harmonics). The trace is in
         diagnostics_["search"]. fit(start=...) takes the structure of start instead.
     cross_terms : list of dicts {clock_index: multiplier}
         Terms combining clocks, e.g. [{0: 1, 1: 1}, {0: 1, 1: -1}].
@@ -253,11 +256,10 @@ class TwistTS(_TwistBase):
             raise ValueError(f"span is not used with smoother={smoother!r}: its lambda is estimated")
         self.smoother, self.span = smoother, span
         self.periods = [float(p) for p in periods]
-        self.auto = isinstance(harmonics, str)
-        if self.auto and harmonics != "auto":
-            raise ValueError("harmonics must be whole numbers or 'auto'")
-        self.multipliers, self.term_labels = build_multipliers(
-            len(self.periods), 1 if self.auto else harmonics, cross_terms)
+        self.harmonics = harmonics
+        self.searched, given = parse_harmonics(len(self.periods), harmonics)
+        self.auto = any(self.searched)
+        self.multipliers, self.term_labels = build_multipliers(len(self.periods), given, cross_terms)
         self.fixed_terms = self.multipliers         # where the search of 'auto' starts
         self.off_grid = off_grid
         self.shift_units = shift_units
@@ -424,9 +426,6 @@ class TwistTS(_TwistBase):
             times, values, record = self._smooth(t, z, span)
             return np.interp(t, times, values), record.get("slope", 0.0)
         path, record = choose_terms(self, t, y, level_of)
-        if record["mse"] is None:
-            warnings.warn("harmonics='auto' needs more than three of the longest cycles: one harmonic "
-                          "per cycle is used", stacklevel=3)
         self._set_terms(path.terms)
         C, K, kept = len(self.periods), len(path.terms), (self.n_restarts, self.n_steps)
         self._start = {"warp": self.warp, "m": self.periods, "N": path.terms,

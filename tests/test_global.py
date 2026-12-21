@@ -75,13 +75,13 @@ def test_short_series_of_one_shape_get_the_shape_better_than_series_alone():
     mean = np.random.default_rng(1).uniform(10, 100, 10)        # the draws of _panel
     th = t[48:]
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", UserWarning)        # 'auto' on two cycles
-        gl = TwistGlobal().fit(*_long(t, Y, 48))
+        warnings.simplefilter("ignore", UserWarning)        # two cycles: one harmonic (the old fallback)
+        gl = TwistGlobal(harmonics=1).fit(*_long(t, Y, 48))
         shape = {"gl": [], "ts": []}
         for i in range(10):
             truth = mean[i] + scale[i] * _shape(th)
             for name, p in (("gl", gl.predict(th, np.full(24, i))),
-                            ("ts", TwistTS().fit(t[:48], Y[i, :48]).predict(th))):
+                            ("ts", TwistTS(harmonics=1).fit(t[:48], Y[i, :48]).predict(th))):
                 shape[name].append(np.var((p - truth) / scale[i]))
     assert np.mean(shape["gl"]) < np.mean(shape["ts"])
 
@@ -93,7 +93,7 @@ def _shape_error(gl, t, Y, scale, mean, lags, n=48):
     for i in range(len(Y)):
         truth = mean[i] + scale[i] * _shape(th, lags[i])
         for name, p in (("gl", gl.predict(th, np.full(len(th), i))),
-                        ("ts", TwistTS().fit(t[:n], Y[i, :n]).predict(th))):
+                        ("ts", TwistTS(harmonics=1).fit(t[:n], Y[i, :n]).predict(th))):
             out[name].append(np.var((p - truth) / scale[i]))
     return {k: np.array(v) for k, v in out.items()}
 
@@ -110,11 +110,11 @@ def test_lags_are_recovered_as_shifts(monkeypatch):
     mean = np.random.default_rng(2).uniform(10, 100, 4)         # the draws of _panel
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
-        gl = TwistGlobal().fit(*_long(t, Y, 48))
+        gl = TwistGlobal(harmonics=1).fit(*_long(t, Y, 48))
         err = _shape_error(gl, t, Y, scale, mean, lags)
         assert np.mean(err["gl"]) < np.mean(err["ts"]), err
         monkeypatch.setattr(panel, "LAMBDAS", np.array([np.inf]))
-        pooled = TwistGlobal().fit(*_long(t, Y, 48))
+        pooled = TwistGlobal(harmonics=1).fit(*_long(t, Y, 48))
     assert math.isinf(pooled.lambda_) and np.all(pooled.delta_ == 0)
     t0 = pooled.get_params()["t0"][:, 0]
     found = np.remainder((t0 - t0[0]) - (lags - lags[0]) + 12, 24) - 12
@@ -130,7 +130,7 @@ def test_many_lagged_series_get_their_shifts():
     t, Y, _ = _panel(20, 48, seed=8, lags=lags)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
-        gl = TwistGlobal().fit(*_long(t, Y, 48))
+        gl = TwistGlobal(harmonics=1).fit(*_long(t, Y, 48))
     t0 = gl.get_params()["t0"][:, 0]
     gap = np.remainder(t0 - lags, 24)
     found = np.remainder(gap - gap[0] + 12, 24) - 12
@@ -143,7 +143,7 @@ def test_the_grid_turns_an_inverted_series_back():
     t, Y, _ = _panel(4, 48, seed=2, lags=lags)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
-        gl = TwistGlobal().fit(*_long(t, Y, 48))
+        gl = TwistGlobal(harmonics=1).fit(*_long(t, Y, 48))
     net, before = gl.net_, gl.net_.phi.detach().clone()
     with torch.no_grad():
         net.phi[1, 0] += 0.5
@@ -165,7 +165,7 @@ def test_a_series_without_seasonality_gets_a_smaller_seasonal_part():
     T, y, S = _long(t, Y, 48)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
-        gl = TwistGlobal().fit(T, y, S)
+        gl = TwistGlobal(harmonics=1).fit(T, y, S)
     W = gl._waves({"t": torch.tensor(T, dtype=torch.float64), "series": torch.as_tensor(S)}).numpy()
     amp = np.array([np.sqrt(np.mean((W[S == i] @ (gl.b_ + gl.delta_[i])) ** 2)) for i in range(6)])
     assert amp[-1] < amp[:-1].min(), amp
@@ -244,6 +244,18 @@ def test_log_transform_and_pooled_harmonic_search():
     assert record["kind"] in ("warped", "plain") and len(gl.term_labels) >= 1
     out = gl.predict(np.arange(120.0, 144.0), np.zeros(24))
     assert np.all(out > 0) and np.all(np.isfinite(out))
+
+
+def test_pooled_search_with_given_harmonics_and_too_short_series():
+    """A clock with given harmonics is not searched and keeps them; when no series has more
+    than three cycles of a searched period, ValueError (no fallback)."""
+    t, Y, _ = _panel(3, 120, seed=6, horizon=0)
+    T, y, S = _long(t, Y, 120)
+    gl = TwistGlobal(periods=[24, 60], harmonics=["auto", 2]).fit(T, y, S)
+    assert [lab for lab in gl.term_labels if 1 in lab] == [{1: 1}, {1: 2}]
+    assert gl.diagnostics_["search"]["kind"] in ("warped", "plain")
+    with pytest.raises(ValueError, match=r"period 60 repeats 2.00 times.*harmonics=\['auto', 3\]"):
+        TwistGlobal(periods=[24, 60]).fit(T, y, S)
 
 
 def test_arguments():
