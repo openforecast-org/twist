@@ -1,3 +1,9 @@
+twist v0.30.1 (Release date: unreleased)
+=======
+
+Changes:
+* New experiments, simulated data only, the frozen trend clock of 0.30.0 with `trend_slope` "full" and "half" against the default "theta" (claimset study twistts-design-eval): `verification/level_trends.py confirm-frozen WORKERS --master-seed S` (the 18 cells; at n = 48, where "auto" raises, one harmonic per seasonal clock and the trend clock min(1, K_max of the series)) and `verification/level_lambda.py confirm-frozen WORKERS --master-seed S` (the four cells, harmonics ["auto", "auto", 3] and the trend entry "auto"). Regret of each arm relative to the best of the three in each cell. `LEVEL_TRENDS_REPS` (fewer series per cell) only to rehearse the timing. `confirm-twist` unchanged. No change to the package.
+
 twist v0.30.0 (Release date: unreleased)
 =======
 

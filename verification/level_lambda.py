@@ -19,6 +19,7 @@ harmonics and the drift) that REML and the level estimate beside it.
 
 Usage:  nice -n 19 python verification/level_lambda.py run | summary      (run resumes)
         nice -n 19 python verification/level_lambda.py confirm-twist WORKERS --master-seed S
+        nice -n 19 python verification/level_lambda.py confirm-frozen WORKERS --master-seed S
 
 confirm-twist: smoother='twist' (trend clock) against the default 'theta' on the same four cells,
 new series (seed SeedSequence([S, cell, rep])), each simulated over N + HORIZON hours and fitted
@@ -29,6 +30,9 @@ level against the true level over the sample, the fitted level being the forecas
 cycles plus their mean over the sample (level_methods.level_estimate). Regret of the two arms per
 loss (verification/regret.py); runs to level_lambda_twist.json and .md under $CLAIMSET_RUN_DIR
 (else verification/results/), the regret rows to $CLAIMSET_RESULTS.
+confirm-frozen: the same with three arms, theta and the frozen trend clock (0.30.0) with
+trend_slope "full" and "half" (arms "twist full", "twist half"; harmonics as twist above);
+regret relative to the best of the three; files level_lambda_frozen.json and .md.
 """
 import json
 import math
@@ -64,6 +68,8 @@ CELLS = [("constant", "white"), ("constant", "ar1"), ("walk", "white"), ("walk",
 REF_LAMBDA = 1 / ETA_SD ** 2
 HORIZON = 168
 ARMS = {"theta": ["auto", "auto", 3], "twist": ["auto", "auto", 3, "auto"]}
+# confirm-frozen: the frozen trend clock (0.30.0) with the full and the half slope against theta
+FROZEN_ARMS = {"theta": ARMS["theta"], "twist full": ARMS["twist"], "twist half": ARMS["twist"]}
 
 
 def seasonal(t):
@@ -144,7 +150,9 @@ def fit_twist_arm(task):
     t, y, level, s, entropy = simulate(c, rep, N + HORIZON, master)
     tr, yr, th, yh = t[:N], y[:N], t[N:], y[N:]
     start = time.process_time()
-    m = TwistTS(periods=PERIODS, harmonics=ARMS[arm], smoother=arm).fit(tr, yr)
+    smoother, slope = ("twist", (arm.split() + ["full"])[1]) if arm.startswith("twist") else (arm, "full")
+    m = TwistTS(periods=PERIODS, harmonics={**ARMS, **FROZEN_ARMS}[arm], smoother=smoother,
+                trend_slope=slope).fit(tr, yr)
     fc = m.predict(th)
     seconds = time.process_time() - start
     scale = float(np.sqrt(np.mean(np.diff(yr) ** 2)))
@@ -160,17 +168,17 @@ def fit_twist_arm(task):
     return out
 
 
-def confirm_twist(workers, master):
+def confirm_twist(workers, master, arms=ARMS, stem="level_lambda_twist"):
     from multiprocessing import Pool
 
     import regret
     out = os.environ.get("CLAIMSET_RUN_DIR") or os.path.join(HERE, "results")
-    path = os.path.join(out, "level_lambda_twist.json")
+    path = os.path.join(out, stem + ".json")
     done = json.load(open(path)) if os.path.exists(path) else []
     have = {(r["cell"], r["rep"], r["arm"]) for r in done}
     reps = int(os.environ.get("LEVEL_LAMBDA_REPS", REPS))       # fewer only to rehearse the timing
-    tasks = [(c, r, a, master) for c in range(len(CELLS)) for r in range(reps) for a in ARMS if (c, r, a) not in have]
-    tasks.sort(key=lambda k: k[2] != "twist")
+    tasks = [(c, r, a, master) for c in range(len(CELLS)) for r in range(reps) for a in arms if (c, r, a) not in have]
+    tasks.sort(key=lambda k: not k[2].startswith("twist"))
     print(f"{len(tasks)} fits on {workers} workers", flush=True)
     with Pool(workers, maxtasksperchild=1) as pool:
         for r in pool.imap_unordered(fit_twist_arm, tasks):
@@ -181,34 +189,37 @@ def confirm_twist(workers, master):
     table = {(r["cell"], r["rep"], r["arm"]): r for r in done}
     rows = []
     for loss, name in (("rmsse", "RMSSE"), ("rmse_level", "RMSE of the fitted level")):
-        losses = {CELLS[c]: {a: [table[(c, r, a)][loss] for r in range(reps)] for a in ARMS} for c in range(len(CELLS))}
+        losses = {CELLS[c]: {a: [table[(c, r, a)][loss] for r in range(reps)] for a in arms} for c in range(len(CELLS))}
         part = regret.rows(losses, name, key="smoother", cell_names=("level", "errors"))
         for x in part:
             if x["variable"].endswith("over the cells"):
                 x["variable"] += f" ({name})"
         rows += part
-    lines = ["# smoother='twist' against 'theta' on the cells of level_lambda.py (simulated)", "",
-             f"twist {twist.__version__}, `verification/level_lambda.py confirm-twist` (design in its docstring), "
+    mode = "confirm-twist" if arms is ARMS else "confirm-frozen"
+    lines = [f"# {', '.join(a for a in arms if a != 'theta')} against 'theta' on the cells of level_lambda.py "
+             "(simulated)", "",
+             f"twist {twist.__version__}, `verification/level_lambda.py {mode}` (design in its docstring), "
              f"master seed {master}, {reps} series per cell. Mean (MCSE) over the cell's series; regret = mean / the "
-             "lower of the two arms.", "",
-             "| level | errors | loss | theta | twist | regret theta | regret twist |", "|---|---|---|---|---|---|---|"]
+             "lowest of the arms.", "",
+             "| level | errors | loss | " + " | ".join(arms) + " | " + " | ".join(f"regret {a}" for a in arms) + " |",
+             "|---|---|---|" + "---|" * (2 * len(arms))]
     get = {(x["variable"], tuple(sorted(x["conditions"].items()))): x["value"] for x in rows}
     for c, (lk, ek) in enumerate(CELLS):
         for name in ("RMSSE", "RMSE of the fitted level"):
             v = {a: get[(f"mean {name} over the series of the cell",
-                         tuple(sorted({"level": lk, "errors": ek, "smoother": a}.items())))] for a in ARMS}
+                         tuple(sorted({"level": lk, "errors": ek, "smoother": a}.items())))] for a in arms}
             se = {a: get[(f"Monte Carlo standard error of the mean {name} of the cell",
-                          tuple(sorted({"level": lk, "errors": ek, "smoother": a}.items())))] for a in ARMS}
+                          tuple(sorted({"level": lk, "errors": ek, "smoother": a}.items())))] for a in arms}
             best = min(v.values())
-            lines.append(f"| {lk} | {ek} | {name} | {v['theta']:.4f} ({se['theta']:.4f}) | "
-                         f"{v['twist']:.4f} ({se['twist']:.4f}) | {v['theta'] / best:.3f} | {v['twist'] / best:.3f} |")
+            lines.append(f"| {lk} | {ek} | {name} | " + " | ".join(f"{v[a]:.4f} ({se[a]:.4f})" for a in arms) + " | "
+                         + " | ".join(f"{v[a] / best:.3f}" for a in arms) + " |")
     lines += ["", "| smoother | loss | maximum regret | mean regret |", "|---|---|---|---|"]
     for name in ("RMSSE", "RMSE of the fitted level"):
-        for a in ARMS:
+        for a in arms:
             mx = get[(f"maximum regret over the cells ({name})", (("smoother", a),))]
             mn = get[(f"mean regret over the cells ({name})", (("smoother", a),))]
             lines.append(f"| {a} | {name} | {mx:.3f} | {mn:.3f} |")
-    open(os.path.join(out, "level_lambda_twist.md"), "w").write("\n".join(lines) + "\n")
+    open(os.path.join(out, stem + ".md"), "w").write("\n".join(lines) + "\n")
     print("\n".join(lines))
     res = os.environ.get("CLAIMSET_RESULTS")
     if res:
@@ -269,5 +280,8 @@ def summary():
 if __name__ == "__main__":
     if sys.argv[1] == "confirm-twist":
         confirm_twist(int(sys.argv[2]), int(sys.argv[sys.argv.index("--master-seed") + 1]))
+    elif sys.argv[1] == "confirm-frozen":
+        confirm_twist(int(sys.argv[2]), int(sys.argv[sys.argv.index("--master-seed") + 1]), FROZEN_ARMS,
+                      "level_lambda_frozen")
     else:
         {"run": run, "summary": summary}[sys.argv[1]]()

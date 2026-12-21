@@ -16,6 +16,10 @@ Usage:
   .venv/bin/python verification/level_trends.py confirm-twist WORKERS --master-seed S
       -> smoother='twist' (trend clock) against whittaker+theta only: runs file
          level_trends_twist_runs.jsonl, level_trends_twist.md and the regret of the two arms
+  .venv/bin/python verification/level_trends.py confirm-frozen WORKERS --master-seed S
+      -> the frozen trend clock (0.30.0) with the full and the half slope (trend_slope) against
+         whittaker+theta: runs file level_trends_frozen_runs.jsonl, level_trends_frozen.md and the
+         regret of the three arms (each cell's regret relative to the best of the three)
 --master-seed S draws new series: the seed of series rep of cell is SeedSequence([S, cell, rep])
 instead of [cell, rep]. --reuse FILE copies fits already made on the same draws (a runs file, .gz
 allowed) instead of refitting them.
@@ -42,12 +46,14 @@ import level_methods as first  # noqa: E402
 OUT = os.environ.get("CLAIMSET_RUN_DIR") or os.path.join(HERE, "results")
 RUNS = os.path.join(OUT, "level_trends_runs.jsonl")
 M, SD, H, REPS, SEASONAL_MEAN = first.M, first.SD, first.H, first.REPS, first.SEASONAL_MEAN
+REPS = int(os.environ.get("LEVEL_TRENDS_REPS", REPS))      # fewer only to rehearse the timing
 DYNAMICS = first.DYNAMICS + ("slope_break",)
 LENGTHS = first.LENGTHS
 CELLS = [(d, n) for d in DYNAMICS for n in LENGTHS]           # the first 15 are those of the first experiment
 METHODS = ("lowess", "ma", "supsmu", "whittaker", "whittaker+drift", "whittaker+theta", "whittaker+local")
 NEW = METHODS[4:]
 TWIST_ARMS = ("whittaker+theta", "twist")          # confirm-twist: the trend clock against the default
+FROZEN_ARMS = ("whittaker+theta", "twist full", "twist half")    # confirm-frozen: "twist SLOPE", trend_slope
 assert CELLS[:len(first.CELLS)] == first.CELLS
 
 
@@ -73,13 +79,19 @@ def fit(method, t, y, seed):
 
     from twist import TwistTS
     torch.set_num_threads(1)
-    level, trend = split(method)
-    smoother = trend or level
-    if t.max() + 1 - t.min() - 3 * M < 3:    # n = 48: 'auto' raises since 0.28.0; one harmonic per
-        harmonics = [1, 1] if smoother == "twist" else 1     # clock, the fallback of 0.27 (RN1, RN14)
+    from twist.search import trend_clock
+    slope = "full"
+    if method.startswith("twist"):            # "twist", "twist full" or "twist half"
+        smoother, slope = "twist", (method.split() + ["full"])[1]
+    else:
+        level, trend = split(method)
+        smoother = trend or level
+    if t.max() + 1 - t.min() - 3 * M < 3:    # n = 48: 'auto' raises since 0.28.0; one harmonic per seasonal
+        # clock, the fallback of 0.27 (RN1, RN14); the trend clock min(1, K_max) (K_max of the series, 2 at n = 48)
+        harmonics = [1, min(1, int(trend_clock(t, [M])[2]))] if smoother == "twist" else 1
     else:
         harmonics = "auto"
-    return TwistTS(periods=[M], smoother=smoother, harmonics=harmonics, seed=seed).fit(t, y)
+    return TwistTS(periods=[M], smoother=smoother, harmonics=harmonics, trend_slope=slope, seed=seed).fit(t, y)
 
 
 def level_alone(method, t, y):
@@ -95,14 +107,14 @@ def one(task):
     cell, rep, method = task
     t, y, level, th, yh = series(cell, rep)
     start = time.process_time()
-    if method != "twist":                                       # the trend clock has no level alone
+    if not method.startswith("twist"):                          # the trend clock has no level alone
         level_alone(method, t, y)
     sec_level = time.process_time() - start
     start = time.process_time()
     model = fit(method, t, y, rep)
     forecast = model.predict(th)
     sec_fit = time.process_time() - start
-    fitted = first.level_estimate(model, t, np.arange(M, dtype=float)) if method == "twist" \
+    fitted = first.level_estimate(model, t, np.arange(M, dtype=float)) if method.startswith("twist") \
         else first.fitted_level(model, t)
     err = (fitted - (level + SEASONAL_MEAN)) / SD
     scale = np.sqrt(np.mean(np.diff(y) ** 2))
@@ -218,38 +230,40 @@ def claimset_results(out):
     with open(path, "w") as f:
         json.dump(res, f)
 
-def summary_twist():
-    """confirm-twist: per cell the mean RMSSE (with its MCSE) and the regret of the two arms, the mean
-    RMSE of the fitted level (in noise sds), and per arm the maximum and mean regret, to
-    level_trends_twist.md; the regret rows (and the overall means) to $CLAIMSET_RESULTS."""
+def summary_twist(arms=TWIST_ARMS, name="level_trends_twist.md"):
+    """confirm-twist (confirm-frozen): per cell the mean RMSSE (with its MCSE) and the regret of the arms
+    (relative to the best arm of the cell), the mean RMSE of the fitted level (in noise sds), and per arm
+    the maximum and mean regret, to name; the regret rows (and the overall means) to $CLAIMSET_RESULTS."""
     table = load()
-    rows = tests(TWIST_ARMS)
+    rows = tests(arms)
     reg = {(r["conditions"].get("dynamics"), r["conditions"].get("n"), r["conditions"]["smoother"]): r["value"]
            for r in rows if r["variable"].startswith("regret")}
-    L = ["# smoother='twist' (trend clock) against whittaker+theta on the 18 cells of level_trends.py", "",
-         f"Generated by `verification/level_trends.py confirm-twist` (master seed {first.MASTER}). "
-         "50 series per cell, period 24, noise sd 0.5, horizon 24. RMSSE mean over the cell's series "
-         "(MCSE); regret = mean RMSSE / the lower of the two; level RMSE: fitted level against the true one "
+    mode = "confirm-twist" if arms == TWIST_ARMS else "confirm-frozen"
+    L = [f"# {', '.join(arms[1:])} against {arms[0]} on the 18 cells of level_trends.py", "",
+         f"Generated by `verification/level_trends.py {mode}` (master seed {first.MASTER}). "
+         f"{REPS} series per cell, period 24, noise sd 0.5, horizon 24. RMSSE mean over the cell's series "
+         "(MCSE); regret = mean RMSSE / the lowest of the arms; level RMSE: fitted level against the true one "
          "in noise sds (mean).", "",
-         "| level | n | theta RMSSE | twist RMSSE | regret theta | regret twist | level RMSE theta | level RMSE twist |",
-         "|---|---|---|---|---|---|---|---|"]
+         "| level | n | " + " | ".join(f"{m} RMSSE (MCSE)" for m in arms) + " | "
+         + " | ".join(f"regret {m}" for m in arms) + " | " + " | ".join(f"level RMSE {m}" for m in arms) + " |",
+         "|---|---|" + "---|" * (3 * len(arms))]
     for c, (d, n) in enumerate(CELLS):
-        v = {m: np.array([table[(c, r, m)]["rmsse"] for r in range(REPS)]) for m in TWIST_ARMS}
-        lv = {m: np.mean([table[(c, r, m)]["level_rmse"] for r in range(REPS)]) for m in TWIST_ARMS}
-        se = {m: v[m].std(ddof=1) / np.sqrt(REPS) for m in TWIST_ARMS}
-        th, tw = TWIST_ARMS
-        L.append(f"| {d} | {n} | {v[th].mean():.3f} ({se[th]:.3f}) | {v[tw].mean():.3f} ({se[tw]:.3f}) | "
-                 f"{reg[(d, n, th)]:.3f} | {reg[(d, n, tw)]:.3f} | {lv[th]:.3f} | {lv[tw]:.3f} |")
+        v = {m: np.array([table[(c, r, m)]["rmsse"] for r in range(REPS)]) for m in arms}
+        lv = {m: np.mean([table[(c, r, m)]["level_rmse"] for r in range(REPS)]) for m in arms}
+        se = {m: v[m].std(ddof=1) / np.sqrt(REPS) for m in arms}
+        L.append(f"| {d} | {n} | " + " | ".join(f"{v[m].mean():.3f} ({se[m]:.3f})" for m in arms) + " | "
+                 + " | ".join(f"{reg[(d, n, m)]:.3f}" for m in arms) + " | "
+                 + " | ".join(f"{lv[m]:.3f}" for m in arms) + " |")
     L += ["", "| smoother | maximum regret | mean regret | mean CPU s of a fit |", "|---|---|---|---|"]
-    for m in TWIST_ARMS:
+    for m in arms:
         mx = next(r["value"] for r in rows if r["variable"] == "maximum regret over the cells" and r["conditions"]["smoother"] == m)
         mn = next(r["value"] for r in rows if r["variable"] == "mean regret over the cells" and r["conditions"]["smoother"] == m)
         sec = np.mean([table[(c, r, m)]["sec_fit"] for c in range(len(CELLS)) for r in range(REPS)])
         L.append(f"| {m} | {mx:.3f} | {mn:.3f} | {sec:.2f} |")
-    with open(os.path.join(OUT, "level_trends_twist.md"), "w") as f:
+    with open(os.path.join(OUT, name), "w") as f:
         f.write("\n".join(L) + "\n")
     print("\n".join(L))
-    for m in TWIST_ARMS:
+    for m in arms:
         rows.append({"variable": "fitted level RMSE in noise sds, mean over series, averaged over the 18 cells",
                      "value": float(np.mean([table[(c, r, m)]["level_rmse"] for c in range(len(CELLS)) for r in range(REPS)])),
                      "conditions": {"smoother": m}})
@@ -393,6 +407,12 @@ if __name__ == "__main__":
         RUNS = os.path.join(OUT, "level_trends_twist_runs.jsonl")
         run(int(sys.argv[2]), TWIST_ARMS)
         summary_twist()
+    elif sys.argv[1] == "confirm-frozen":
+        args = sys.argv[3:]
+        first.MASTER = int(args[args.index("--master-seed") + 1])
+        RUNS = os.path.join(OUT, "level_trends_frozen_runs.jsonl")
+        run(int(sys.argv[2]), FROZEN_ARMS)
+        summary_twist(FROZEN_ARMS, "level_trends_frozen.md")
     elif sys.argv[1] == "summary":
         summary()
     else:
