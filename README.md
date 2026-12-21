@@ -196,8 +196,9 @@ For `TwistTS`. **With `harmonics="auto"`** (the default), terms are added one at
 first: the next harmonics of each cycle, and cross terms of two cycles. Their number is the one
 with the lowest average MSE when the next longest cycle is forecast from four rolling origins.
 
-* It needs more than three of the longest cycles. With less, it uses one harmonic per cycle
-  and warns.
+* It needs more than three of every cycle it searches; with fewer, `fit` raises an error. Give
+  the harmonics of such a cycle yourself and search the others, e.g.
+  `harmonics=["auto", "auto", 3]` for periods `(24, 168, 8766)` on two years of hourly data.
 * It chooses a model that forecasts well, not necessarily the true structure: in simulations it
   found exactly the right terms in about two thirds of the series, and otherwise mostly added a few.
 * It costs little: 1 to 2 seconds with 1,000 hourly observations. With a cycle that is not a
