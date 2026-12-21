@@ -1,0 +1,102 @@
+80 fits on 13 workers
+0 4 twist rmsse=0.614 rmse_level=0.014 104s
+0 9 twist rmsse=0.627 rmse_level=0.005 120s
+0 7 twist rmsse=0.641 rmse_level=0.013 138s
+0 3 twist rmsse=0.675 rmse_level=0.003 142s
+0 1 twist rmsse=0.567 rmse_level=0.019 154s
+0 5 twist rmsse=0.650 rmse_level=0.015 170s
+0 0 twist rmsse=0.616 rmse_level=0.032 172s
+1 1 twist rmsse=1.025 rmse_level=0.088 197s
+0 2 twist rmsse=0.645 rmse_level=0.010 247s
+1 3 twist rmsse=0.818 rmse_level=0.031 177s
+1 2 twist rmsse=1.004 rmse_level=0.071 290s
+1 8 twist rmsse=1.011 rmse_level=0.037 151s
+1 4 twist rmsse=1.213 rmse_level=0.023 208s
+0 6 twist rmsse=0.616 rmse_level=0.022 329s
+1 5 twist rmsse=1.020 rmse_level=0.044 203s
+2 1 twist rmsse=0.693 rmse_level=1.741 98s
+1 0 twist rmsse=1.713 rmse_level=0.131 351s
+1 6 twist rmsse=1.061 rmse_level=0.087 216s
+1 9 twist rmsse=1.119 rmse_level=0.063 192s
+0 8 twist rmsse=0.637 rmse_level=0.043 410s
+1 7 twist rmsse=1.353 rmse_level=0.041 262s
+2 5 twist rmsse=1.180 rmse_level=2.077 152s
+2 2 twist rmsse=0.666 rmse_level=1.742 203s
+2 9 twist rmsse=0.841 rmse_level=1.726 185s
+3 1 twist rmsse=2.724 rmse_level=1.100 177s
+3 0 twist rmsse=1.630 rmse_level=1.310 203s
+2 6 twist rmsse=0.635 rmse_level=1.847 236s
+2 3 twist rmsse=0.659 rmse_level=1.238 291s
+2 4 twist rmsse=0.783 rmse_level=3.555 302s
+2 0 twist rmsse=0.613 rmse_level=0.989 432s
+3 2 twist rmsse=1.861 rmse_level=2.569 232s
+3 5 twist rmsse=2.132 rmse_level=1.195 174s
+3 3 twist rmsse=1.870 rmse_level=1.389 254s
+3 4 twist rmsse=2.157 rmse_level=1.686 212s
+2 7 twist rmsse=0.674 rmse_level=1.564 390s
+2 8 twist rmsse=0.861 rmse_level=0.818 433s
+3 9 twist rmsse=2.220 rmse_level=0.811 253s
+3 7 twist rmsse=1.611 rmse_level=0.987 278s
+0 2 theta rmsse=0.645 rmse_level=0.011 205s
+3 8 twist rmsse=1.483 rmse_level=0.917 293s
+0 4 theta rmsse=0.615 rmse_level=0.015 205s
+0 7 theta rmsse=0.640 rmse_level=0.014 176s
+0 3 theta rmsse=0.676 rmse_level=0.005 348s
+0 6 theta rmsse=0.611 rmse_level=0.016 310s
+0 5 theta rmsse=0.650 rmse_level=0.016 339s
+1 1 theta rmsse=3.188 rmse_level=1.021 186s
+0 9 theta rmsse=0.627 rmse_level=0.005 205s
+0 1 theta rmsse=0.567 rmse_level=0.019 401s
+0 0 theta rmsse=0.612 rmse_level=0.023 445s
+3 6 twist rmsse=1.656 rmse_level=0.993 504s
+1 3 theta rmsse=0.953 rmse_level=0.964 196s
+1 2 theta rmsse=1.945 rmse_level=0.978 228s
+1 0 theta rmsse=1.252 rmse_level=0.937 265s
+1 6 theta rmsse=1.569 rmse_level=0.973 175s
+1 7 theta rmsse=1.146 rmse_level=1.025 174s
+2 0 theta rmsse=0.727 rmse_level=0.734 164s
+0 8 theta rmsse=0.625 rmse_level=0.009 434s
+2 2 theta rmsse=0.697 rmse_level=0.722 183s
+1 8 theta rmsse=1.164 rmse_level=0.992 204s
+1 5 theta rmsse=1.088 rmse_level=0.984 241s
+2 5 theta rmsse=0.656 rmse_level=1.109 160s
+2 1 theta rmsse=0.647 rmse_level=0.948 299s
+2 8 theta rmsse=0.610 rmse_level=0.644 139s
+2 3 theta rmsse=0.726 rmse_level=1.026 268s
+2 4 theta rmsse=0.655 rmse_level=1.456 249s
+1 4 theta rmsse=1.511 rmse_level=0.952 429s
+1 9 theta rmsse=3.010 rmse_level=1.017 326s
+2 9 theta rmsse=0.769 rmse_level=1.057 153s
+2 6 theta rmsse=0.628 rmse_level=0.880 196s
+2 7 theta rmsse=0.682 rmse_level=1.206 196s
+3 0 theta rmsse=2.032 rmse_level=1.359 163s
+3 2 theta rmsse=1.326 rmse_level=1.418 157s
+3 3 theta rmsse=1.724 rmse_level=1.369 198s
+3 4 theta rmsse=1.057 rmse_level=1.123 129s
+3 1 theta rmsse=2.533 rmse_level=1.351 243s
+3 7 theta rmsse=1.904 rmse_level=1.121 138s
+3 9 theta rmsse=1.524 rmse_level=1.131 126s
+3 6 theta rmsse=1.376 rmse_level=1.751 155s
+3 8 theta rmsse=1.837 rmse_level=1.111 149s
+3 5 theta rmsse=1.331 rmse_level=1.202 206s
+# smoother='twist' against 'theta' on the cells of level_lambda.py (simulated)
+
+twist 0.29.1, `verification/level_lambda.py confirm-twist` (design in its docstring), master seed 20261224, 10 series per cell. Mean (MCSE) over the cell's series; regret = mean / the lower of the two arms.
+
+| level | errors | loss | theta | twist | regret theta | regret twist |
+|---|---|---|---|---|---|---|
+| constant | white | RMSSE | 0.6269 (0.0092) | 0.6289 (0.0091) | 1.000 | 1.003 |
+| constant | white | RMSE of the fitted level | 0.0133 (0.0019) | 0.0177 (0.0039) | 1.000 | 1.330 |
+| constant | ar1 | RMSSE | 1.6828 (0.2532) | 1.1338 (0.0783) | 1.484 | 1.000 |
+| constant | ar1 | RMSE of the fitted level | 0.9841 (0.0094) | 0.0615 (0.0105) | 16.008 | 1.000 |
+| walk | white | RMSSE | 0.6797 (0.0158) | 0.7604 (0.0539) | 1.000 | 1.119 |
+| walk | white | RMSE of the fitted level | 0.9783 (0.0784) | 1.7297 (0.2384) | 1.000 | 1.768 |
+| walk | ar1 | RMSSE | 1.6645 (0.1365) | 1.9344 (0.1193) | 1.000 | 1.162 |
+| walk | ar1 | RMSE of the fitted level | 1.2936 (0.0637) | 1.2957 (0.1632) | 1.000 | 1.002 |
+
+| smoother | loss | maximum regret | mean regret |
+|---|---|---|---|
+| theta | RMSSE | 1.484 | 1.121 |
+| twist | RMSSE | 1.162 | 1.071 |
+| theta | RMSE of the fitted level | 16.008 | 4.752 |
+| twist | RMSE of the fitted level | 1.768 | 1.275 |
