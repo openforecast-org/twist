@@ -13,6 +13,9 @@ Usage:
   .venv/bin/python verification/level_trends.py all WORKERS   -> run and summary in one call
   .venv/bin/python verification/level_trends.py confirm WORKERS [--master-seed S] [--reuse FILE]
       -> run, summary and the regret of each smoother over the cells (verification/regret.py)
+  .venv/bin/python verification/level_trends.py confirm-twist WORKERS --master-seed S
+      -> smoother='twist' (trend clock) against whittaker+theta only: runs file
+         level_trends_twist_runs.jsonl, level_trends_twist.md and the regret of the two arms
 --master-seed S draws new series: the seed of series rep of cell is SeedSequence([S, cell, rep])
 instead of [cell, rep]. --reuse FILE copies fits already made on the same draws (a runs file, .gz
 allowed) instead of refitting them.
@@ -44,6 +47,7 @@ LENGTHS = first.LENGTHS
 CELLS = [(d, n) for d in DYNAMICS for n in LENGTHS]           # the first 15 are those of the first experiment
 METHODS = ("lowess", "ma", "supsmu", "whittaker", "whittaker+drift", "whittaker+theta", "whittaker+local")
 NEW = METHODS[4:]
+TWIST_ARMS = ("whittaker+theta", "twist")          # confirm-twist: the trend clock against the default
 assert CELLS[:len(first.CELLS)] == first.CELLS
 
 
@@ -70,7 +74,12 @@ def fit(method, t, y, seed):
     from twist import TwistTS
     torch.set_num_threads(1)
     level, trend = split(method)
-    return TwistTS(periods=[M], smoother=trend or level, seed=seed).fit(t, y)
+    smoother = trend or level
+    if t.max() + 1 - t.min() - 3 * M < 3:    # n = 48: 'auto' raises since 0.28.0; one harmonic per
+        harmonics = [1, 1] if smoother == "twist" else 1     # clock, the fallback of 0.27 (RN1, RN14)
+    else:
+        harmonics = "auto"
+    return TwistTS(periods=[M], smoother=smoother, harmonics=harmonics, seed=seed).fit(t, y)
 
 
 def level_alone(method, t, y):
@@ -86,19 +95,22 @@ def one(task):
     cell, rep, method = task
     t, y, level, th, yh = series(cell, rep)
     start = time.process_time()
-    level_alone(method, t, y)
+    if method != "twist":                                       # the trend clock has no level alone
+        level_alone(method, t, y)
     sec_level = time.process_time() - start
     start = time.process_time()
     model = fit(method, t, y, rep)
     forecast = model.predict(th)
     sec_fit = time.process_time() - start
-    err = (first.fitted_level(model, t) - (level + SEASONAL_MEAN)) / SD
+    fitted = first.level_estimate(model, t, np.arange(M, dtype=float)) if method == "twist" \
+        else first.fitted_level(model, t)
+    err = (fitted - (level + SEASONAL_MEAN)) / SD
     scale = np.sqrt(np.mean(np.diff(y) ** 2))
     out = {"cell": cell, "rep": rep, "method": method, "level_rmse": float(np.sqrt(np.mean(err ** 2))),
            "rmsse": float(np.sqrt(np.mean((forecast - yh) ** 2)) / scale),
            "sec_level": sec_level, "sec_fit": sec_fit}
     lv = model.level_
-    for k in ("lambda", "lambda2", "slope"):
+    for k in ("lambda", "lambda2", "slope", "d"):
         if k in lv:
             out[k] = None if np.isinf(lv[k]) else float(lv[k])   # lambda2 None: infinite (the drift model)
     return out
@@ -116,12 +128,12 @@ def warm_up(master=None):
     fit("lowess", t, y, 0).predict(t[:2])
 
 
-def run(workers):
+def run(workers, methods=METHODS):
     done = set()
     if os.path.exists(RUNS):
         with open(RUNS) as f:
             done = {(r["cell"], r["rep"], r["method"]) for r in map(json.loads, f)}
-    tasks = [(c, r, m) for c in range(len(CELLS)) for r in range(REPS) for m in METHODS if (c, r, m) not in done]
+    tasks = [(c, r, m) for c in range(len(CELLS)) for r in range(REPS) for m in methods if (c, r, m) not in done]
     tasks.sort(key=lambda k: (-CELLS[k[0]][1], k[2] != "whittaker+local"))    # long series and local first
     print(f"{len(tasks)} fits to run on {workers} workers", flush=True)
     with Pool(workers, initializer=warm_up, initargs=(first.MASTER,), maxtasksperchild=20) as pool, open(RUNS, "a") as f:
@@ -139,12 +151,12 @@ def reuse(path):
         g.writelines(line for line in f if line.strip())
 
 
-def tests():
-    """Regret of each smoother in each of the 18 cells (mean RMSSE / the lowest of the seven) and its
-    maximum and mean over the cells, with the Monte Carlo standard errors (verification/regret.py)."""
+def tests(methods=METHODS):
+    """Regret of each smoother in each of the 18 cells (mean RMSSE / the lowest of the smoothers) and
+    its maximum and mean over the cells, with the Monte Carlo standard errors (verification/regret.py)."""
     import regret
     table = load()
-    losses = {CELLS[c]: {m: [table[(c, r, m)]["rmsse"] for r in range(REPS)] for m in METHODS} for c in range(len(CELLS))}
+    losses = {CELLS[c]: {m: [table[(c, r, m)]["rmsse"] for r in range(REPS)] for m in methods} for c in range(len(CELLS))}
     return regret.rows(losses, "RMSSE", key="smoother", cell_names=("dynamics", "n"))
 
 
@@ -205,6 +217,47 @@ def claimset_results(out):
            for m in METHODS for k in names]
     with open(path, "w") as f:
         json.dump(res, f)
+
+def summary_twist():
+    """confirm-twist: per cell the mean RMSSE (with its MCSE) and the regret of the two arms, the mean
+    RMSE of the fitted level (in noise sds), and per arm the maximum and mean regret, to
+    level_trends_twist.md; the regret rows (and the overall means) to $CLAIMSET_RESULTS."""
+    table = load()
+    rows = tests(TWIST_ARMS)
+    reg = {(r["conditions"].get("dynamics"), r["conditions"].get("n"), r["conditions"]["smoother"]): r["value"]
+           for r in rows if r["variable"].startswith("regret")}
+    L = ["# smoother='twist' (trend clock) against whittaker+theta on the 18 cells of level_trends.py", "",
+         f"Generated by `verification/level_trends.py confirm-twist` (master seed {first.MASTER}). "
+         "50 series per cell, period 24, noise sd 0.5, horizon 24. RMSSE mean over the cell's series "
+         "(MCSE); regret = mean RMSSE / the lower of the two; level RMSE: fitted level against the true one "
+         "in noise sds (mean).", "",
+         "| level | n | theta RMSSE | twist RMSSE | regret theta | regret twist | level RMSE theta | level RMSE twist |",
+         "|---|---|---|---|---|---|---|---|"]
+    for c, (d, n) in enumerate(CELLS):
+        v = {m: np.array([table[(c, r, m)]["rmsse"] for r in range(REPS)]) for m in TWIST_ARMS}
+        lv = {m: np.mean([table[(c, r, m)]["level_rmse"] for r in range(REPS)]) for m in TWIST_ARMS}
+        se = {m: v[m].std(ddof=1) / np.sqrt(REPS) for m in TWIST_ARMS}
+        th, tw = TWIST_ARMS
+        L.append(f"| {d} | {n} | {v[th].mean():.3f} ({se[th]:.3f}) | {v[tw].mean():.3f} ({se[tw]:.3f}) | "
+                 f"{reg[(d, n, th)]:.3f} | {reg[(d, n, tw)]:.3f} | {lv[th]:.3f} | {lv[tw]:.3f} |")
+    L += ["", "| smoother | maximum regret | mean regret | mean CPU s of a fit |", "|---|---|---|---|"]
+    for m in TWIST_ARMS:
+        mx = next(r["value"] for r in rows if r["variable"] == "maximum regret over the cells" and r["conditions"]["smoother"] == m)
+        mn = next(r["value"] for r in rows if r["variable"] == "mean regret over the cells" and r["conditions"]["smoother"] == m)
+        sec = np.mean([table[(c, r, m)]["sec_fit"] for c in range(len(CELLS)) for r in range(REPS)])
+        L.append(f"| {m} | {mx:.3f} | {mn:.3f} | {sec:.2f} |")
+    with open(os.path.join(OUT, "level_trends_twist.md"), "w") as f:
+        f.write("\n".join(L) + "\n")
+    print("\n".join(L))
+    for m in TWIST_ARMS:
+        rows.append({"variable": "fitted level RMSE in noise sds, mean over series, averaged over the 18 cells",
+                     "value": float(np.mean([table[(c, r, m)]["level_rmse"] for c in range(len(CELLS)) for r in range(REPS)])),
+                     "conditions": {"smoother": m}})
+    path = os.environ.get("CLAIMSET_RESULTS")
+    if path:
+        with open(path, "w") as f:
+            json.dump(rows, f)
+
 
 def true_slope(cell, rep):
     """The slope of the true level over the horizon, per step (0 for the random walks: no drift)."""
@@ -334,6 +387,12 @@ if __name__ == "__main__":
                 json.dump(res + tests(), f)
         else:
             print(json.dumps(tests(), indent=1))
+    elif sys.argv[1] == "confirm-twist":
+        args = sys.argv[3:]
+        first.MASTER = int(args[args.index("--master-seed") + 1])
+        RUNS = os.path.join(OUT, "level_trends_twist_runs.jsonl")
+        run(int(sys.argv[2]), TWIST_ARMS)
+        summary_twist()
     elif sys.argv[1] == "summary":
         summary()
     else:

@@ -14,6 +14,12 @@ file under verification/global_sim_parts/ (forecasts included; not committed; a 
 plots the ten worst series to verification/global_sim_worst_*.png (not committed).
 
 Usage:  nice -n 19 .venv/bin/python verification/global_sim.py run WORKERS [SCENARIO K N] | summary | all WORKERS
+        nice -n 19 .venv/bin/python verification/global_sim.py confirm-twist WORKERS --master-seed S
+confirm-twist: TwistGlobal with smoother='twist' (trend clock) against the default 'theta' on the
+same cells, new series (rng seeded [S, scenario, K, n, rep] instead of [scenario, K, n, rep]); in
+scenario 6 also both with transform="log" (reported apart). No TwistTS fits. Parts to
+global_twist_parts/, the RMSSE per series to global_twist.md, the regret of the two arms
+(verification/regret.py; loss RMSSE as in global_rmsse.py) to $CLAIMSET_RESULTS.
 Under `claimset lab run` (CLAIMSET_RUN_DIR set) the parts, results and plots go to that fresh
 folder instead, and "all" also writes global_rmsse.md there and the RMSSE per cell to
 $CLAIMSET_RESULTS.
@@ -51,10 +57,10 @@ def shape(t, lag=0.0, d=2.0, w=0.4):
     return np.sin(2 * np.pi * u ** d) + w * np.cos(4 * np.pi * u ** d)
 
 
-def draw(scenario, K, n, rep):
+def draw(scenario, K, n, rep, master=None):
     """The K series of one replication: in-sample t and y (NaN where missing), horizon t and y,
     and the oracle (the conditional mean given the true state at the origin)."""
-    rng = np.random.default_rng([scenario, K, n, rep])
+    rng = np.random.default_rng([scenario, K, n, rep] if master is None else [master, scenario, K, n, rep])
     out = []
     for i in range(K):
         start = int(rng.integers(0, n + 1)) if scenario == 5 else 0
@@ -98,13 +104,13 @@ def part_file(scenario, K, n, rep):
     return os.path.join(PARTS, f"s{scenario}_K{K}_n{n}_r{rep}.json")
 
 
-def fit_global(series, transform):
+def fit_global(series, transform, smoother="theta"):
     """Fit and forecast of TwistGlobal on all series; wall seconds of both."""
     t = np.concatenate([s["t"] for s in series])
     y = np.concatenate([s["y"] for s in series])
     lab = np.repeat(np.arange(len(series)), [len(s["t"]) for s in series])
     tic = time.perf_counter()
-    m = TwistGlobal(periods=[M], transform=transform).fit(t, y, lab)
+    m = TwistGlobal(periods=[M], transform=transform, smoother=smoother).fit(t, y, lab)
     fc = [m.predict(s["th"], np.full(H, i)) for i, s in enumerate(series)]
     sec = time.perf_counter() - tic
     lam = m.diagnostics_["lambda"]
@@ -270,9 +276,100 @@ def summary():
     print("\n".join(lines))
 
 
+TWIST_PARTS = os.path.join(RUN_DIR or HERE, "global_twist_parts")
+ARMS = ("theta", "twist")
+
+
+def twist_part(scenario, K, n, rep):
+    return os.path.join(TWIST_PARTS, f"s{scenario}_K{K}_n{n}_r{rep}.json")
+
+
+def task_twist(spec):
+    """confirm-twist: one replication of one cell, both arms (and their log forms in scenario 6)."""
+    from global_rmsse import rmsse
+    torch.set_num_threads(1)
+    scenario, K, n, rep, master = spec
+    series = draw(scenario, K, n, rep, master)
+    out = {"set": {"scenario": scenario, "K": K, "n": n, "rep": rep, "master": master}, "series": []}
+    fcs = {}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        for arm in ARMS:
+            for transform in ([None, "log"] if scenario == 6 else [None]):
+                name = arm + (" log" if transform else "")
+                fcs[name], sec, sel = fit_global(series, transform, arm)
+                out["set"][name] = {"seconds": sec, **sel}
+    for i, s in enumerate(series):
+        out["series"].append({"series": i, **{f"rmsse {name}": float(rmsse(s["t"], s["y"], s["th"], s["yh"], fc[i]))
+                                               for name, fc in fcs.items()},
+                              **{f"rmse {name}": rmse(fc[i], s["yh"]) for name, fc in fcs.items()}})
+    tmp = twist_part(*spec[:4]) + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(out, f, allow_nan=True)
+    os.replace(tmp, twist_part(*spec[:4]))
+    return spec, {k: v["seconds"] for k, v in out["set"].items() if isinstance(v, dict)}
+
+
+def confirm_twist(workers, master):
+    import regret
+    os.makedirs(TWIST_PARTS, exist_ok=True)
+    only = os.environ.get("GLOBAL_SIM_ONLY")                    # "s,K,n,reps": a rehearsal subset
+    tasks = [x + (master,) for x in all_tasks()]
+    if only:
+        sc, K, n, reps = map(int, only.split(","))
+        tasks = [x for x in tasks if x[:3] == (sc, K, n) and x[3] < reps]
+    todo = [x for x in tasks if not os.path.exists(twist_part(*x[:4]))]
+    print(f"{len(todo)} tasks, {workers} workers", flush=True)
+    tic = time.time()
+    with Pool(workers, maxtasksperchild=1) as pool:
+        for spec, sec in pool.imap_unordered(task_twist, todo):
+            print(f"{spec[:4]}: " + ", ".join(f"{k} {v:.1f}s" for k, v in sec.items())
+                  + f", elapsed {time.time() - tic:.0f}s", flush=True)
+    parts = {x[:4]: json.load(open(twist_part(*x[:4]))) for x in tasks}
+    rows, lines = [], ["# TwistGlobal: smoother='twist' against 'theta' (verification/global_sim.py confirm-twist)", "",
+                       f"Master seed {master}. RMSSE (as global_rmsse.py), mean over the K x replications series of a "
+                       "cell (MCSE: sd / sqrt(number of series), series of one replication share a fit); regret = mean "
+                       "/ the lower of the two arms. Seconds: fit and forecast of the K series, mean over replications.", ""]
+    for arms, label in ((ARMS, "untransformed"), (tuple(a + " log" for a in ARMS), "transform='log' (scenario 6)")):
+        losses, secs = {}, {}
+        for (sc, K, n, rep), p in sorted(parts.items()):
+            if f"rmsse {arms[0]}" not in p["series"][0]:
+                continue
+            cell = losses.setdefault((sc, K, n), {a: [] for a in arms})
+            for a in arms:
+                cell[a] += [r[f"rmsse {a}"] for r in p["series"]]
+                secs.setdefault((sc, K, n, a), []).append(p["set"][a]["seconds"])
+        part = regret.rows(losses, "RMSSE", key="smoother", cell_names=("scenario", "K", "n"))
+        rows += part
+        get = {(x["variable"], tuple(sorted(x["conditions"].items()))): x["value"] for x in part}
+        lines += [f"## {label}", "", "| scen | K | n | " + " | ".join(f"{a} RMSSE (MCSE)" for a in arms)
+                  + " | " + " | ".join(f"regret {a}" for a in arms) + " | " + " | ".join(f"s {a}" for a in arms) + " |",
+                  "|---|---|---|" + "---|" * (3 * len(arms))]
+        for (sc, K, n) in losses:
+            cond = lambda a: tuple(sorted({"scenario": sc, "K": K, "n": n, "smoother": a}.items()))  # noqa: E731
+            lines.append(f"| {sc} | {K} | {n} | " + " | ".join(
+                f"{get[('mean RMSSE over the series of the cell', cond(a))]:.3f} "
+                f"({get[('Monte Carlo standard error of the mean RMSSE of the cell', cond(a))]:.3f})" for a in arms)
+                + " | " + " | ".join(f"{get[('regret, mean RMSSE relative to the lowest of the cell', cond(a))]:.3f}"
+                                     for a in arms)
+                + " | " + " | ".join(f"{np.mean(secs[(sc, K, n, a)]):.1f}" for a in arms) + " |")
+        lines += ["", "| smoother | maximum regret | mean regret |", "|---|---|---|"]
+        lines += [f"| {a} | {get[('maximum regret over the cells', (('smoother', a),))]:.3f} | "
+                  f"{get[('mean regret over the cells', (('smoother', a),))]:.3f} |" for a in arms] + [""]
+    with open(os.path.join(RUN_DIR or os.path.join(HERE, "results"), "global_twist.md"), "w") as f:
+        f.write("\n".join(lines) + "\n")
+    print("\n".join(lines))
+    path = os.environ.get("CLAIMSET_RESULTS")
+    if path:
+        with open(path, "w") as f:
+            json.dump(rows, f)
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "run":
         run(int(sys.argv[2]), tuple(int(v) for v in sys.argv[3:6]) if len(sys.argv) > 3 else None)
+    elif sys.argv[1] == "confirm-twist":
+        confirm_twist(int(sys.argv[2]), int(sys.argv[sys.argv.index("--master-seed") + 1]))
     elif sys.argv[1] == "all":
         import global_rmsse
         run(int(sys.argv[2]))

@@ -1,3 +1,9 @@
+twist v0.29.1 (Release date: unreleased)
+=======
+
+Changes:
+* New experiments, simulated data only, `smoother="twist"` against the default "theta" (claimset study twistts-design-eval): `verification/level_trends.py confirm-twist WORKERS --master-seed S` (the 18 cells; with three or fewer cycles in the sample, n = 48, one harmonic per clock, the fallback of 0.27 that RN1 and RN14 used, also for the other smoothers since 0.28.0 raises there; the trend clock then gets one harmonic too), `verification/level_lambda.py confirm-twist WORKERS --master-seed S` (the four cells, 168-hour forecasts, RMSSE and the RMSE of the fitted level) and `verification/global_sim.py confirm-twist WORKERS --master-seed S` (`TwistGlobal`, the 36 cells and the 6 log cells of scenario 6). `verification/level_methods.level_estimate`: the fitted level defined alike for every smoother (the forecast less the cycles plus their mean). No change to the package.
+
 twist v0.29.0 (Release date: unreleased)
 =======
 

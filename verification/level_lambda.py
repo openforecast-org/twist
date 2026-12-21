@@ -18,6 +18,17 @@ weights), exact by the tridiagonal recursions; it does not count the fixed effec
 harmonics and the drift) that REML and the level estimate beside it.
 
 Usage:  nice -n 19 python verification/level_lambda.py run | summary      (run resumes)
+        nice -n 19 python verification/level_lambda.py confirm-twist WORKERS --master-seed S
+
+confirm-twist: smoother='twist' (trend clock) against the default 'theta' on the same four cells,
+new series (seed SeedSequence([S, cell, rep])), each simulated over N + HORIZON hours and fitted
+on the first N with harmonics ["auto", "auto", 3] (theta) or ["auto", "auto", 3, "auto"] (twist,
+the last entry the trend clock), every other setting default (seed 0). Losses per series: RMSSE
+of the 168-hour forecast (RMSE over the in-sample one-step naive RMSE) and the RMSE of the fitted
+level against the true level over the sample, the fitted level being the forecast less the
+cycles plus their mean over the sample (level_methods.level_estimate). Regret of the two arms per
+loss (verification/regret.py); runs to level_lambda_twist.json and .md under $CLAIMSET_RUN_DIR
+(else verification/results/), the regret rows to $CLAIMSET_RESULTS.
 """
 import json
 import math
@@ -29,6 +40,7 @@ for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ[k] = "1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, HERE)
 
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
@@ -50,17 +62,20 @@ SEASON = [(24, 1, 3.0, 0.3), (24, 2, 1.5, 1.1),
           (8766, 1, 4.0, 0.2), (8766, 2, 2.0, 1.4), (8766, 3, 1.0, 2.5)]
 CELLS = [("constant", "white"), ("constant", "ar1"), ("walk", "white"), ("walk", "ar1")]
 REF_LAMBDA = 1 / ETA_SD ** 2
+HORIZON = 168
+ARMS = {"theta": ["auto", "auto", 3], "twist": ["auto", "auto", 3, "auto"]}
 
 
 def seasonal(t):
     return sum(a * np.sin(2 * math.pi * k * t / m + p) for m, k, a, p in SEASON)
 
 
-def simulate(c, rep):
-    """(t, y, true level, true seasonal part, seed entropy) of series rep of cell c."""
+def simulate(c, rep, n=N, master=None):
+    """(t, y, true level, true seasonal part, seed entropy) of series rep of cell c, n hours."""
     level_kind, error_kind = CELLS[c]
-    entropy = [MASTER, c, rep]
+    entropy = [MASTER if master is None else master, c, rep]
     rng = np.random.default_rng(np.random.SeedSequence(entropy))
+    N = n
     t = np.arange(N, dtype=float)
     level = (np.full(N, LEVEL0) if level_kind == "constant"
              else LEVEL0 + np.cumsum(np.r_[0.0, rng.normal(0, ETA_SD, N - 1)]))
@@ -121,6 +136,85 @@ def fit_one(c, rep):
             "season_offset": float(np.mean(fitted_season - s)), "seconds": seconds}
 
 
+def fit_twist_arm(task):
+    """confirm-twist: one arm on series rep of cell c (seed master)."""
+    from level_methods import level_estimate
+    c, rep, arm, master = task
+    torch.set_num_threads(1)
+    t, y, level, s, entropy = simulate(c, rep, N + HORIZON, master)
+    tr, yr, th, yh = t[:N], y[:N], t[N:], y[N:]
+    start = time.process_time()
+    m = TwistTS(periods=PERIODS, harmonics=ARMS[arm], smoother=arm).fit(tr, yr)
+    fc = m.predict(th)
+    seconds = time.process_time() - start
+    scale = float(np.sqrt(np.mean(np.diff(yr) ** 2)))
+    fitted_level = level_estimate(m, tr, tr)
+    out = {"cell": c, "level": CELLS[c][0], "errors": CELLS[c][1], "rep": rep, "arm": arm, "seed": entropy,
+           "rmsse": float(np.sqrt(np.mean((fc - yh) ** 2)) / scale),
+           "rmse_level": float(np.sqrt(np.mean((fitted_level - level[:N]) ** 2))),
+           "terms": m.net_.N.numpy().astype(int).tolist(), "cpu_seconds": seconds}
+    if arm == "theta":
+        out["lambda"] = float(m.level_["lambda"])
+    else:
+        out["d"], out["K_max"] = m.level_["d"], m.level_["K_max"]
+    return out
+
+
+def confirm_twist(workers, master):
+    from multiprocessing import Pool
+
+    import regret
+    out = os.environ.get("CLAIMSET_RUN_DIR") or os.path.join(HERE, "results")
+    path = os.path.join(out, "level_lambda_twist.json")
+    done = json.load(open(path)) if os.path.exists(path) else []
+    have = {(r["cell"], r["rep"], r["arm"]) for r in done}
+    reps = int(os.environ.get("LEVEL_LAMBDA_REPS", REPS))       # fewer only to rehearse the timing
+    tasks = [(c, r, a, master) for c in range(len(CELLS)) for r in range(reps) for a in ARMS if (c, r, a) not in have]
+    tasks.sort(key=lambda k: k[2] != "twist")
+    print(f"{len(tasks)} fits on {workers} workers", flush=True)
+    with Pool(workers, maxtasksperchild=1) as pool:
+        for r in pool.imap_unordered(fit_twist_arm, tasks):
+            done.append(r)
+            print(r["cell"], r["rep"], r["arm"], f"rmsse={r['rmsse']:.3f} rmse_level={r['rmse_level']:.3f} "
+                  f"{r['cpu_seconds']:.0f}s", flush=True)
+            json.dump(done, open(path, "w"), indent=1)
+    table = {(r["cell"], r["rep"], r["arm"]): r for r in done}
+    rows = []
+    for loss, name in (("rmsse", "RMSSE"), ("rmse_level", "RMSE of the fitted level")):
+        losses = {CELLS[c]: {a: [table[(c, r, a)][loss] for r in range(reps)] for a in ARMS} for c in range(len(CELLS))}
+        part = regret.rows(losses, name, key="smoother", cell_names=("level", "errors"))
+        for x in part:
+            if x["variable"].endswith("over the cells"):
+                x["variable"] += f" ({name})"
+        rows += part
+    lines = ["# smoother='twist' against 'theta' on the cells of level_lambda.py (simulated)", "",
+             f"twist {twist.__version__}, `verification/level_lambda.py confirm-twist` (design in its docstring), "
+             f"master seed {master}, {reps} series per cell. Mean (MCSE) over the cell's series; regret = mean / the "
+             "lower of the two arms.", "",
+             "| level | errors | loss | theta | twist | regret theta | regret twist |", "|---|---|---|---|---|---|---|"]
+    get = {(x["variable"], tuple(sorted(x["conditions"].items()))): x["value"] for x in rows}
+    for c, (lk, ek) in enumerate(CELLS):
+        for name in ("RMSSE", "RMSE of the fitted level"):
+            v = {a: get[(f"mean {name} over the series of the cell",
+                         tuple(sorted({"level": lk, "errors": ek, "smoother": a}.items())))] for a in ARMS}
+            se = {a: get[(f"Monte Carlo standard error of the mean {name} of the cell",
+                          tuple(sorted({"level": lk, "errors": ek, "smoother": a}.items())))] for a in ARMS}
+            best = min(v.values())
+            lines.append(f"| {lk} | {ek} | {name} | {v['theta']:.4f} ({se['theta']:.4f}) | "
+                         f"{v['twist']:.4f} ({se['twist']:.4f}) | {v['theta'] / best:.3f} | {v['twist'] / best:.3f} |")
+    lines += ["", "| smoother | loss | maximum regret | mean regret |", "|---|---|---|---|"]
+    for name in ("RMSSE", "RMSE of the fitted level"):
+        for a in ARMS:
+            mx = get[(f"maximum regret over the cells ({name})", (("smoother", a),))]
+            mn = get[(f"mean regret over the cells ({name})", (("smoother", a),))]
+            lines.append(f"| {a} | {name} | {mx:.3f} | {mn:.3f} |")
+    open(os.path.join(out, "level_lambda_twist.md"), "w").write("\n".join(lines) + "\n")
+    print("\n".join(lines))
+    res = os.environ.get("CLAIMSET_RESULTS")
+    if res:
+        json.dump(rows, open(res, "w"))
+
+
 def run():
     done = json.load(open(FILE)) if os.path.exists(FILE) else []
     have = {(r["cell"], r["rep"]) for r in done}
@@ -173,4 +267,7 @@ def summary():
 
 
 if __name__ == "__main__":
-    {"run": run, "summary": summary}[sys.argv[1]]()
+    if sys.argv[1] == "confirm-twist":
+        confirm_twist(int(sys.argv[2]), int(sys.argv[sys.argv.index("--master-seed") + 1]))
+    else:
+        {"run": run, "summary": summary}[sys.argv[1]]()

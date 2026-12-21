@@ -76,6 +76,24 @@ def fitted_level(model, t):
     return np.interp(t, model.level_["t"], model.level_["values"]) + float(np.mean(network))
 
 
+def seasonal_part(model, t):
+    """The waves of the cycle clocks of a TwistTS fit (no cross terms) at t: the head without c0,
+    without the trend clock's waves and without a + b t of smoother='twist'."""
+    P = model.phases(t)
+    K = P.shape[1]
+    c = model.coef_.numpy()
+    N = model.net_.N.numpy()
+    keep = N[:, -1] == 0 if getattr(model, "_trend", None) is not None else np.ones(K, dtype=bool)
+    return np.sin(P[:, keep]) @ c[1:K + 1][keep] + np.cos(P[:, keep]) @ c[K + 1:2 * K + 1][keep]
+
+
+def level_estimate(model, t, t_ref):
+    """The fitted level at t defined alike for every smoother: the forecast less the cycles, plus
+    their mean over t_ref (with a smoother: its level + c0 + that mean; with smoother='twist':
+    a + b t + the trend clock + that mean). With t_ref one cycle of M it is fitted_level."""
+    return model.predict(t) - seasonal_part(model, t) + float(np.mean(seasonal_part(model, t_ref)))
+
+
 def one(task):
     cell, rep, method = task
     from twist.level import smooth
