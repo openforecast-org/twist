@@ -17,7 +17,8 @@ Usage:  nice -n 19 .venv/bin/python verification/global_sim.py run WORKERS [SCEN
         nice -n 19 .venv/bin/python verification/global_sim.py confirm-twist WORKERS --master-seed S
 confirm-twist: TwistGlobal with smoother='twist' (trend clock) against the default 'theta' on the
 same cells, new series (rng seeded [S, scenario, K, n, rep] instead of [scenario, K, n, rep]); in
-scenario 6 also both with transform="log" (reported apart). No TwistTS fits. Parts to
+scenario 6 also both with transform="log" (reported apart). No TwistTS fits. At n = 48, where
+harmonics="auto" raises, one harmonic per clock (twist_harmonics). Parts to
 global_twist_parts/, the RMSSE per series to global_twist.md, the regret of the two arms
 (verification/regret.py; loss RMSSE as in global_rmsse.py) to $CLAIMSET_RESULTS.
 Under `claimset lab run` (CLAIMSET_RUN_DIR set) the parts, results and plots go to that fresh
@@ -104,13 +105,13 @@ def part_file(scenario, K, n, rep):
     return os.path.join(PARTS, f"s{scenario}_K{K}_n{n}_r{rep}.json")
 
 
-def fit_global(series, transform, smoother="theta"):
+def fit_global(series, transform, smoother="theta", harmonics="auto"):
     """Fit and forecast of TwistGlobal on all series; wall seconds of both."""
     t = np.concatenate([s["t"] for s in series])
     y = np.concatenate([s["y"] for s in series])
     lab = np.repeat(np.arange(len(series)), [len(s["t"]) for s in series])
     tic = time.perf_counter()
-    m = TwistGlobal(periods=[M], transform=transform, smoother=smoother).fit(t, y, lab)
+    m = TwistGlobal(periods=[M], transform=transform, smoother=smoother, harmonics=harmonics).fit(t, y, lab)
     fc = [m.predict(s["th"], np.full(H, i)) for i, s in enumerate(series)]
     sec = time.perf_counter() - tic
     lam = m.diagnostics_["lambda"]
@@ -284,6 +285,15 @@ def twist_part(scenario, K, n, rep):
     return os.path.join(TWIST_PARTS, f"s{scenario}_K{K}_n{n}_r{rep}.json")
 
 
+def twist_harmonics(n, smoother):
+    """harmonics of confirm-twist: 'auto', except where 'auto' raises (n - 3 M < 3: no series has
+    more than three cycles, n = 48), one harmonic per clock, the rule of PL5 (level_trends.py):
+    theta 1, twist [1, 1] (the cycle and the trend clock)."""
+    if n - 3 * M >= 3:
+        return "auto"
+    return [1, 1] if smoother == "twist" else 1
+
+
 def task_twist(spec):
     """confirm-twist: one replication of one cell, both arms (and their log forms in scenario 6)."""
     from global_rmsse import rmsse
@@ -297,7 +307,7 @@ def task_twist(spec):
         for arm in ARMS:
             for transform in ([None, "log"] if scenario == 6 else [None]):
                 name = arm + (" log" if transform else "")
-                fcs[name], sec, sel = fit_global(series, transform, arm)
+                fcs[name], sec, sel = fit_global(series, transform, arm, twist_harmonics(n, arm))
                 out["set"][name] = {"seconds": sec, **sel}
     for i, s in enumerate(series):
         out["series"].append({"series": i, **{f"rmsse {name}": float(rmsse(s["t"], s["y"], s["th"], s["yh"], fc[i]))

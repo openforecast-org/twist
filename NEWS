@@ -1,3 +1,9 @@
+twist v0.29.3 (Release date: unreleased)
+=======
+
+Changes:
+* `verification/global_sim.py confirm-twist`: where `harmonics="auto"` raises (n = 48, two cycles of 24), one harmonic per clock, the rule of `level_trends.py confirm-twist` (PL5): `harmonics=1` for "theta", `harmonics=[1, 1]` (the cycle and the trend clock) for "twist"; "auto" elsewhere (n = 240). RN17 failed at the first n = 48 replication without it. No change to the package.
+
 twist v0.29.2 (Release date: unreleased)
 =======
 
