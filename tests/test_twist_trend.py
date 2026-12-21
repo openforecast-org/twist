@@ -87,6 +87,25 @@ def test_errors():
         TwistTS(periods=(24,), harmonics=[1, 1], cross_terms=[{0: 1, 1: 1}], smoother="twist")
 
 
+def test_too_few_cycles_names_the_trend_clock():
+    """With three or fewer cycles 'auto' raises; the suggested list has the trend clock's entry
+    too (a list of one entry leaves the trend clock 'auto', which raises again)."""
+    t, _, y = series(48)
+    t, y = t[:48], y[:48]
+    with pytest.raises(ValueError, match=r"harmonics=\[3, K\] for periods \(24\) and the trend clock, "
+                                         r"K from 0 to K_max = 2"):
+        TwistTS(periods=(24,), smoother="twist").fit(t, y)
+    with pytest.raises(ValueError, match=r"harmonics=\[3, K\]"):
+        TwistTS(periods=(24,), harmonics=[3], smoother="twist").fit(t, y)
+    with pytest.raises(ValueError, match=r"harmonics=\[2, K\] .* K_max = 2"):
+        TwistTS(periods=(24,), harmonics=[2, "auto"], smoother="twist").fit(t, y)
+    with pytest.raises(ValueError, match=r"harmonics=\[3, 1\] for periods \(24\) and the trend clock\."):
+        TwistTS(periods=(24,), harmonics=["auto", 1], smoother="twist").fit(t, y)
+    with pytest.raises(ValueError, match=r"harmonics=\[3\] for periods \(24\)\."):
+        TwistTS(periods=(24,), smoother="theta").fit(t, y)
+    TwistTS(periods=(24,), harmonics=[3, 1], smoother="twist", n_restarts=2, n_steps=100).fit(t, y)
+
+
 def test_global_twist():
     rng = np.random.default_rng(5)
     T, Y, S = [], [], []

@@ -1,3 +1,12 @@
+twist v0.29.2 (Release date: unreleased)
+=======
+
+Bug fixes:
+* `harmonics="auto"` with three or fewer cycles in the sample: with `smoother="twist"` the error message suggested `harmonics=[3]`, which leaves the trend clock "auto" and raises again; it now suggests `harmonics=[3, K]` with K from 0 to K_max of the sample (or the trend entry given), and keeps the harmonics of clocks that are not searched. No result changes.
+
+Changes:
+* New diagnosis, simulated data only: `verification/trend_clock_diagnosis.py` and `verification/results/trend_clock_diagnosis.md`, why `smoother="twist"` loses to "theta" in RN15. Not a bug: the trend harmonics are extrapolated from half a cycle of the trend clock with d free and a negligible ridge (forecast sd of the mean from noise alone at n = 48: 0.48 noise sds for a + b t, 2.7 with one trend harmonic, 47 with two); without trend harmonics the maximum regret at n = 48 falls from 7.61 to 1.28. No change to the model.
+
 twist v0.29.1 (Release date: unreleased)
 =======
 

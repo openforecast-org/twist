@@ -84,14 +84,24 @@ def check_searchable(model, t):
     span = t.max() + step - t.min()
     short = [m for m in searched_periods(model) if span - 3 * m < 3 * step]
     if short:
-        given = model.harmonics if isinstance(model.harmonics, (list, tuple)) else ["auto"] * len(model.periods)
-        fix = ", ".join("3" if m in short else repr(h) for m, h in zip(model.periods, given))
+        C = len(model.periods)
+        given = list(model.harmonics) if isinstance(model.harmonics, (list, tuple)) else [model.harmonics] * C
+        given += ["auto"] * (len(model.searched) - len(given))   # the trend clock left out: "auto"
+        fix = ["3" if m in short and s else repr(h) for m, h, s in zip(model.periods, given, model.searched)]
+        trend = ""
+        if len(model.searched) > C:                              # smoother="twist": the trend clock too
+            if model.searched[C]:
+                fix.append("K")
+                trend = f", K from 0 to K_max = {trend_clock(t, model.periods)[2]} trend harmonics"
+            else:
+                fix.append(repr(given[C]))
+            trend = " and the trend clock" + trend
         raise ValueError(
             "harmonics='auto' needs more than three cycles of every searched period in the sample "
             "(3 cycles plus 3 sampling steps, to place its rolling origins); "
             + "; ".join(f"period {m:g} repeats {span / m:.2f} times in the sample" for m in short)
             + ". So few cycles cannot be told apart from the level: give their harmonics as numbers, "
-            f"for example harmonics=[{fix}] for periods ({', '.join(f'{m:g}' for m in model.periods)}).")
+            f"for example harmonics=[{', '.join(fix)}] for periods ({', '.join(f'{m:g}' for m in model.periods)}){trend}.")
 
 
 def _positions(t, m):
