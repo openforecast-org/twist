@@ -106,25 +106,135 @@ def test_too_few_cycles_names_the_trend_clock():
     TwistTS(periods=(24,), harmonics=[3, 1], smoother="twist", n_restarts=2, n_steps=100).fit(t, y)
 
 
-def test_global_twist():
-    rng = np.random.default_rng(5)
+def global_panel(lengths, seed=5, common=True, horizon=48):
+    """Hourly series ending together at the panel's end (the longest length); trends a line
+    and a slow wave, the same curve for all when common, the daily cycle with a shift each."""
+    rng = np.random.default_rng(seed)
+    N = max(lengths)
     T, Y, S = [], [], []
-    for i in range(3):
-        n = 24 * (25 + 5 * i)
-        t = np.arange(n + 48, dtype=float) + 7 * i
-        tr = 20 + 3 * i + (0.003 + 0.002 * i) * (t - t[0]) + (1 + 0.3 * i) * np.sin(2 * np.pi * (t - t[0]) / (1.4 * n) + i)
+    for i, n in enumerate(lengths):
+        t = np.arange(N - n, N + horizon, dtype=float)
+        phase = 0.0 if common else i
+        tr = 20 + 3 * i + 0.003 * t + 1.2 * np.sin(2 * np.pi * t / (1.4 * N) + phase)
         T.append(t)
         Y.append(tr + (1 + 0.2 * i) * np.sin(2 * np.pi * (t + 2 * i) / 24) + 0.2 * rng.standard_normal(len(t)))
         S.append(np.full(len(t), i))
-    fit = [np.concatenate([v[:-48] for v in w]) for w in (T, Y, S)]
+    return T, Y, S, [np.concatenate([v[:-horizon] for v in w]) for w in (T, Y, S)]
+
+
+def test_global_twist():
+    T, Y, S, fit = global_panel([24 * 25, 24 * 30, 24 * 35])
     model = TwistGlobal(periods=(24,), smoother="twist").fit(*fit)
-    assert [lv["M"] for lv in model.level_] == [2.0 * 24 * (25 + 5 * i) for i in range(3)]
-    assert [lv["start"] for lv in model.level_] == [0.0, 7.0, 14.0]
-    assert model.own_.shape == (3, model.r_) and model.slope_.shape == (3,)
+    N = 24 * 35
+    assert all(lv["M"] == 2.0 * N and lv["start"] == 0.0 and lv["end"] == N - 1 for lv in model.level_)
+    assert [lv["K_max"] for lv in model.level_] == [trend_clock(np.arange(n, dtype=float), (24,))[2]
+                                                     for n in (24 * 25, 24 * 30, 24 * 35)]
+    assert model.own_.shape == (3, 2) and model.slope_.shape == (3,)
+    K = 2 * int(np.sum(model.get_params()["N"][:, -1] != 0))
+    assert model.beta_.shape == (K,) and model.trend_delta_.shape == (3, K) and model.trend_coef_.shape == (3, K)
     for t, y, s in zip(T, Y, S):
         assert np.sqrt(np.mean((model.predict(t[-48:], s[-48:]) - y[-48:]) ** 2)) < 0.35   # noise sd 0.2
-    with pytest.raises(ValueError, match="K_max = 48"):
-        TwistGlobal(periods=(24,), harmonics=[1, 49], smoother="twist").fit(*fit)
+    with pytest.raises(ValueError, match="K_max = 68"):
+        TwistGlobal(periods=(24,), harmonics=[1, 69], smoother="twist").fit(*fit)
+    ends = [np.r_[fit[0][fit[2] != 2], fit[0][fit[2] == 2][:-5]], np.r_[fit[1][fit[2] != 2], fit[1][fit[2] == 2][:-5]],
+            np.r_[fit[2][fit[2] != 2], fit[2][fit[2] == 2][:-5]]]
+    with pytest.raises(NotImplementedError, match="end at the same time"):
+        TwistGlobal(periods=(24,), harmonics=[1, 1], smoother="twist").fit(*ends)
+
+
+def test_frozen_trend_clock():
+    """Forecasts: the trend waves held at their last value, a + b t continued."""
+    n = 24 * 20
+    t, _, y = series(n, seed=4)
+    model = TwistTS(periods=(24,), harmonics=[2, 3], smoother="twist", n_restarts=2).fit(t[:n], y[:n])
+    p, ahead = model.get_params(), t[n:]
+    assert model.level_["end"] == t[n - 1]
+    waves = trend_part(model, ahead) - p["c0"] - p["b"] * (ahead - model.level_["start"])
+    np.testing.assert_allclose(waves, waves[0], rtol=0, atol=1e-12)
+    end = trend_part(model, t[n - 1:n]) - p["c0"] - p["b"] * (t[n - 1] - model.level_["start"])
+    np.testing.assert_allclose(waves, end[0], rtol=0, atol=1e-12)
+    g = model.phases(np.r_[t[n - 1], ahead])[:, p["N"][:, -1] != 0]
+    assert np.all(g == g[0])                                       # the trend phases stop
+
+
+def test_trend_warp_is_fixed():
+    n = 24 * 20
+    t, _, y = series(n, seed=4)
+    model = TwistTS(periods=(24,), harmonics=[2, 3], smoother="twist", n_restarts=2, lambda_exponent=0.0).fit(t[:n], y[:n])
+    assert model.level_["d"] == 1.0 and len(model.get_params()["d"]) == 1
+    assert model.net_.delta.numel() == 1                          # no trained exponent for the trend clock
+    T, Y, S, fit = global_panel([24 * 25, 24 * 30])
+    gl = TwistGlobal(periods=(24,), harmonics=[1, 2], smoother="twist").fit(*fit)
+    assert [p.numel() for p in gl.net_.exponent_params()] == [1]
+    assert all(lv["d"] == 1.0 for lv in gl.level_)
+
+
+def test_half_slope():
+    """trend_slope='half': the same fit, forecasts with half the slope past the end."""
+    n = 24 * 20
+    t, _, y = series(n, seed=4)
+    kw = dict(periods=(24,), harmonics=[2, 3], smoother="twist", n_restarts=2)
+    full = TwistTS(trend_slope="full", **kw).fit(t[:n], y[:n])
+    half = TwistTS(trend_slope="half", **kw).fit(t[:n], y[:n])
+    np.testing.assert_allclose(half.predict(t[:n]), full.predict(t[:n]), rtol=0, atol=1e-10)
+    np.testing.assert_allclose(half.predict(t[n:]) - full.predict(t[n:]),
+                               -0.5 * full.get_params()["b"] * (t[n:] - t[n - 1]), rtol=0, atol=1e-8)
+    T, Y, S, fit = global_panel([24 * 25, 24 * 30])
+    kw = dict(periods=(24,), harmonics=[1, 2], smoother="twist")
+    gf = TwistGlobal(trend_slope="full", **kw).fit(*fit)
+    gh = TwistGlobal(trend_slope="half", **kw).fit(*fit)
+    for i, (t, s) in enumerate(zip(T, S)):
+        np.testing.assert_allclose(gh.predict(t[:-48], s[:-48]), gf.predict(t[:-48], s[:-48]), rtol=0, atol=1e-10)
+        np.testing.assert_allclose(gh.predict(t[-48:], s[-48:]) - gf.predict(t[-48:], s[-48:]),
+                                   -0.5 * gf.scale_[i] * gf.slope_[i] * (t[-48:] - t[-49]), rtol=0, atol=1e-8)
+    with pytest.raises(ValueError, match="trend_slope"):
+        TwistTS(smoother="twist", trend_slope="third")
+    with pytest.raises(ValueError, match="trend_slope"):
+        TwistGlobal(smoother="twist", trend_slope=0.5)
+
+
+def test_per_series_cap():
+    """A very short series neither limits the trend harmonics of the panel nor gets deviations
+    above its own K_max."""
+    long = [24 * 30, 24 * 35, 24 * 40]
+    _, _, _, fit = global_panel(long)
+    alone = TwistGlobal(periods=(24,), smoother="twist").fit(*fit)
+    _, _, _, fit = global_panel(long + [30])                   # 30 hours: K_max_i = 0, too short to search
+    both = TwistGlobal(periods=(24,), smoother="twist").fit(*fit)
+    assert both.level_[-1]["K_max"] == 0
+    assert both.get_params()["N"][:, -1].tolist() == alone.get_params()["N"][:, -1].tolist()
+    assert np.any(both.get_params()["N"][:, -1] != 0)
+    assert np.all(both.trend_delta_[-1] == 0)                      # the short series follows beta
+    sep = TwistGlobal(periods=(24,), harmonics=[1, 3], smoother="twist", trend_pooling=False).fit(*fit)
+    assert sep.r_ == 8 and np.all(sep.trend_coef_[-1] == 0) and np.all(sep.trend_coef_[2] != 0)
+    # the band of the series of 30 days (M_i = 1440 of M = 1920): k M_i / M >= 1 leaves k = 1 out
+    assert sep.trend_coef_[0][[0, 3]].tolist() == [0.0, 0.0] and np.all(sep.trend_coef_[0][[1, 2, 4, 5]] != 0)
+
+
+def _pooling_rmse(lengths, common):
+    """Forecast RMSE (48 hours) of every series, pooled and separate trends, seeds 5 to 7."""
+    out = {True: [], False: []}
+    for seed in (5, 6, 7):
+        T, Y, S, fit = global_panel(lengths, seed=seed, common=common)
+        for pool in (True, False):
+            m = TwistGlobal(periods=(24,), harmonics=[2, 2], smoother="twist", trend_pooling=pool).fit(*fit)
+            out[pool].append([np.sqrt(np.mean((m.predict(t[-48:], s[-48:]) - y[-48:]) ** 2)) for t, y, s in zip(T, Y, S)])
+    return {k: np.mean(v, axis=0) for k, v in out.items()}
+
+
+@pytest.mark.xfail(strict=False, reason="not supported by the simulations: pooling helps the short series in 2 "
+                   "of these 3 panels and 7 of 10 in verification/results/trend_pooling.md, but its mean "
+                   "RMSE is higher (0.246 vs 0.225 here)")
+def test_pooling_helps_a_short_series_with_a_common_trend():
+    rmse = _pooling_rmse([24 * 40] * 3 + [24 * 8], common=True)
+    assert rmse[True][-1] < rmse[False][-1]
+
+
+def test_pooling_does_not_hurt_unrelated_long_series():
+    """Unrelated trends (phases differ): pooled within 5 % of separate trends on average
+    (0.215 vs 0.218 at 0.30.0)."""
+    rmse = _pooling_rmse([24 * 40] * 3, common=False)
+    assert rmse[True].mean() < 1.05 * rmse[False].mean()
 
 
 def test_other_smoothers_unchanged():

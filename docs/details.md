@@ -211,37 +211,70 @@ dropped. For series i,
 The decisions where the design was silent are in `verification/global_plan.md`
 ("Implementation decisions").
 
-**Trend clock** (`smoother="twist"`, 0.29.0). As in `TwistTS`, with what is per series kept per
-series:
+**Trend clock** (`smoother="twist"`; 0.30.0, a calendar clock with partial pooling). As in
+`TwistTS` (frozen, not warped, `trend_slope`), with the trend clock on the panel's calendar:
 
-    y_i(t) = s_i * (P_i(t) beta_i + W_i(t) (b + delta_i)),
-    P_i = [1, u_i, sin and cos of k 2 pi u_i ** d_i, k = 1..K], u_i = (t - start_i) / M_i.
+    y_i(t) = s_i * (a_i + b_i u(t) + P(t) (beta + gamma_i) + W_i(t) (b + delta_i)),
+    u(t) = (t - start) / M,  P = [sin and cos of 2 pi k min(u(t), u_end), k in the trend terms].
 
-* No level (`l_i = 0`). `a_i`, `b_i` and the trend coefficients are the series' own block
-  `beta_i` of the head (`own_`; `c0_` is `a_i`, `slope_` is `b_i` per unit of t): trends are not
-  shared. They join `c0_i` in the per-series blocks of the closed-form solve (the Schur
-  complement for b is unchanged in form), `a_i` and `b_i` unpenalised, the trend waves under the
-  ridge `ridge * n_i`, as in the head of `TwistTS`. The shared `b + delta_i` acts on the
-  seasonal terms only; GCV for lambda and the edf count the trend columns in the series' blocks.
-* `M_i = 2 n_i` and `start_i` from every series' own times, so a series that starts late or is
-  short has its own clock.
-* Warp `d_i` per series, not shared. The trend coefficients are per series, so a shared d would
-  tie otherwise independent trends together, pulled by the series with the strongest trend; it
-  adds one parameter per series, next to the shifts per series that are already trained.
-  Seasonal warps stay shared. The power warp, also with `warp="tan"` (as in `TwistTS`).
-* K is shared in number (the terms are shared), so it is limited by the shortest series:
-  `K <= min_i K_max_i`. In the pooled search a trend harmonic is a candidate only while every
-  origin sample of every series taking part resolves it; series too short for the search take no
-  part, so afterwards trend harmonics above `min_i K_max_i` over all series are dropped. A
-  number above it is a ValueError.
-* Scale `s_i`: the standard deviation of `y_i` less its least-squares line in t (the analogue
-  of `y_i` less its smoothed level; the line is then refitted inside the head). It only weighs
-  the series against one another and sets the units of the ridge.
-* `transform="log"`: the model is fitted to log y as before, so the trend is multiplicative and
-  the forecasts are exp of the continued trend (no bias correction).
+* **Calendar.** `start` is the panel's first time, `M = 2 n` with n the panel's span, `u_end`
+  the panel's last time: one clock for all series, frozen there. Every series must end at the
+  panel's end (NotImplementedError otherwise, for now: with different ends a series' trend
+  would be frozen at a time it has not reached, or forecast from a later origin than its own).
+  Series may start later. No level (`l_i = 0`).
+* `a_i`, `b_i` (`own_`; `c0_` is `a_i`, `slope_` is `b_i` per unit of t) are per series and
+  unpenalised: they form the per-series block of the closed-form head with the seasonal
+  deviations.
+* **Partial pooling** (`trend_pooling=True`, default). The trend waves are shared columns, as
+  the seasonal ones: `beta` (`beta_`) is common and, as `b`, in the units of the standardised
+  series (so scaled by `s_i`); `gamma_i` (`trend_delta_`) is the series' deviation, under the
+  penalty `lambda_T |gamma_i|^2`; `trend_coef_` = `beta + gamma_i`. This is the varying-
+  coefficient model of Gelman & Hill (2007, *Data Analysis Using Regression and
+  Multilevel/Hierarchical Models*, ch. 12): `lambda_T` = infinity is complete pooling (one
+  trend shape), 0 no pooling, and in between a short series is pulled to `beta` more than a
+  long one, since its own data say less. The same closed-form solve (Schur complement for
+  `(beta, b)`), the same GCV as `lambda`.
+* **A lambda of its own for the trend.** `lambda_trend_` is chosen separately from the seasonal
+  `lambda_`: in a multilevel model every batch of varying coefficients has its own variance
+  (Gelman & Hill 2007, ch. 12), and seasonal shapes and trends need not be shared to the same
+  degree; with one lambda, unrelated trends would pull the seasonal pooling down with them, or
+  a common seasonal shape force a common trend. GCV, coordinatewise on the same grid: first one
+  lambda for both (as before), then `lambda_trend_` given `lambda_`, then `lambda_` given
+  `lambda_trend_` (63 evaluations instead of 441 for the full grid; `diagnostics_["gcv"]`,
+  `["gcv_trend"]`, `["gcv_seasonal"]`, `["lambda_trend"]`). The rounds of shifts and training
+  are run again at the chosen pair.
+* **K.** The trend terms are shared; their harmonics are at most the panel's `K_max` (the
+  Rayleigh limit of the panel's span; a number above it is a ValueError, "auto" drops them).
+* **Per-series band.** Series i estimates its deviation (or, without pooling, its trend
+  coefficient) for calendar harmonic k only if `1 <= k M_i / M <= K_max_i`, M_i = 2 n_i and
+  `K_max_i` from its own span: the band of frequencies its own trend clock in `TwistTS` would
+  have, from half a cycle over its span to its Rayleigh limit. Outside the band the
+  coefficient is 0 (the series follows `beta`). A series spanning the panel has the band
+  1..K_max. The lower end matters: with the clock frozen, a trend wave that covers less than
+  half a cycle of a series is nearly collinear with its line, and an unpenalised deviation there
+  cancels against `b_i` in the sample and leaves `b_i` wrong in the forecasts. Capping by the
+  index alone (`k <= K_max_i`) did that: on the "common" panels below (`lambda_trend_` chosen 0
+  in two of ten), the short series' mean RMSE was 17.4, with 56 and 115 in those two.
+  `level_[i]["K_max"]` is `K_max_i`, `["K_max_panel"]` the panel's.
+* **No pooling** (`trend_pooling=False`): the trend coefficients are the series' own block (the
+  ridge `ridge * n_i`, as in `TwistTS`), within the same band; no `beta`, no `lambda_trend_`.
+* **Search** (`harmonics="auto"`): as before, with every series' rolling origins on its own
+  clock (M_i, frozen at the origin); a trend harmonic is a candidate when any series offers it
+  and is added only to the paths whose sample resolves it (`k <= K_max` of the path), so a short
+  series does not limit the others; trend harmonics above the panel's `K_max` are dropped.
+* Scale `s_i`: the standard deviation of `y_i` less its least-squares line in t. It sets the
+  units of `beta` for the series, which is a weak proxy of a trend's amplitude: a series whose
+  trend is larger or smaller relative to its seasonal-and-noise sd gets `beta` at the wrong
+  size, which its deviation corrects only within its band.
+* `transform="log"`: the model is fitted to log y, so the trend is multiplicative.
 * `"rw"` and `"twist"` are alternative values of `smoother`; they are not combined.
-* The series are aligned for the starts by least squares on `[1, t, sin, cos]` (t added so that
-  the trend does not tilt the first harmonics).
+* The series are aligned for the starts by least squares on `[1, t, sin, cos]`.
+* **Simulations** (`verification/trend_pooling.py`, results in
+  `verification/results/trend_pooling.md`; 10 panels each, default settings): with a common
+  trend, the short series (8 of 40 days) had a lower forecast RMSE pooled in 7 of 10 panels,
+  but a higher mean (0.443 against 0.417 separate; 0.94 and 0.72 against 0.37 and 0.35 in two
+  panels where `lambda_trend_` was small and `beta` took the short series' own fit); with
+  unrelated trends the long series were not hurt (mean RMSE 0.364 pooled, 0.362 separate).
 
 ## Both models
 
@@ -283,17 +316,29 @@ series:
     before the network and there is no REML.
   * The trend clock has period `M = 2 n`, n the length of the sample in time units
     (`t_max - t_min + step`, step the median step), and starts at `t_min`; its shift is fixed,
-    not trained. Its position `u = (t - start) / M` is not wrapped: it covers [0, 1/2) over the
-    sample and reaches 1 only at a horizon of n, so the clock never wraps over the sample and
-    any shorter horizon. In the search of `harmonics="auto"` every training sample (one per
-    rolling origin) has its own n, start and M.
-  * Warp: `u ** d`, d trained with the other shapes (and under `lambda_exponent` as they are).
-    With `warp="tan"` the seasonal clocks get the tan warp and the trend clock keeps the power
-    warp: the tan warp exists to remove the kink of `u ** d` at the cycle boundary, which the
-    trend clock never crosses, and it is symmetric about `u = 1/2`, which here is the end of the
-    sample, so it would shape the forecasts by where the sample happens to end. `u ** d` is
-    monotone from `u = 0` at the start, and its d only redistributes the trend's resolution
-    over the sample. Before `start` the clock stays at 0.
+    not trained. Its position `u = (min(t, end) - start) / M` is not wrapped: it covers [0, 1/2)
+    over the sample. **Frozen** (0.30.0): the clock stops at `end`, the last training time, so
+    the trend waves are held at their last value in the forecasts, and only `a + b t`
+    extrapolates. In the search of `harmonics="auto"` every training sample (one per rolling
+    origin) has its own n, start, M and end (the clock is frozen at that origin's last training
+    time). Before `start` the clock stays at 0.
+  * **No warp** (0.30.0): the trend clock is `u` itself (d = 1), for every `warp`; it has no
+    trained exponent (`level_["d"]` is 1). Before 0.30.0 d was trained with the other shapes;
+    the diagnosis (`verification/results/trend_clock_diagnosis.md`) found d free and in effect
+    unregularised (0.01 to 4.7 at n = 48), with d far from 1 turning the trend waves into high
+    powers of u fitted by cancelling coefficients of size 120, which failed out of the sample.
+    A trained warp for the trend clock (for example under a prior on log d) may be revisited.
+  * **Why frozen.** Over the sample the trend waves cover half a cycle of their first harmonic,
+    so continuing them is polynomial extrapolation: from the noise alone, the forecast sd of the
+    fitted mean at n = 48 (m = 24, h = 1..24) is 0.48 noise sds for a line, 2.7 with one trend
+    harmonic and 47 with two (the diagnosis). Holding the waves at their last value leaves the
+    waves to describe the trend in the sample and the line to carry it forward, as a local
+    level carries a smoother's last value.
+  * **Slope of the forecasts** (`trend_slope`, 0.30.0): `"full"` (default) or `"half"`; the
+    forecasts are the fitted trend at `end` plus `f b (t - end)`, f = 1 or 1/2. Half the slope
+    is the theta method's choice (Hyndman & Billah 2003, *IJF* 19(2), the theta line's drift is
+    half the slope of the regression line). It changes the forecasts only (and those of the
+    origins of the search, which choose the harmonics); the fit is the same.
   * Harmonics `k = 1..K` of the trend clock enter the head as sine-cosine pairs (ridge as the
     other waves). The trend clock is the last clock: `N` has one more column, and the list form
     of `harmonics` may have one more entry for it (a number K, 0 for none, a list of
@@ -311,15 +356,17 @@ series:
     never offers more than the K_max of the sample it runs on; a number above the K_max of
     the whole sample is a ValueError. Two years of hourly data with an annual cycle give
     K_max = 2; with a weekly cycle as the longest, 206.
-  * Forecasts: `a + b t` and the trend clock continued along its own time, plus the cycles.
-    `level_` holds `start`, `M`, `K_max` and the fitted `d`; `get_params()["b"]` is the slope
-    per unit of t and `"c0"` the value of `a + b t` at `start`.
+  * Forecasts: `a + b end + f b (t - end)`, the trend waves at their value at `end`, plus the
+    cycles. `level_` holds `start`, `M`, `K_max`, `end` and `d` (1); `get_params()["b"]` is the
+    slope per unit of t and `"c0"` the value of `a + b t` at `start`. `refit_head` keeps the
+    clock of the fit (times after `end` are forecasts there too).
   * Features (`X`) are not available with it (ValueError): the trend clock would have to be
     refitted against them by the backfitting of the features, which is not designed.
   * On a simulated hourly series of 30 days (a line plus two slow waves, a daily cycle with two
-    harmonics, noise sd 0.2; `tests/test_twist_trend.py`) the default fit chose the trend
-    harmonics 1 and 3 (K_max = 58) and recovered the trend with an RMSE of 0.015 in the sample; the
-    48-hour forecast RMSE was 0.18.
+    harmonics, noise sd 0.2; `tests/test_twist_trend.py`) the default fit (0.30.0) chose the
+    trend harmonics 1, 3, 4, 5, 6, 8, 9, 10 and 12 (K_max = 58), recovered the trend with an
+    RMSE of 0.032 in the sample, and its 48-hour forecast RMSE was 0.19 (0.29.x, trained warp,
+    not frozen: harmonics 1 and 3, 0.015 and 0.18).
 * **Whittaker level** (`smoother="whittaker"`, `twist/level.py`). The local level model
   `y_i = l(t_i) + e_i`, `e ~ N(0, s2)`, `l_j - l_{j-1} ~ N(0, s2 g_j / lambda)` over the sorted
   distinct times `tau_1 < ... < tau_n`, the gaps `g_j = (tau_j - tau_{j-1}) / step` in usual steps

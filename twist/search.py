@@ -14,7 +14,9 @@ and never change. Cross terms are searched among the searched clocks only.
 
 With smoother="twist" the trend clock (trend_clock) is one more clock, the last: its harmonics
 are searched as those of the other clocks (from none, up to the Rayleigh limit K_max of every
-sample), never in cross terms; a + b t are in every head, unpenalised."""
+sample), never in cross terms; a + b t are in every head, unpenalised. The trend clock is not
+warped (d = 1) and is frozen at the last time of every sample, so its forecasts hold the trend
+waves at their last value and continue a + b t (b times the slope factor of trend_slope)."""
 
 import itertools
 import math
@@ -41,6 +43,25 @@ def trend_clock(t, periods):
     step = float(np.median(np.diff(u))) if len(u) > 1 else 1.0
     n = float(u[-1] - u[0] + step)
     return float(u[0]), 2.0 * n, max(0, int(math.floor(2.0 * n / max(periods) - 2.0 + 1e-9)))
+
+
+SLOPES = {"full": 1.0, "half": 0.5}     # trend_slope of smoother='twist': the factor of b in forecasts
+
+
+def slope_factor(trend_slope):
+    """The factor of the slope b in the forecasts of smoother='twist' (theta-style 'half':
+    Hyndman & Billah 2003, IJF 19(2)); ValueError for other values."""
+    if trend_slope not in SLOPES:
+        raise ValueError(f"trend_slope must be one of {sorted(SLOPES)}; got {trend_slope!r}")
+    return SLOPES[trend_slope]
+
+
+def linear_time(t, trend, factor=1.0):
+    """The column of b (smoother='twist'): (t - start) / M up to the end of the training sample,
+    then factor * (t - end) / M more (the slope of the forecasts is factor * b)."""
+    t = np.asarray(t, dtype=float)
+    end = trend["end"]
+    return (np.minimum(t, end) - trend["start"] + factor * np.maximum(t - end, 0.0)) / trend["M"]
 
 
 def searched_periods(model):
@@ -112,12 +133,12 @@ def _positions(t, m):
 
 def _clocks(theta, u, warp):
     """Warped positions for theta = (shifts as shares of the periods, logs of the shapes). With
-    the trend clock of smoother="twist" (u has one column more than there are shifts) theta ends
-    with the log of its exponent: its position is neither shifted nor wrapped, its warp is the
-    power whatever warp is (see TwistTS)."""
+    the trend clock of smoother="twist" (u has two columns more than there are shifts: the
+    frozen position on the trend clock, then the time of b) the trend clock is the column after
+    the cycles: neither shifted, wrapped nor warped (d = 1, see TwistTS)."""
     C = len(theta) // 2
     if u.shape[1] > C:
-        return np.hstack([_clocks(theta[:2 * C], u[:, :C], warp), np.maximum(u[:, C:], 0.0) ** np.exp(theta[2 * C])])
+        return np.hstack([_clocks(theta, u[:, :C], warp), np.maximum(u[:, C:C + 1], 0.0)])
     phi, log_shape = np.split(theta, 2)
     shape = np.exp(log_shape)
     u = np.remainder(u + phi, 1.0)
@@ -167,6 +188,7 @@ class Path:
         self.trend = int(model._method == "twist")          # 1: one more clock
         if self.trend:
             self.start, self.M, self.kmax = trend_clock(t, model.periods)
+            self.stop, self.factor = float(np.max(t)), slope_factor(getattr(model, "trend_slope", "full"))
             u = self.positions(t)
         if self.diff:
             now, before = neighbours(t)
@@ -179,22 +201,28 @@ class Path:
         self.y = self.means(y)
         self.warp, self.ridge = model.warp, model.ridge
         self.step = float(np.median(np.diff(np.unique(t))))
-        self.straight = np.zeros(2 * self.C + self.trend)
+        self.straight = np.zeros(2 * self.C)
         self.trained = model.fix_exponents is not True
         self.terms, self.searched = initial_terms(model), model.searched
         if theta is None:
             rng = np.random.default_rng(model.seed)
             q = np.column_stack([np.arange(STARTS)] + [rng.permutation(STARTS) for _ in self.m[1:]])
             shape = math.log(0.5) if self.warp == "tan" else 0.0
-            theta = [np.r_[(r + 0.5) / STARTS, np.full(self.C, shape), np.zeros(self.trend)] for r in q]
+            theta = [np.r_[(r + 0.5) / STARTS, np.full(self.C, shape)] for r in q]
         else:
             theta = [theta]
         self.train(theta)
 
     def positions(self, t):
-        """Positions in the cycles, and on the trend clock (not wrapped) with smoother="twist"."""
+        """Positions in the cycles; with smoother="twist" then the position on the trend clock
+        (not wrapped, frozen at the last time of the sample) and the time of b (after the last
+        time: the slope factor of trend_slope, as twist.ts.linear_time)."""
         u = _positions(t, self.m)
-        return np.hstack([u, ((t - self.start) / self.M)[:, None]]) if self.trend else u
+        if not self.trend:
+            return u
+        frozen = (np.minimum(t, self.stop) - self.start) / self.M
+        trend = {"start": self.start, "M": self.M, "end": self.stop}
+        return np.hstack([u, frozen[:, None], linear_time(t, trend, self.factor)[:, None]])
 
     def waves(self, theta, terms, warp=None, u=None):
         """Sines and cosines of the terms at the rows of the sample, or their changes; with
@@ -203,7 +231,7 @@ class Path:
         N, parts = np.array(terms, dtype=float), np.split(u, 2, axis=1) if self.diff else [u]
         X = [_waves(_clocks(theta, v, warp or self.warp), N) for v in parts]
         if self.trend:
-            return np.hstack([X[0], u[:, self.C:]])
+            return np.hstack([X[0], u[:, -1:]])
         return X[0] - X[1] if self.diff else X[0]
 
     def means(self, z):
@@ -219,7 +247,7 @@ class Path:
         if not self.trained:
             self.theta = self.straight
             return
-        wide = np.r_[np.full(self.C, np.inf), np.full(self.C + self.trend, math.log(10.0))]
+        wide = np.r_[np.full(self.C, np.inf), np.full(self.C, math.log(10.0))]
         fits = [least_squares(errors, s, bounds=(-wide, wide), max_nfev=50, ftol=1e-7, xtol=1e-7)
                 for s in starts]
         self.theta = min(fits, key=lambda f: f.cost).x
@@ -341,6 +369,19 @@ def choose_terms(model, t, y, level_of):
     return path, {"mse": record, "kind": kind}
 
 
+def _takes(path, row):
+    """Whether a path takes the term: a trend harmonic of smoother="twist" only up to its K_max."""
+    return not (path.trend and row[-1]) or row[-1] <= path.kmax
+
+
+def _gains(path, rows):
+    """path.gains of the rows it takes, 0 for the others."""
+    gain, mine = np.zeros(len(rows)), [k for k, r in enumerate(rows) if _takes(path, r)]
+    if mine:
+        gain[mine] = path.gains([rows[k] for k in mine])
+    return gain
+
+
 def choose_terms_pooled(model, samples, level_of):
     """harmonics="auto" of TwistGlobal: (terms, record). samples: one (t, y, scale) per series.
 
@@ -350,7 +391,10 @@ def choose_terms_pooled(model, samples, level_of):
     forecast MSE averaged over the series. Each series weighs by 1 / scale^2 (standardised
     series) and by 1 / its number of origins. Series too short for the origins take no part;
     if none is long enough, ValueError (check_searchable on the longest series). The terms
-    returned are those evaluated, in the order they were added (no path on the whole sample)."""
+    returned are those evaluated, in the order they were added (no path on the whole sample).
+    With smoother="twist" a trend harmonic is a candidate if any path offers it, and is added
+    only to the paths whose sample resolves it (k <= their K_max): the per-series cap, so that a
+    short series does not limit the trend harmonics of the others."""
     usable = []
     for t, y, scale in samples:
         ends, step, longest = origins(model, t)
@@ -391,12 +435,16 @@ def choose_terms_pooled(model, samples, level_of):
             for p in paths[1:]:
                 theirs = list(p.candidates())
                 rows = [r for r in rows if r in theirs]
+            if paths[0].trend:          # trend harmonics: offered by any path, taken by those that resolve them
+                trend = [list(r) for p in paths for r in p.candidates() if r[-1]]
+                rows = [r for r in rows if not r[-1]] + [r for k, r in enumerate(trend) if r not in trend[:k]]
             if not rows:
                 break
-            gain = sum(w * p.gains(rows) for w, p in zip(weights, paths))
+            gain = sum(w * _gains(p, rows) for w, p in zip(weights, paths))
             row = rows[int(np.argmax(gain))]
             for p in paths:
-                p.add(row)
+                if _takes(p, row):
+                    p.add(row)
             terms.append(row)
         key = "plain" if plain else "warped"
         record[key], added[key] = mse, terms

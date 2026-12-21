@@ -16,7 +16,7 @@ from .features import EPS, RIDGE, Joint, choose_number
 from .growth import Units
 from .layers import DTYPE, TWO_PI, angles, design
 from .level import extend, fit_level, last_before, neighbours, public_level, resolve_level, smooth, stl_window
-from .search import choose_terms, parse_harmonics, trend_clock
+from .search import choose_terms, linear_time, parse_harmonics, slope_factor, trend_clock
 
 
 def _warp(u, d):
@@ -47,9 +47,9 @@ class SeasonalNet(nn.Module):
     Layer 2: g_k = 2 pi * sum_c N_kc * clock_c, N whole numbers (fixed), no offset
     (the head's sine-cosine pair absorbs the phase).
 
-    trend = (M, start) (smoother="twist"): one more clock, the last, at u = (t - start) / M,
-    neither shifted nor wrapped, with the power warp u ** d whatever warp is; its d is the last
-    entry of exp(delta), N has a column for it."""
+    trend = (M, start, end) (smoother="twist"): one more clock, the last, at
+    u = (min(t, end) - start) / M, neither shifted nor wrapped and not warped (d = 1 whatever
+    warp is), frozen at end (the last training time); N has a column for it, delta does not."""
 
     def __init__(self, periods, multipliers, shift_units="period", warp="power", trend=None):
         super().__init__()
@@ -69,7 +69,7 @@ class SeasonalNet(nn.Module):
         self.has_trend = trend is not None
         if self.has_trend:
             self.register_buffer("trend", torch.tensor([float(v) for v in trend], dtype=DTYPE))
-        self.delta = nn.Parameter(torch.zeros(C + self.has_trend, dtype=DTYPE))
+        self.delta = nn.Parameter(torch.zeros(C, dtype=DTYPE))
 
     def exponents(self):
         return torch.exp(self.delta)
@@ -85,13 +85,13 @@ class SeasonalNet(nn.Module):
     def positions(self, t):
         u = torch.remainder(t[:, None] + self.t0(), self.m) / self.m
         if self.has_trend:
-            u = torch.cat([u, ((t - self.trend[1]) / self.trend[0])[:, None]], dim=1)
+            u = torch.cat([u, ((torch.clamp(t, max=self.trend[2]) - self.trend[1]) / self.trend[0])[:, None]], dim=1)
         return u
 
     def _warped(self, u, d):
         if not self.has_trend:
             return self._warp(u, d)
-        return torch.cat([self._warp(u[:, :-1], d[:-1]), _warp(u[:, -1:], d[-1:])], dim=1)
+        return torch.cat([self._warp(u[:, :-1], d), torch.clamp(u[:, -1:], min=0.0)], dim=1)
 
     def clocks(self, t):
         return self._warped(self.positions(t), self.exponents())
@@ -271,16 +271,20 @@ class TwistTS(_TwistBase):
         * 'twist': no smoother: y = a + b t + trend clock + cycles. a and b are unpenalised
           columns of the head; the trend clock has period M = 2 n (n the length of the sample
           in time units, of each training sample in the search), starts at the first time
-          (not trained), is warped by u ** d (d trained; the power warp even with warp='tan')
-          and enters the head with harmonics 1..K, K at most K_max = 2 n / max(periods) - 2
-          (Rayleigh, twist.search.trend_clock). Forecasts continue a + b t and the trend
-          clock. Not with features X. level_ holds start, M, K_max and d; get_params()["b"]
-          the slope per unit of t, "c0" the value of a + b t at start.
+          (not trained), is not warped (d = 1, whatever warp is) and enters the head with
+          harmonics 1..K, K at most K_max = 2 n / max(periods) - 2 (Rayleigh,
+          twist.search.trend_clock). The clock is frozen at the last training time: forecasts
+          hold the trend waves at their last value and continue a + b t, with the slope times
+          the factor of trend_slope. Not with features X. level_ holds start, M, K_max, end and
+          d (1); get_params()["b"] the slope per unit of t, "c0" the value of a + b t at start.
         * None: no level.
 
         level_["lambda"] is the last lambda of the Whittaker smoothers, level_["slope"] the slope
         (per unit of t) of the forecasts; the internal (method, trend) pair is
         twist.level.SMOOTHERS. See docs/details.md.
+    trend_slope : 'full' (default) or 'half'
+        smoother='twist' only: the forecasts continue the line with b or b / 2 (theta-style,
+        Hyndman & Billah 2003, IJF 19(2)) past the last training time; the fit is the same.
     span : float or None
         Width of the smoother's window in units of the time index. None: from the longest
         period, as the trend window of R's stl(s.window="periodic") for lowess (the next odd
@@ -294,9 +298,11 @@ class TwistTS(_TwistBase):
 
     def __init__(self, periods=(24,), harmonics="auto", cross_terms=(), off_grid=False,
                  shift_units="period", warp="power", screen_steps=200, n_finish=2,
-                 smoother="theta", span=None, **train_kw):
+                 smoother="theta", span=None, trend_slope="full", **train_kw):
         super().__init__(screen_steps=screen_steps, n_finish=n_finish, **train_kw)
         self._method, self.trend = resolve_level(smoother)
+        self.trend_slope = trend_slope
+        slope_factor(trend_slope)
         if span is not None and not span > 0:
             raise ValueError("span must be positive")
         if span is not None and self._method == "whittaker":
@@ -317,7 +323,7 @@ class TwistTS(_TwistBase):
 
     def _trend_tuple(self):
         trend = getattr(self, "_trend", None)
-        return None if trend is None else (trend["M"], trend["start"])
+        return None if trend is None else (trend["M"], trend["start"], trend["end"])
 
     def _build(self, rng, prep, restart=0):
         if getattr(self, "_start", None) is not None:
@@ -346,8 +352,8 @@ class TwistTS(_TwistBase):
         t = np.asarray(t, dtype=float).ravel()
         prep = {"t": torch.tensor(t, dtype=DTYPE), "order": torch.as_tensor(np.argsort(t, kind="stable"))}
         trend = getattr(self, "_trend", None)
-        if trend is not None:          # the column of b: time on the trend clock
-            prep["linear"] = torch.tensor((t - trend["start"]) / trend["M"], dtype=DTYPE)
+        if trend is not None:          # the column of b: time on the trend clock (slope factor after the end)
+            prep["linear"] = torch.tensor(linear_time(t, trend, slope_factor(self.trend_slope)), dtype=DTYPE)
         return prep
 
     # ------------------------------------------------------------ public API
@@ -386,11 +392,11 @@ class TwistTS(_TwistBase):
             raise ValueError(f"{given} harmonics of the trend clock are above its limit K_max = {kmax} "
                              f"(2 n / max(periods) - 2 with n = {M / 2:g}; Rayleigh resolution, see "
                              "twist.search.trend_clock): give at most K_max, or 'auto'")
-        self._trend = {"start": start, "M": M, "K_max": kmax}
+        self._trend = {"start": start, "M": M, "K_max": kmax, "end": float(np.max(t))}
 
     def _trend_level(self):
-        """level_ of smoother='twist': the trend clock (its warp d as fitted)."""
-        return {"method": "twist", **self._trend, "d": float(self.net_.exponents().detach()[-1])}
+        """level_ of smoother='twist': the trend clock (d = 1: it is not warped)."""
+        return {"method": "twist", **self._trend, "d": 1.0}
 
     def _fit_cycles(self, t, y, start):
         if self.auto and start is None:
@@ -508,7 +514,7 @@ class TwistTS(_TwistBase):
                        self._shape_key(self.warp): np.exp(path.theta[C:2 * C]),
                        "c0": 0.0, "a": np.zeros(K), "e": np.zeros(K)}
         if self._trend is not None:
-            self._start["level"] = {"method": "twist", **self._trend, "d": float(np.exp(path.theta[2 * C]))}
+            self._start["level"] = {"method": "twist", **self._trend, "d": 1.0}
         try:                          # the search has trained the warps: only the polish is left
             self.n_restarts, self.n_steps = 1, 0
             self._fit_with_level(t, y)
@@ -592,7 +598,7 @@ class TwistTS(_TwistBase):
         self.trend = None if self.level_ is None else self.level_.get("trend")
         self.smoother = public_level(self._method, self.trend)
         twist = self.level_ is not None and self.level_["method"] == "twist"
-        self._trend = {k: self.level_[k] for k in ("start", "M", "K_max")} if twist else None
+        self._trend = {k: self.level_[k] for k in ("start", "M", "K_max", "end")} if twist else None
 
     def _head_dict(self):
         """c0, a, e; with smoother='twist' also b, the slope of a + b t per unit of t."""
@@ -671,7 +677,7 @@ class TwistTS(_TwistBase):
         return "k" if warp == "tan" else "d"
 
     def _net_from_params(self, params, trend=None):
-        """trend: (M, start) of the trend clock; None: that of params["level"] (smoother='twist')."""
+        """trend: (M, start, end) of the trend clock; None: that of params["level"] (smoother='twist')."""
         N = np.asarray(params["N"])
         warp = params.get("warp", "power")
         if warp != self.warp:
@@ -684,10 +690,8 @@ class TwistTS(_TwistBase):
         level = params.get("level") or {}
         twist = level.get("method") == "twist"
         if trend is None and twist:
-            trend = level["M"], level["start"]
+            trend = level["M"], level["start"], level["end"]
         shape = np.asarray(params[key], dtype=float)
-        if trend is not None:          # the trend clock's d last (1 when not given)
-            shape = np.r_[shape, level.get("d", 1.0) if twist else 1.0]
         net = SeasonalNet([float(m) for m in params["m"]], np.asarray(params["N"]).astype(int).tolist(),
                           self.shift_units, warp, trend)
         net.set_t0(params["t0"])

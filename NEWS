@@ -1,3 +1,15 @@
+twist v0.30.0 (Release date: unreleased)
+=======
+
+Changes (smoother="twist" only; it replaces the behaviour of 0.29.x, there is no flag for the old one):
+* Frozen trend clock (`TwistTS`, `TwistGlobal`): the trend clock stops at the last training time (at every rolling origin of the search, that origin's last training time). Forecasts are the trend waves at their last value plus `a + b t` continued. The diagnosis of 0.29.2 found that continuing the waves is polynomial extrapolation (forecast sd from the noise alone at n = 48: 0.48 noise sds for a line, 2.7 with one trend harmonic, 47 with two). `level_` holds `end`.
+* The trend clock is no longer warped: d = 1, not trained (it was free and in effect unregularised, 0.01 to 4.7, with cancelling coefficients of size 120). `level_["d"]` is 1. A trained warp may be revisited later.
+* New argument `trend_slope` ("full", the default, or "half") of `TwistTS` and `TwistGlobal`: the slope b in the forecasts times 1 or 1/2 (theta-style, Hyndman & Billah 2003, IJF 19(2)); the fit is unchanged, the search's origins forecast with it too.
+* `TwistGlobal(smoother="twist")`: the trend clock is on the panel's calendar (start at the panel's first time, M = 2 x the panel's span, frozen at the panel's end). Every series must end at the panel's end (NotImplementedError otherwise). a_i, b_i per series, unpenalised. New `trend_pooling` (True, default): trend coefficients `beta_ + trend_delta_` (`trend_coef_`), beta shared in the units of the standardised series, the deviations under a lambda of their own, `lambda_trend_`, chosen by GCV coordinatewise with the seasonal `lambda_` (partial pooling, Gelman & Hill 2007, ch. 12); `b_` and `delta_` keep the seasonal terms only. `trend_pooling=False`: per-series trend coefficients (ridge * n_i). The trend harmonics are limited by the panel's K_max (no longer by the shortest series); a series estimates its own trend coefficient for harmonic k only within the band of its own span, 1 <= k M_i / M <= K_max_i, and follows beta outside it. In the pooled search a trend harmonic is added only to the series that resolve it.
+* Simulations (`verification/trend_pooling.py`, `verification/results/trend_pooling.md`, 10 panels each): with a common trend, pooling lowered the short series' forecast RMSE in 7 of 10 panels but raised its mean (0.443 against 0.417; two panels where beta is set by the short series alone); with unrelated trends it did not hurt the long series (0.364 against 0.362). The test that pooling helps the short series is marked xfail for that reason.
+* All other smoothers and defaults are bit-identical (tests/data/default_cases_0.28.0.npz).
+* Internal: `twist.search.linear_time`, `slope_factor`; `twist.panel.head_spec` (per-column lambdas and coefficients fixed at 0 for `solve_heads`, `heads_given_b`, `head_edf`); `GlobalSeasonalNet` has no `trend_delta`; `SeasonalNet(trend=(M, start, end))` has no exponent for the trend clock.
+
 twist v0.29.3 (Release date: unreleased)
 =======
 
