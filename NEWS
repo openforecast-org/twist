@@ -1,3 +1,9 @@
+twist v0.33.1 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `verification/warp.py`: warp="tan" against warp="power" on 34 simulated designs by regret, with the time of the fits and their stability to rounding. The package is unchanged.
+
 twist v0.33.0 (Release date: unreleased)
 =======
 
