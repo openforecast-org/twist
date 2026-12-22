@@ -1,3 +1,14 @@
+twist v0.33.0 (Release date: unreleased)
+=======
+
+Changes (faster fits again; the same model and criteria):
+* The search of harmonics="auto" trains the warps with exact derivatives: variable projection (Golub & Pereyra 1973, SIAM J. Numer. Anal. 10(2)) with the ridge of the head, in place of forward differences (`Path.train`). Not with smoother="rw", which keeps the differences. Tested against central differences for both warps, with and without the trend clock.
+* Smoothers `"theta"` and `"ses"`: on evenly spaced times the start, the drift and the seasonal part at the chosen alpha come from the kept basis and the transfer function of the filter (`_ses_line`), not from a last least squares problem with all columns. Tested against that problem.
+* Forecasts are not those of 0.32.0 digit for digit (the optimiser ends at slightly different points and the search amplifies it). Over 40 simulated daily series the holdout RMSE is 0.994 of that of 0.32.0 (standard error 0.004), the in-sample MSE 1.0005: `verification/results/ses_rounding.md`.
+* The search sorts the rows by time first, so the order of the rows cannot change the chosen terms (it could, by rounding).
+* Exact against difference derivatives from the same starts and terms (24 simulated series, 2,579 and 2,521 starts): with the power warp the objective reached is lower by over 0.1% in 10.0% of starts and higher in 10.4%, with the tan warp in 0.8% and 0.5%. On 48 simulated series with "auto" the RMSE against the true signal is 1.015 (standard error 0.025, no level), 1.030 (0.020, "theta") and 1.000 (0.009, no level, tan warp) of that of 0.32.0.
+* `tests/data/default_cases.npz` replaces `default_cases_0.28.0.npz`: the four cases with harmonics="auto" are those of this version; the five with given harmonics are unchanged since 0.28.0, bit for bit.
+
 twist v0.32.0 (Release date: unreleased)
 =======
 

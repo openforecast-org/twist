@@ -152,10 +152,11 @@ def _waves(clocks, N):
     return np.hstack([np.sin(g), np.cos(g)])
 
 
-def _head(X, y, share, ridge, free=0):
+def _head(X, y, share, ridge, free=0, parts=False):
     """Intercept and coefficients by ridge least squares (as twist.layers.ridge_head), the rows
     weighted by their shares of the observations. The last `free` columns of X are not
-    penalised (the time of smoother="twist")."""
+    penalised (the time of smoother="twist"). parts: also the weighted centred columns Z and
+    the matrix of the normal equations."""
     mean, ym = share @ X, share @ y
     Z = (X - mean) * np.sqrt(share)[:, None]
     if free:
@@ -164,8 +165,24 @@ def _head(X, y, share, ridge, free=0):
     else:
         power = (share @ X ** 2).reshape(2, -1).sum(0)      # 1, or less for differences
         penalty = np.tile(power, 2)
-    c = np.linalg.solve(Z.T @ Z + ridge * np.diag(penalty), Z.T @ ((y - ym) * np.sqrt(share)))
-    return ym - mean @ c, c
+    M = Z.T @ Z + ridge * np.diag(penalty)
+    c = np.linalg.solve(M, Z.T @ ((y - ym) * np.sqrt(share)))
+    return (ym - mean @ c, c, Z, M) if parts else (ym - mean @ c, c)
+
+
+def _clock_slopes(phi, log_shape, u, warp):
+    """Derivatives of _clocks of one clock with respect to its shift (a share of the period) and
+    the log of its shape. At the start of the cycle the slope of u^d is taken as 0 (it is 0 for
+    d > 1 and has no finite value for d < 1)."""
+    d, v = math.exp(log_shape), np.remainder(u + phi, 1.0)
+    if warp == "power":
+        inside = v > 0
+        logs = np.log(v, out=np.zeros_like(v), where=inside)
+        w = np.where(inside, np.exp(d * logs), 0.0)
+        return d * np.divide(w, v, out=np.zeros_like(v), where=inside), d * w * logs
+    c, s = np.cos(math.pi * v), np.sin(math.pi * v)
+    size = s ** 2 + (d * c) ** 2
+    return d / size, -d * c * s / (math.pi * size)
 
 
 class Path:
@@ -258,21 +275,57 @@ class Path:
                 X[:, k], X[:, K + k] = np.sin(g), np.cos(g)
         return X
 
+    def clock_slopes(self, theta):
+        """Derivatives of the warped clocks at the rows: columns shifts, then logs of the shapes."""
+        out = np.empty((len(self.u), 2 * self.C))
+        for c in range(self.C):
+            v, back = self.places[c] if self.places is not None else (self.u[:, c], slice(None))
+            for q, d in zip((c, self.C + c), _clock_slopes(theta[c], theta[self.C + c], v, self.warp)):
+                out[:, q] = d[back]
+        return out
+
     def means(self, z):
         return np.bincount(self.row, weights=z) / self.count
 
     def train(self, starts):
         root = np.sqrt(self.share)
 
+        N, last = np.array(self.terms, dtype=float), {}
+
         def errors(theta):
             X = self.waves(theta, self.terms)
-            c0, c = _head(X, self.y, self.share, self.ridge, int(self.trend))
-            return (self.y - c0 - X @ c) * root
+            c0, c, Z, M = _head(X, self.y, self.share, self.ridge, int(self.trend), parts=True)
+            r = (self.y - c0 - X @ c) * root
+            last.update(theta=theta.copy(), state=(X, c, Z, M, r))
+            return r
+
+        def jacobian(theta):
+            """Exact derivatives of the errors with the head solved for every theta (variable
+            projection, Golub and Pereyra 1973, with the ridge): with r = z - Z c and
+            M c = Z'z, dr = -(dZ c + Z dc), M dc = dZ'r - Z'(dZ c). The penalty does not move:
+            the squares of the sine and cosine of a term sum to 1."""
+            if "theta" not in last or not np.array_equal(theta, last["theta"]):
+                errors(theta)
+            X, c, Z, M, r = last["state"]
+            K = len(N)
+            S, C, slopes = X[:, :K], X[:, K:2 * K], self.clock_slopes(theta)
+            dZc, dZr = np.empty((len(r), 2 * self.C)), np.zeros((len(c), 2 * self.C))
+            for j in range(self.C):
+                on = np.flatnonzero(N[:, j])
+                n = 2 * math.pi * N[on, j]
+                along = C[:, on] @ (n * c[on]) - S[:, on] @ (n * c[K + on])
+                for q in (j, self.C + j):
+                    dw = slopes[:, q]
+                    dZc[:, q] = along * dw
+                    rw = r * root * dw                       # r is orthogonal to the constant
+                    dZr[on, q], dZr[K + on, q] = n * (rw @ C[:, on]), -n * (rw @ S[:, on])
+            dZc = (dZc - self.share @ dZc) * root[:, None]
+            return -(dZc + Z @ np.linalg.solve(M, dZr - Z.T @ dZc))
         if not self.trained:
             self.theta = self.straight
             return
         wide = np.r_[np.full(self.C, np.inf), np.full(self.C, math.log(10.0))]
-        fits = [least_squares(errors, s, bounds=(-wide, wide), max_nfev=50, ftol=1e-7, xtol=1e-7)
+        fits = [least_squares(errors, s, jac="2-point" if self.diff else jacobian, bounds=(-wide, wide), max_nfev=50, ftol=1e-7, xtol=1e-7)
                 for s in starts]
         self.theta = min(fits, key=lambda f: f.cost).x
 
@@ -367,6 +420,8 @@ def choose_terms(model, t, y, level_of):
     def new(rows, plain, before):
         return Path(t[rows], y[rows], model, lambda z: level_of(t[rows], z), plain,
                     None if before is None else before.theta)
+    order = np.lexsort((y, t))          # the order of the rows cannot matter, not even by rounding
+    t, y = t[order], y[order]
     kinds = [False, True] if model.fix_exponents is not True else [True]
     check_searchable(model, t)
     ends, step, longest = origins(model, t)
@@ -421,6 +476,8 @@ def choose_terms_pooled(model, samples, level_of):
     short series does not limit the trend harmonics of the others."""
     usable = []
     for t, y, scale in samples:
+        order = np.lexsort((y, t))      # as in choose_terms
+        t, y = t[order], y[order]
         ends, step, longest = origins(model, t)
         if ends:
             usable.append((t, y, ends, step, longest, 1.0 / (scale ** 2 * len(ends))))

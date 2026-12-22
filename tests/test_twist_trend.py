@@ -14,7 +14,7 @@ from twist.search import trend_clock
 
 from default_cases import compute
 
-DATA = Path(__file__).parent / "data" / "default_cases_0.28.0.npz"
+DATA = Path(__file__).parent / "data" / "default_cases.npz"
 
 
 def series(n, seed=3, horizon=48):
@@ -238,7 +238,7 @@ def test_pooling_does_not_hurt_unrelated_long_series():
 
 
 def test_other_smoothers_unchanged():
-    """Bit for bit as version 0.28.0 (tests/default_cases.py)."""
+    """Bit for bit: given harmonics as version 0.28.0, "auto" as 0.33.0 (tests/default_cases.py)."""
     reference, now = np.load(DATA), compute()
     assert sorted(reference) == sorted(now)
     for key in reference:

@@ -171,7 +171,10 @@ def test_first_pass_profile_is_that_of_the_full_regression(trend, periods, n):
     np.testing.assert_array_equal(H, first_pass_columns(t, periods))
     F = np.column_stack([t, H]) if trend else H
     for alpha in (1e-4, 0.01, 0.3, 0.9, 1 - 1e-4):
-        np.testing.assert_allclose(_ses_mse(alpha, y, Q), np.mean(_ses_solve(alpha, y, F)[0] ** 2), rtol=1e-9)
+        np.testing.assert_allclose(_ses_mse(alpha, y, Q[0]), np.mean(_ses_solve(alpha, y, F)[0] ** 2), rtol=1e-9)
+        fast, slow = (ses_fit(t, y, trend, alpha=alpha, **k) for k in ({"periods": periods}, {"H": H}))
+        np.testing.assert_allclose(fast[1], slow[1], atol=1e-6)
+        assert abs(fast[2].get("drift", 0) - slow[2].get("drift", 0)) < 1e-9
     fast, slow = ses_fit(t, y, trend, periods=periods), ses_fit(t, y, trend, H)
     np.testing.assert_allclose(fast[2]["alpha"], slow[2]["alpha"], atol=1e-5)
     np.testing.assert_allclose(fast[1], slow[1], atol=1e-4)
@@ -192,3 +195,30 @@ def test_waves_by_place_are_the_waves_of_every_row(warp):
     assert path.places is not None
     np.testing.assert_allclose(path.waves(path.theta, terms),
                                _waves(_clocks(path.theta, path.u, warp), np.array(terms, dtype=float)), atol=1e-13)
+
+
+@pytest.mark.parametrize("smoother", ["theta", "twist"])
+@pytest.mark.parametrize("warp", ["power", "tan"])
+def test_jacobian_of_the_search_is_that_of_differences(monkeypatch, smoother, warp):
+    """The exact derivatives of Path.train against central differences."""
+    import twist.search as search
+    from twist import TwistTS
+    seen = []
+
+    def spy(errors, start, jac, **kw):
+        theta = np.array([0.23, 0.61, 0.3, -0.4])
+        exact, h = jac(theta), 1e-6
+        rough = np.column_stack([(errors(theta + h * v) - errors(theta - h * v)) / (2 * h) for v in np.eye(4)])
+        seen.append((exact, rough))
+        return real(errors, start, jac=jac, **kw)
+    real = search.least_squares
+    monkeypatch.setattr(search, "least_squares", spy)
+    rng = np.random.default_rng(3)
+    t = np.arange(24 * 7 * 6, dtype=float) + 0.37
+    y = np.sin(2 * np.pi * (t % 24 / 24) ** 1.4) + np.cos(2 * np.pi * t / 168) + rng.normal(0, 0.3, len(t))
+    model = TwistTS((24, 168), harmonics="auto", warp=warp, smoother=smoother)
+    path = search.Path(t, y, model, lambda z: np.zeros(len(z)), False, np.array([0.1, 0.2, 0.0, 0.1]))
+    path.terms += [[2, 0], [1, -1]] if smoother == "theta" else [[2, 0, 0], [1, -1, 0], [0, 0, 1]]
+    path.train([path.theta])
+    for exact, rough in seen:
+        np.testing.assert_allclose(exact, rough, atol=1e-5 * np.abs(rough).max())

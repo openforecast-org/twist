@@ -93,7 +93,8 @@ data (default 10) with random weights, and are trained by gradients with restart
 * **harmonics="auto"** (`twist/search.py`). Terms are added one at a time, the one that lowers
   the in-sample MSE most first, with the warps trained so far ("warped") or without them
   ("plain"), and the way and number of terms with the lowest forecast MSE over four rolling
-  origins are kept. The forecasts cover the longest searched cycle; the sample must hold more
+  origins are kept. The warps are trained by least squares with the head solved for every warp and
+  exact derivatives (variable projection, Golub and Pereyra 1973; differences with `"rw"`). The forecasts cover the longest searched cycle; the sample must hold more
   than three of every searched cycle (3 cycles plus 3 sampling steps), else `fit` raises a
   ValueError that names the periods: with fewer cycles the data cannot separate the level from
   the cycle, and there is no fallback. Such a cycle's harmonics are then the user's choice:
@@ -490,7 +491,8 @@ The decisions where the design was silent are in `verification/global_plan.md`
   a sinusoid into one of the same frequency plus a multiple of the start-up term (1 - alpha)^t, a
   constant into that term, and the time into a constant plus that term, so the filtered regressors
   span fixed columns and (1 - alpha)^t for every alpha. Each alpha then costs one filter of y and a
-  projection (`_ses_mse`). With gaps the least squares problem is solved for every alpha.
+  projection (`_ses_mse`); the coefficients at the chosen alpha are those of the fixed columns
+  divided by the transfer function of the filter at their frequencies (`_ses_line`). With gaps the least squares problem is solved for every alpha.
 * **Moving average level** (`smoother="ma"`). The centred moving average of one period on the means
   at the sorted distinct times, by index: 2 x m for even m (weights 1/(2m), 1/m, ..., 1/(2m)),
   m terms for odd m, m the longest period (or `span`) in usual steps; at each end the mean of the

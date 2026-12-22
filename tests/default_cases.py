@@ -3,8 +3,10 @@
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
 """Simulated fits whose forecasts must not change when a new option is added (bit for bit).
 
-tests/data/default_cases_0.28.0.npz holds compute() as run by version 0.28.0 (commit fd6985a),
-before smoother='twist' existed; test_twist_trend.py compares the current package with it.
+tests/data/default_cases.npz: the cases with given harmonics (ts1, ts2, ts3, gl0, gl1) as run by
+version 0.28.0 (commit fd6985a), before smoother='twist' existed; those with harmonics="auto" (ts0,
+ts4, ts5, gl2) as run by 0.33.0, whose search trains with exact derivatives. test_twist_trend.py
+compares the current package with it.
 Regenerate only on purpose (a change that is meant to alter these fits), and say so in NEWS:
 
     PYTHONPATH=<checkout of the reference version> python tests/default_cases.py <out.npz>"""
