@@ -1,57 +1,56 @@
 # Copyright 2026 OpenForecast Ltd
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
-"""warp="power" against warp="tan" in the electricity experiment, separate from the comparison of
-the methods (run_experiment.py). Computed for each pair of common.TAN_PAIRS that was run.
+"""Comparisons of two methods in the electricity experiment, separate from the comparison of all
+the methods (run_experiment.py): warp="power" against warp="tan" (common.TAN_PAIRS) and TwistGlobal
+against TwistTS. Each is computed when both its methods were run, on the series both have.
 
-A pair of forecasts (same series, origin and seed) is used only when both arms have a forecast.
-* Regret (verification/regret.py) of the mean RMSSE over cells = series x frequency x horizon set.
-* Test of equal mean accuracy per frequency and horizon set: d_o is the mean over series and seeds
-  of RMSSE(tan) - RMSSE(power) at origin o, H0: E[d] = 0, two-sided. Diebold-Mariano statistic with
-  the Newey-West variance (Bartlett weights, q lags), the small-sample factor of Harvey, Leybourne &
-  Newbold (1997) with h = q + 1 and the t distribution with (origins - 1) degrees of freedom. q is
-  the number of later origins whose forecast window (from the origin to the last step forecast, the
-  gap month included) overlaps that of an origin, the maximum over the series. Holm adjustment
-  over the four sets of a pair.
-* The test of a set is not computed when some origin has no pair (the origins would not be evenly
-  spaced) or when all d_o are equal (zero variance). It then counts as p = 1 in the Holm adjustment."""
+The loss of a method at a series and origin is its RMSSE averaged over the seeds that ran, NA when
+none did. A series and origin is used only when neither method is NA there; the rest are counted.
+* Regret (verification/regret.py) of the mean RMSSE over cells = series x frequency x horizon set,
+  each cell's mean over the origins used. A cell with no origin left is skipped and counted.
+* Wilcoxon signed-rank test per frequency and horizon set, two-sided (H0: no difference). The pairs
+  are set by PAIR_UNIT: "origin" is one pair per origin (matched by label), the mean over the series
+  used at that origin; "cell" is one pair per series and origin. Zero differences are dropped; the
+  p-value is exact when no absolute differences are tied. Holm adjustment over the four sets of a
+  comparison; a set with no test (no pairs, or only zero differences) counts there as p = 1.
+* Direction: the Hodges-Lehmann estimate (median of the Walsh averages) of the difference second
+  minus first method, and the share of pairs where the first is better (lower RMSSE). Both use all
+  pairs, zero differences included."""
 import sys
 from pathlib import Path
 
 import numpy as np
 
-from common import FREQS, SCHEMES, TAN_PAIRS, origins
+from common import FREQS, SCHEMES, TAN_PAIRS
 
 sys.path.append(str(Path(__file__).resolve().parents[2] / "verification"))
 import regret                                           # noqa: E402
 
 ALPHA = 0.01
-PREFIX = "power against tan: "
+PAIR_UNIT = "origin"                                    # or "cell"
+# (first method, second method, their short names in the result variables)
+COMPARISONS = tuple((*pair, "power", "tan") for pair in TAN_PAIRS) + (("twistglobal", "twistts", "global", "local"),)
 
 
-def overlap_lags(windows):
-    """Largest number of later windows that overlap a window; windows: [(start, stop)] in time order."""
-    return max(sum(b[0] < a[1] for b in windows[i + 1:]) for i, a in enumerate(windows))
-
-
-def set_lags(data, series, freq, scheme, max_origins=None):
-    """q of a frequency and horizon set: the maximum of overlap_lags over the series."""
-    return max(overlap_lags([(o["origin"], o["origin"] + o["H"])
-                             for o in origins(s, data[freq][s][0], freq, scheme, max_origins)])
-               for s in series)
-
-
-def dm_test(d, q):
-    """(statistic, two-sided p-value) for H0: E[d] = 0, or None when all d are equal."""
-    from scipy.stats import t
+def wilcoxon_test(d):
+    """(statistic, two-sided p-value, exact) for the differences d, or None when none is nonzero."""
+    from scipy.stats import wilcoxon
     d = np.asarray(d, float)
-    n, h = len(d), q + 1
-    if np.ptp(d) == 0:
+    d = d[d != 0]
+    if not len(d):
         return None
-    e = d - d.mean()
-    v = e @ e / n + 2 * sum((1 - j / h) * (e[j:] @ e[:-j]) / n for j in range(1, h))
-    stat = d.mean() / np.sqrt(v / n) * np.sqrt((n + 1 - 2 * h + h * (h - 1) / n) / n)
-    return float(stat), float(2 * t.sf(abs(stat), n - 1))
+    # "auto" would use the normal approximation above 50 pairs; with ties it chooses what is valid
+    exact = len(np.unique(np.abs(d))) == len(d)
+    r = wilcoxon(d, zero_method="wilcox", alternative="two-sided", method="exact" if exact else "auto")
+    return float(r.statistic), float(r.pvalue), exact
+
+
+def hodges_lehmann(d):
+    """Median of the Walsh averages (d_i + d_j) / 2, i <= j."""
+    d = np.asarray(d, float)
+    i, j = np.triu_indices(len(d))
+    return float(np.median((d[i] + d[j]) / 2))
 
 
 def holm(p):
@@ -63,71 +62,74 @@ def holm(p):
     return adj
 
 
-def compare_pair(df, power, tan, lags):
-    """Result rows of one pair. df: rows of read_forecasts; lags: {(freq, scheme): q}."""
+def compare_pair(df, first, second, a, b, unit=None):
+    """Result rows of one comparison. df: rows of read_forecasts; a, b: short names of the methods."""
+    unit = unit or PAIR_UNIT
+    if unit not in ("origin", "cell"):
+        raise ValueError(f"unknown pairing unit {unit!r}")
     res = []
-    pair = {"pair": f"{tan} against {power}"}
 
     def add(variable, value, **cond):
-        res.append({"variable": PREFIX + variable, "value": value, "conditions": {**pair, **cond}})
+        res.append({"variable": f"{a} against {b}: {variable}", "value": value,
+                    "conditions": {"pair": f"{first} against {second}", **cond}})
 
-    key = ["freq", "scheme", "series", "origin", "seed"]
-    w = df[df.method.isin([power, tan])].pivot(index=key, columns="method", values=["rmsse", "failed"])
-    failed = w["failed"].astype(bool).any(axis=1)
-    both = w["rmsse"].astype(float).reset_index()
-    used = both[~failed.to_numpy()]
+    series = set(df[df.method == first].series) & set(df[df.method == second].series)
+    sub = df[df.method.isin([first, second]) & df.series.isin(series)]
+    loss = sub.groupby(["freq", "scheme", "series", "origin", "method"]).rmsse.mean()      # over the seeds that ran
+    loss = loss.unstack("method").reset_index()
+    used = loss.dropna(subset=[first, second])
 
-    losses = {c: {m: g[m].to_numpy() for m in (power, tan)}
-              for c, g in used.groupby(["series", "freq", "scheme"])}
     names = ("series", "frequency", "horizon set")
+    cell = ["series", "freq", "scheme"]
+    losses = {c: {m: g[m].to_numpy() for m in (first, second)} for c, g in used.groupby(cell)}
     for r in regret.rows(losses, "RMSSE", cell_names=names):
         if "regret" in r["variable"]:
             add(r["variable"], r["value"], **r["conditions"])
     for c, by in losses.items():
-        add("ratio of the mean RMSSE, tan to power", float(by[tan].mean() / by[power].mean()), **dict(zip(names, c)))
+        add(f"ratio of the mean RMSSE, {b} to {a}", float(by[second].mean() / by[first].mean()), **dict(zip(names, c)))
     add("number of cells (series x frequency x horizon set)", len(losses))
-    add("pairs of forecasts dropped (an arm failed or is missing), all sets", int(failed.sum()))
+    add("number of cells skipped (no origin where both methods have a forecast)", loss.groupby(cell).ngroups - len(losses))
+    add("series x origins dropped (a method is NA), all sets", len(loss) - len(used))
 
     tests = {}
     for freq in FREQS:
         for scheme in SCHEMES:
             c = {"frequency": freq, "horizon set": scheme}
-            everything = both[(both.freq == freq) & (both.scheme == scheme)]
+            everything = loss[(loss.freq == freq) & (loss.scheme == scheme)]
             sub = used[(used.freq == freq) & (used.scheme == scheme)]
-            by_origin = sub.groupby("origin")[[power, tan]].mean().sort_index()     # w01.., m01..: in time order
-            d = (by_origin[tan] - by_origin[power]).to_numpy()
-            lost = everything.origin.nunique() - len(d)
-            q = lags[freq, scheme]
-            add("pairs of forecasts used", len(sub), **c)
-            add("pairs of forecasts dropped (an arm failed or is missing)", len(everything) - len(sub), **c)
-            add("number of origins with a pair", len(d), **c)
-            add("number of origins without a pair (if any, the Diebold-Mariano test is missing)", lost, **c)
-            add("lags q in the variance of the Diebold-Mariano statistic", q, **c)
+            pairs = sub.groupby("origin")[[first, second]].mean() if unit == "origin" else sub[[first, second]]
+            d = (pairs[second] - pairs[first]).to_numpy()
+            add("series x origins used", len(sub), **c)
+            add("series x origins dropped (a method is NA)", len(everything) - len(sub), **c)
+            add("number of origins without a pair", everything.origin.nunique() - sub.origin.nunique(), **c)
+            add("number of pairs", len(d), **{"pairing unit": unit}, **c)
+            add("number of pairs with zero difference (dropped by the Wilcoxon test)", int((d == 0).sum()), **c)
             if len(d):
-                for m in (power, tan):
-                    add("RMSSE, mean over origins, series and seeds", float(by_origin[m].mean()), method=m, **c)
-                add("mean RMSSE difference, tan minus power", float(d.mean()), **c)
-            add("all origin differences equal, zero variance (if 1, the Diebold-Mariano test is missing)",
-                int(len(d) > 0 and np.ptp(d) == 0), **c)
-            tests[freq, scheme] = dm_test(d, q) if len(d) and not lost else None
+                for m in (first, second):
+                    add("RMSSE, mean over the pairs", float(pairs[m].mean()), method=m, **c)
+                add(f"mean RMSSE difference, {b} minus {a}", float(d.mean()), **c)
+                add(f"Hodges-Lehmann estimate of the RMSSE difference, {b} minus {a}", hodges_lehmann(d), **c)
+                add(f"share of pairs where {a} is better", float((d > 0).mean()), **c)
+            tests[freq, scheme] = wilcoxon_test(d)
+            add("Wilcoxon test not computable (1: no pairs or only zero differences)",
+                int(tests[freq, scheme] is None), **c)
     adj = holm([1.0 if r is None else r[1] for r in tests.values()])
-    for ((freq, scheme), r), a in zip(tests.items(), adj):
+    for ((freq, scheme), r), p in zip(tests.items(), adj):
         if r is not None:
             c = {"frequency": freq, "horizon set": scheme}
-            add("Diebold-Mariano statistic, tan minus power", r[0], **c)
-            add("Diebold-Mariano p-value, two-sided", r[1], **c)
-            add("Diebold-Mariano p-value, Holm-adjusted over the four sets", float(a), **c)
-    add("number of sets with a Diebold-Mariano test", sum(r is not None for r in tests.values()))
+            add("Wilcoxon signed-rank statistic (the smaller rank sum)", r[0], **c)
+            add("Wilcoxon p-value, two-sided", r[1], **c)
+            add("Wilcoxon p-value is exact (0: ties, scipy's choice)", int(r[2]), **c)
+            add("Wilcoxon p-value, Holm-adjusted over the four sets", float(p), **c)
+    add("number of sets with a computable Wilcoxon test", sum(r is not None for r in tests.values()))
     add(f"number of sets with Holm-adjusted p-value below {ALPHA}", int((adj < ALPHA).sum()))
     return res
 
 
-def evaluate(df, data, max_origins=None):
-    """Result rows of every pair whose two methods are in df."""
+def evaluate(df):
+    """Result rows of every comparison whose two methods are in df."""
     res = []
-    for power, tan in TAN_PAIRS:
-        if {power, tan} <= set(df.method):
-            series = df[df.method == tan].series.unique()
-            lags = {(f, s): set_lags(data, series, f, s, max_origins) for f in FREQS for s in SCHEMES}
-            res += compare_pair(df, power, tan, lags)
+    for first, second, a, b in COMPARISONS:
+        if {first, second} <= set(df.method):
+            res += compare_pair(df, first, second, a, b)
     return res

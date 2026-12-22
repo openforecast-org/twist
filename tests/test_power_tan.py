@@ -1,7 +1,7 @@
 # Copyright 2026 OpenForecast Ltd
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
-"""warp="power" against warp="tan" in experiments/electricity, on synthetic numbers only."""
+"""Evaluation of experiments/electricity (missing forecasts, comparisons of two methods), on synthetic numbers only."""
 import json
 import sys
 from pathlib import Path
@@ -17,8 +17,7 @@ import power_tan                                        # noqa: E402
 import run_experiment                                   # noqa: E402
 
 SETS = [(f, s) for f in common.FREQS for s in common.SCHEMES]
-P = power_tan.PREFIX
-STAT = P + "Diebold-Mariano statistic, tan minus power"
+P = "power against tan: "
 
 
 def value(res, variable, **cond):
@@ -36,27 +35,36 @@ def frame(methods, series=("A", "B"), n=8, seeds=(1, 2), seed=0):
     return pd.DataFrame(rows)
 
 
-@pytest.mark.parametrize("q", [0, 1, 2])
-def test_dm_against_direct_formula(q):
-    d = np.random.default_rng(3).normal(0.2, 1, 12)
-    n = len(d)
-    # Newey-West as a quadratic form in the deviations; HLN factor written with q = h - 1
-    dev = d - np.mean(d)
-    total = 0.0
-    for i in range(n):
-        for j in range(n):
-            if abs(i - j) <= q:
-                total += (q + 1 - abs(i - j)) / (q + 1) * dev[i] * dev[j]
-    se = np.sqrt(total) / n
-    stat = np.mean(d) / se * np.sqrt((n - 1 - 2 * q + q * (q + 1) / n) / n)
-    p = 2 * (1 - stats.t.cdf(abs(stat), n - 1))
-    np.testing.assert_allclose(power_tan.dm_test(d, q), (stat, p), rtol=1e-10)
-    if q == 0:                                          # the factor turns it into the paired t test
-        np.testing.assert_allclose(power_tan.dm_test(d, 0), stats.ttest_1samp(d, 0), rtol=1e-10)
+def compare(df, unit=None):
+    return power_tan.compare_pair(df, "twistts", "twistts_tan", "power", "tan", unit)
 
 
-def test_dm_missing_when_all_equal():
-    assert power_tan.dm_test(np.full(12, 0.1), 1) is None
+def cond(freq, scheme):
+    return {"frequency": freq, "horizon set": scheme}
+
+
+def test_wilcoxon_by_hand():
+    # the zero is dropped; ranks of |d|: 1 2 3 4 5, the negative one is 0.2 (rank 2), so W- = 2, W+ = 13.
+    # subsets of {1..5} with sum <= 2: {}, {1}, {2}: p = 2 * 3 / 32
+    d = [0.1, -0.2, 0.3, 0.0, 0.4, 0.5]
+    assert power_tan.wilcoxon_test(d) == (2.0, pytest.approx(6 / 32), True)
+    # Walsh averages of (0, 1, 5): 0, 0.5, 1, 2.5, 3, 5 -> 1.75
+    assert power_tan.hodges_lehmann([5.0, 0.0, 1.0]) == pytest.approx(1.75)
+    assert power_tan.wilcoxon_test([0.0, 0.0]) is None and power_tan.wilcoxon_test([]) is None
+
+
+def test_wilcoxon_is_exact_above_50_pairs():
+    n = 52                                              # the number of weekly origins
+    d = np.random.default_rng(5).normal(0.2, 1, n)
+    counts = np.zeros(n * (n + 1) // 2 + 1)             # subsets of {1..n} by their sum
+    counts[0] = 1
+    for r in range(1, n + 1):
+        counts[r:] = counts[r:] + counts[:-r]
+    ranks = stats.rankdata(np.abs(d))
+    w = min(ranks[d > 0].sum(), ranks[d < 0].sum())
+    got = power_tan.wilcoxon_test(d)
+    assert got == (w, pytest.approx(2 * counts[:int(w) + 1].sum() / 2.0 ** n), True)
+    assert not power_tan.wilcoxon_test(np.repeat([0.1, -0.2, 0.3], 20))[2]      # ties: not exact
 
 
 def test_holm_by_hand():
@@ -65,47 +73,125 @@ def test_holm_by_hand():
     np.testing.assert_allclose(power_tan.holm([0.5, 0.9]), [1, 1])
 
 
-def test_lags_from_the_origins():
-    data = {f: {s: (pd.date_range("2010-01-01", "2012-12-31 23:00", freq=u), None) for s in ("GEF14", "ME")}
-            for f, u in (("hourly", "h"), ("daily", "D"))}
-    def lags(series):
-        return [power_tan.set_lags(data, series, f, s) for f, s in SETS]
-    assert SETS == [("hourly", "weekly"), ("hourly", "monthly"), ("daily", "weekly"), ("daily", "monthly")]
-    assert lags(["GEF14", "ME"]) == [0, 1, 1, 1]        # the gap month of GEFCom2017-D overlaps
-    assert lags(["GEF14"]) == [0, 0, 1, 0]
-
-
-def test_regret_and_dropped_pairs_by_hand():
-    df = frame(["twistts", "twistts_tan"], series=("A",), n=4, seeds=(1, 2))
+def test_regret_with_failures_by_hand():
+    df = frame(["twistts", "twistts_tan"], n=2)
     df["rmsse"] = np.where(df.method == "twistts", 1.0, 1.25)
-    daily = (df.freq == "daily") & (df.method == "twistts_tan")
-    df.loc[daily, "rmsse"] = 0.8
-    # a failed fit is left out with its partner, whatever the error of its fallback
-    bad = (df.freq == "daily") & (df.scheme == "weekly") & (df.origin == "w02") & (df.seed == 1) & daily
-    df.loc[bad, ["rmsse", "failed"]] = [99.0, True]
-    res = power_tan.compare_pair(df, "twistts", "twistts_tan", dict.fromkeys(SETS, 0))
-    # regret of tan 1.25, 1.25, 1, 1; of power 1, 1, 1.25, 1.25
-    for m in ("twistts", "twistts_tan"):
-        assert value(res, P + "maximum regret over the cells", method=m) == pytest.approx(1.25)
-        assert value(res, P + "mean regret over the cells", method=m) == pytest.approx(1.125)
-    assert value(res, P + "ratio of the mean RMSSE, tan to power", series="A", frequency="daily",
-                 **{"horizon set": "weekly"}) == pytest.approx(0.8)
-    assert value(res, P + "number of cells (series x frequency x horizon set)") == 4
-    assert value(res, P + "pairs of forecasts dropped (an arm failed or is missing), all sets") == 1
-    assert value(res, P + "number of sets with a Diebold-Mariano test") == 0      # every d_o is equal
-    assert not any(r["variable"] == STAT for r in res)
+    tan, daily, a = df.method == "twistts_tan", df.freq == "daily", df.series == "A"
+    df.loc[daily & tan, "rmsse"] = 0.8
+    weekly = df.scheme == "weekly"
+    # origin 1 of A, daily weekly: power would be 9, but tan is NA: the origin is left out of both
+    o1 = a & daily & weekly & (df.origin == "w01")
+    df.loc[o1, "rmsse"] = np.where(tan[o1], np.nan, 9.0)
+    df.loc[~a & (df.freq == "hourly") & ~tan, "rmsse"] = np.nan      # two cells without power
+    res = compare(df)
+    # cells left: A hourly x 2 (power 1, tan 1.25), A and B daily x 2 (power 1.25, tan 1)
+    assert value(res, P + "number of cells (series x frequency x horizon set)") == 6
+    assert value(res, P + "number of cells skipped (no origin where both methods have a forecast)") == 2
+    assert value(res, P + "series x origins dropped (a method is NA), all sets") == 5
+    assert value(res, P + "maximum regret over the cells", method="twistts") == pytest.approx(1.25)
+    assert value(res, P + "mean regret over the cells", method="twistts") == pytest.approx((2 + 4 * 1.25) / 6)
+    assert value(res, P + "mean regret over the cells", method="twistts_tan") == pytest.approx((2 * 1.25 + 4) / 6)
+    assert value(res, P + "ratio of the mean RMSSE, tan to power", series="A",
+                 **cond("daily", "weekly")) == pytest.approx(0.8)
 
 
-def test_origin_without_a_pair_gives_no_test():
+def test_seed_mean_is_over_the_seeds_that_ran():
+    df = frame(["twistts", "twistts_tan"], series=("A",), n=3)
+    df["rmsse"] = np.where(df.method == "twistts", 1.0, np.where(df.seed == 1, 2.0, 4.0))
+    lost = (df.method == "twistts_tan") & (df.freq == "daily") & (df.scheme == "weekly") & (df.seed == 2)
+    df.loc[lost, "rmsse"] = np.nan
+    res = compare(df)
+    v = P + "mean RMSSE difference, tan minus power"
+    assert value(res, v, **cond("daily", "weekly")) == pytest.approx(1)
+    assert value(res, v, **cond("daily", "monthly")) == pytest.approx(2)
+    assert value(res, P + "series x origins dropped (a method is NA), all sets") == 0
+
+
+@pytest.mark.parametrize("unit", ["origin", "cell"])
+def test_pairing_units_and_holm(unit):
+    df = frame(["twistts", "twistts_tan"], n=8)
+    bad = (df.freq == "daily") & (df.scheme == "weekly") & (df.method == "twistts")
+    df.loc[bad & (df.series == "A") & (df.origin == "w03"), "rmsse"] = np.nan    # B stays at w03
+    df.loc[bad & (df.origin == "w05"), "rmsse"] = np.nan                         # nobody at w05
+    res = compare(df, unit)
+    p = []
+    for f, h in SETS:
+        by = {}                                         # origin -> differences of its series
+        for o in range(1, 9):
+            for s in ("A", "B"):
+                r = df[(df.freq == f) & (df.scheme == h) & (df.series == s) & (df.origin == f"{h[0]}{o:02d}")]
+                x, y = (r[r.method == m].rmsse.mean() for m in ("twistts", "twistts_tan"))
+                if np.isfinite(x) and np.isfinite(y):
+                    by.setdefault(o, []).append(y - x)
+        d = np.array([np.mean(v) for v in by.values()] if unit == "origin" else sum(by.values(), []))
+        c = cond(f, h)
+        lost = (f, h) == ("daily", "weekly")
+        assert value(res, P + "number of pairs", **c, **{"pairing unit": unit}) == len(d) \
+            == {("origin", False): 8, ("origin", True): 7, ("cell", False): 16, ("cell", True): 13}[unit, lost]
+        assert value(res, P + "series x origins dropped (a method is NA)", **c) == 3 * lost
+        assert value(res, P + "number of origins without a pair", **c) == lost
+        assert value(res, P + "share of pairs where power is better", **c) == np.mean(d > 0)
+        assert value(res, P + "Hodges-Lehmann estimate of the RMSSE difference, tan minus power", **c) \
+            == pytest.approx(np.median([(d[i] + d[j]) / 2 for i in range(len(d)) for j in range(i + 1)]))
+        p.append(stats.wilcoxon(d).pvalue)
+        assert value(res, P + "Wilcoxon p-value, two-sided", **c) == pytest.approx(p[-1])
+    for (f, h), a in zip(SETS, power_tan.holm(p)):
+        assert value(res, P + "Wilcoxon p-value, Holm-adjusted over the four sets", **cond(f, h)) == pytest.approx(a)
+
+
+def test_pairing_unit_default_and_unknown(monkeypatch):
     df = frame(["twistts", "twistts_tan"])
-    lost = (df.freq == "daily") & (df.scheme == "weekly") & (df.origin == "w03") & (df.method == "twistts")
-    df.loc[lost, "failed"] = True
-    res = power_tan.compare_pair(df, "twistts", "twistts_tan", dict.fromkeys(SETS, 1))
-    c = {"frequency": "daily", "horizon set": "weekly"}
-    assert value(res, P + "number of origins without a pair (if any, the Diebold-Mariano test is missing)", **c) == 1
-    assert sum(r["variable"] == STAT for r in res) == 3
-    assert not any(r["variable"] == STAT and r["conditions"]["frequency"] == "daily"
-                   and r["conditions"]["horizon set"] == "weekly" for r in res)
+    assert power_tan.PAIR_UNIT == "origin" and compare(df) == compare(df, "origin")
+    monkeypatch.setattr(power_tan, "PAIR_UNIT", "cell")
+    assert compare(df) == compare(df, "cell")
+    with pytest.raises(ValueError):
+        compare(df, "series")
+
+
+def test_not_computable_counts_as_one():
+    df = frame(["twistts", "twistts_tan"], n=9)
+    tan, f, h = df.method == "twistts_tan", df.freq, df.scheme
+    df["rmsse"] = 1 + 0.01 * df.origin.str[1:].astype(int) * tan     # tan worse at all 9 origins: p = 2 / 2^9
+    df.loc[(f == "hourly") & (h == "weekly"), "rmsse"] = 1.0         # only zero differences
+    df.loc[(f == "daily") & (h == "weekly") & tan, "rmsse"] = np.nan   # no pairs
+    res = compare(df)
+    flag = P + "Wilcoxon test not computable (1: no pairs or only zero differences)"
+    assert [value(res, flag, **cond(*c)) for c in SETS] == [1, 0, 1, 0]
+    adj = [r["value"] for r in res if r["variable"] == P + "Wilcoxon p-value, Holm-adjusted over the four sets"]
+    assert adj == pytest.approx([4 * 2 / 2 ** 9] * 2)                # factor 4: the missing tests count
+    assert value(res, P + "number of sets with a computable Wilcoxon test") == 2
+    assert value(res, P + "number of sets with Holm-adjusted p-value below 0.01") == 0
+    assert value(res, P + "share of pairs where power is better", **cond("daily", "monthly")) == 1
+
+
+def test_missing_values_in_the_tables_and_the_friedman_test():
+    df = frame(["snaive", "twistts", "lr"], n=6)
+    sel = (df.freq == "daily") & (df.scheme == "weekly") & (df.method == "lr") & (df.series == "A")
+    df.loc[sel & (df.origin == "w01"), ["rmsse", "rmse", "failed"]] = [np.nan, np.nan, True]       # both seeds
+    df.loc[sel & (df.origin == "w02") & (df.seed == 1), ["rmsse", "rmse", "failed"]] = [np.nan, np.nan, True]
+    all_lost = (df.freq == "hourly") & (df.scheme == "weekly") & (df.method == "lr")
+    df.loc[all_lost, ["rmsse", "rmse", "failed"]] = [np.nan, np.nan, True]
+    df["failed"] = df.failed.astype(bool)
+    res = run_experiment.evaluate_q2(df, df.assign(lead=1, e2=df.rmsse ** 2))
+    res += run_experiment.diagnostics(df.assign(warned=False, cpu=1.0))
+    c = cond("daily", "weekly")
+    wide = df[(df.freq == "daily") & (df.scheme == "weekly")].groupby(["series", "origin", "method"]).rmsse.mean().unstack()
+    assert value(res, "RMSSE, mean over series and origins", method="lr", **c) == pytest.approx(np.nanmean(wide["lr"]))
+    na = "number of NA (series x origins without a forecast from any seed)"
+    assert value(res, na, method="lr", **c) == 1 and value(res, na, method="twistts", **c) == 0
+    assert value(res, na, method="lr", **cond("hourly", "weekly")) == 12
+    assert value(res, "forecast failures (fits without a forecast, recorded as NA)", method="lr", **c) == 3
+    full = wide.dropna()
+    n, lost = "number of blocks (series x origins) in the Friedman test", \
+        "number of blocks dropped from the Friedman test (a ranked method is NA)"
+    assert (value(res, n, **c), value(res, lost, **c)) == (11, 1) and len(full) == 11
+    assert value(res, "Friedman test p-value", **c) == pytest.approx(
+        stats.friedmanchisquare(*full.to_numpy().T).pvalue)
+    # no complete block: no test, counted as p = 1 in the Holm adjustment (three tests, factor 4)
+    assert (value(res, n, **cond("hourly", "weekly")), value(res, lost, **cond("hourly", "weekly"))) == (0, 12)
+    raw = [r["value"] for r in res if r["variable"] == "Friedman test p-value"]
+    adj = [r["value"] for r in res if r["variable"] == "Friedman test p-value, Holm-adjusted over the four tests"]
+    assert len(raw) == 3 and adj == pytest.approx(power_tan.holm(raw + [1.0])[:3])
 
 
 def test_tan_methods_leave_the_other_results_unchanged():
@@ -122,7 +208,8 @@ def test_tan_methods_leave_the_other_results_unchanged():
 
 
 def test_whole_script_on_cached_synthetic_forecasts(tmp_path, monkeypatch):
-    """Q3 from forecast files written here (nothing is fitted): both pairs, statistic recomputed."""
+    """Q3 from forecast files written here (nothing is fitted): the three comparisons with
+    failed and missing fits, recomputed from the RMSSE per origin."""
     rng = np.random.default_rng(1)
     times = {"hourly": pd.date_range("2010-01-01", "2011-12-31 23:00", freq="h"),
              "daily": pd.date_range("2010-01-01", "2011-12-31", freq="D")}
@@ -132,12 +219,16 @@ def test_whole_script_on_cached_synthetic_forecasts(tmp_path, monkeypatch):
         for o in common.origins("ME", times[f], f, h, 4):
             for m in methods:
                 for sd in common.seeds()[:2]:
-                    rec = {"failed": False, "cpu_seconds": 1.0, "info": {}}
+                    ok = not (m == "twistglobal" and f == "daily" and h == "monthly" and o["label"] == "m10")
+                    rec = {"failed": not ok, "cpu_seconds": 1.0, "info": {}}
                     fc = {z: rng.normal(size=o["H"]).tolist() for z in common.GEF17}
                     names = {"GEF17": fc} if m in common.GLOBAL else fc
                     for s, x in names.items():
                         run_experiment._write(run_experiment.out_path(tmp_path, m, s, f, h, o["label"], sd),
-                                              dict(rec, forecast=x))
+                                              dict(rec, forecast=x if ok else None))
+    sd = common.seeds()[0]                              # one file missing, the other seed stays
+    run_experiment.out_path(tmp_path, "twistts", "ME", "daily", "monthly", "m11", sd).unlink()
+    monkeypatch.setattr(run_experiment, "build_tasks", lambda data, args: [])      # nor fit it
     monkeypatch.setattr(run_experiment, "load",
                         lambda files: data["daily" if "_daily" in files[0] else "hourly"])
     monkeypatch.delenv("CLAIMSET_RESULTS", raising=False)
@@ -147,13 +238,26 @@ def test_whole_script_on_cached_synthetic_forecasts(tmp_path, monkeypatch):
     run_experiment.main()
     res = json.loads((tmp_path / "results_Q3.json").read_text())
     df = pd.read_csv(tmp_path / "rmsse_per_origin_Q3.csv")
-    assert not df.failed.any()
-    for power, tan in common.TAN_PAIRS:
-        pair = f"{tan} against {power}"
-        assert value(res, P + "number of cells (series x frequency x horizon set)", pair=pair) == 40
-        w = df[(df.freq == "daily") & (df.scheme == "monthly")].pivot_table(index="origin", columns="method", values="rmsse")
-        got = value(res, STAT, pair=pair, frequency="daily", **{"horizon set": "monthly"})
-        assert got == pytest.approx(power_tan.dm_test(w[tan] - w[power], 1)[0])
+    assert df.rmsse.isna().equals(df.failed) and df.failed.sum() == 10 * 2 + 1 and df.missing.sum() == 1
+    c = cond("daily", "monthly")
+    na = "number of NA (series x origins without a forecast from any seed)"
+    assert value(res, na, method="twistglobal", **c) == 10 and value(res, na, method="twistts", **c) == 0
+    assert value(res, "zones x origins x seeds left out of the RMSE ratio (a method is NA)", **c) == 21
+    sub = df[(df.freq == "daily") & (df.scheme == "monthly")]
+    w = sub.groupby(["series", "origin", "method"]).rmsse.mean().unstack()
+    for first, second, a, b in power_tan.COMPARISONS:
+        pre, pair = f"{a} against {b}: ", f"{first} against {second}"
+        assert value(res, pre + "number of cells (series x frequency x horizon set)", pair=pair) == 40
+        assert value(res, pre + "number of pairs", pair=pair, **c) == 4 - (first == "twistglobal")
+        d = (w[second] - w[first]).dropna().groupby("origin").mean()
+        assert value(res, pre + "Wilcoxon p-value, two-sided", pair=pair, **c) == pytest.approx(stats.wilcoxon(d).pvalue)
+    assert {r["conditions"]["pair"] for r in res if r["variable"].startswith("global against local: ")} \
+        == {"twistglobal against twistts"}
+    # the default methods of Q3 give the comparison of TwistGlobal with TwistTS alone, with the same values
+    monkeypatch.setattr(sys, "argv", sys.argv[:sys.argv.index("--methods")])
+    run_experiment.main()
+    alone = [r for r in json.loads((tmp_path / "results_Q3.json").read_text()) if "pair" in r["conditions"]]
+    assert alone == [r for r in res if r["variable"].startswith("global against local: ")]
 
 
 def test_twistglobal_tan_task_uses_the_tan_warp(monkeypatch):

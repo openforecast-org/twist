@@ -1,3 +1,10 @@
+twist v0.34.2 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `experiments/electricity`: a fit without a forecast is recorded as NA; it was replaced by the seasonal naive forecast. Means skip NA (the seed mean is over the seeds that ran) and the number of NA is reported per method, frequency and horizon set. The Friedman test uses the blocks where every ranked method has a forecast and reports the number dropped.
+* Experiment `experiments/electricity`: the Wilcoxon signed-rank test (two-sided, Holm adjustment over the four sets) replaces the Diebold-Mariano test in `power_tan.py`, with the Hodges-Lehmann estimate of the difference and the share of pairs where the first method is better. Pairs are origins, or series and origins with `PAIR_UNIT = "cell"`. New comparison of `twistglobal` with `twistts` ("global against local"). The package is unchanged.
+
 twist v0.34.1 (Release date: unreleased)
 =======
 
