@@ -42,7 +42,7 @@ from torch import nn
 
 from .base import _TwistBase
 from .layers import DTYPE, TWO_PI, wave_power
-from .level import extend, fit_level, first_pass_columns, last_before, neighbours, resolve_level, ses_fit, smooth
+from .level import extend, fit_level, last_before, neighbours, resolve_level, ses_fit, smooth
 from .search import STARTS, choose_terms_pooled, linear_time, slope_factor, trend_clock
 from .ts import TAN_START_K, WARPS, SeasonalNet, build_multipliers, default_span, parse_clocks, start_shifts
 
@@ -729,9 +729,7 @@ class TwistGlobal(_TwistBase):
         if self._method in (None, "diff", "twist"):
             return None, None, np.zeros(len(z)), 0.0, {}
         if self._method == "ses":
-            if H is None:
-                H = first_pass_columns(t, self.periods)
-            times, values, record = ses_fit(t, z, self.trend, H)
+            times, values, record = ses_fit(t, z, self.trend, H, periods=self.periods if H is None else None)
             return times, values, np.interp(t, times, values), record.get("slope", 0.0), {"alpha": record["alpha"]}
         if self.trend is not None:
             times, values, record = fit_level(t, z, self.trend, periods=self.periods)

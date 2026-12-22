@@ -156,3 +156,39 @@ def test_twistglobal_per_series():
         assert lv["method"] == "ses" and 0 < lv["alpha"] < 1
         assert lv["slope"] == pytest.approx(0.005 * k, rel=0.05)
     assert np.sqrt(np.mean((g.predict(h, np.zeros(48)) - mean(h)) ** 2)) < 0.2
+
+
+@pytest.mark.parametrize("trend", [None, "theta"])
+@pytest.mark.parametrize("periods, n", [((24, 168), 1200), ((7, 365.25), 900)])
+def test_first_pass_profile_is_that_of_the_full_regression(trend, periods, n):
+    """On evenly spaced times the MSE from the fixed basis (_ses_mse) is that of the regression on
+    the filtered columns (_ses_solve) for every alpha; with a gap there is no basis."""
+    from twist.level import _first_pass, _ses_mse, _ses_solve, first_pass_columns
+    rng = np.random.default_rng(5)
+    t = np.arange(n, dtype=float)
+    y = 5 + np.cumsum(rng.normal(0, 0.1, n)) + 2 * np.sin(2 * np.pi * t / periods[0]) + rng.normal(0, 1, n)
+    H, Q = _first_pass(t, periods, trend)
+    np.testing.assert_array_equal(H, first_pass_columns(t, periods))
+    F = np.column_stack([t, H]) if trend else H
+    for alpha in (1e-4, 0.01, 0.3, 0.9, 1 - 1e-4):
+        np.testing.assert_allclose(_ses_mse(alpha, y, Q), np.mean(_ses_solve(alpha, y, F)[0] ** 2), rtol=1e-9)
+    fast, slow = ses_fit(t, y, trend, periods=periods), ses_fit(t, y, trend, H)
+    np.testing.assert_allclose(fast[2]["alpha"], slow[2]["alpha"], atol=1e-5)
+    np.testing.assert_allclose(fast[1], slow[1], atol=1e-4)
+    seen = np.delete(np.arange(n), [100, 101])
+    assert _first_pass(t[seen], periods, trend)[1] is None
+    np.testing.assert_array_equal(ses_fit(t[seen], y[seen], trend, periods=periods)[1],
+                                  ses_fit(t[seen], y[seen], trend, first_pass_columns(t[seen], periods))[1])
+
+
+@pytest.mark.parametrize("warp", ["power", "tan"])
+def test_waves_by_place_are_the_waves_of_every_row(warp):
+    from twist import TwistTS
+    from twist.search import Path, _clocks, _waves
+    t = np.arange(24 * 7 * 8, dtype=float)
+    model = TwistTS((24, 168, 1000), harmonics=["auto", "auto", 2], warp=warp)
+    path = Path(t, np.sin(t / 5), model, lambda z: np.zeros(len(z)), False, np.r_[0.2, 0.7, 0.4, 0.3, -0.2, 0.1])
+    terms = path.terms + [[2, 0, 0], [1, -2, 0]]
+    assert path.places is not None
+    np.testing.assert_allclose(path.waves(path.theta, terms),
+                               _waves(_clocks(path.theta, path.u, warp), np.array(terms, dtype=float)), atol=1e-13)

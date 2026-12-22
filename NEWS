@@ -1,3 +1,11 @@
+twist v0.32.0 (Release date: unreleased)
+=======
+
+Changes (about three times faster fits of long series with smoother="theta" or "ses"; the same model and criterion):
+* The profile of alpha in the first pass of `"theta"` and `"ses"` (`twist/level.py`, `_first_pass`, `_ses_mse`): on evenly spaced times the filtered sines and cosines span, with the start-up term, the same space for every alpha, so one orthonormal basis is computed per sample and kept, and each alpha costs one filter of y instead of a least squares problem with all columns. The one-step MSE equals that of the full regression to rounding (tested). With gaps the full regression is solved as before.
+* The search of harmonics="auto" computes the clocks, and the waves of terms of one clock, once per distinct position in the cycle (`Path._waves_by_place`), bit-identical in the 12 daily series compared.
+* Forecasts are not those of 0.31.0 digit for digit: the search amplifies rounding. In 12 simulated daily series the terms were the same in 6 and forecasts moved by up to 0.18 (noise sd 1); 0.31.0 itself, with y changed by 1e-10, kept the terms in 8 and moved by up to 0.24. The RMSE over the holdout did not change systematically (geometric mean ratio 0.999). See `verification/results/ses_speed.md` and `ses_rounding.md`.
+
 twist v0.31.0 (Release date: unreleased)
 =======
 

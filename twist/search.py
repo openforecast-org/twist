@@ -197,6 +197,12 @@ class Path:
             y = y - level(y)[0]
         self.u, self.row, count = np.unique(u, axis=0, return_inverse=True, return_counts=True)
         self.row = self.row.ravel()
+        # (distinct positions, place of every row among them) of every clock, where they are fewer
+        self.places = None
+        if not self.diff and not self.trend:
+            places = [np.unique(v, return_inverse=True) for v in self.u.T]
+            if sum(len(v) for v, _ in places) < len(self.u):
+                self.places = places
         self.count, self.share = count, count / len(y)
         self.y = self.means(y)
         self.warp, self.ridge = model.warp, model.ridge
@@ -228,11 +234,29 @@ class Path:
         """Sines and cosines of the terms at the rows of the sample, or their changes; with
         smoother="twist" followed by the time on the trend clock. u: other positions."""
         u = self.u if u is None else u
+        if u is self.u and self.places is not None:
+            return self._waves_by_place(theta, terms, warp or self.warp)
         N, parts = np.array(terms, dtype=float), np.split(u, 2, axis=1) if self.diff else [u]
         X = [_waves(_clocks(theta, v, warp or self.warp), N) for v in parts]
         if self.trend:
             return np.hstack([X[0], u[:, -1:]])
         return X[0] - X[1] if self.diff else X[0]
+
+    def _waves_by_place(self, theta, terms, warp):
+        """waves at the rows of the sample, every clock warped, and the waves of the terms of one
+        clock computed, once per distinct position in its cycle (24 for the hours of a day)."""
+        w = [_clocks(theta[[c, self.C + c]], v[:, None], warp)[:, 0] for c, (v, _) in enumerate(self.places)]
+        K, rows = len(terms), len(self.u)
+        X = np.empty((rows, 2 * K), order="F")
+        for k, r in enumerate(terms):
+            on = [c for c in range(self.C) if r[c]]
+            if len(on) == 1:
+                g, back = 2 * math.pi * r[on[0]] * w[on[0]], self.places[on[0]][1]
+                X[:, k], X[:, K + k] = np.sin(g)[back], np.cos(g)[back]
+            else:
+                g = 2 * math.pi * sum(r[c] * w[c][self.places[c][1]] for c in on)
+                X[:, k], X[:, K + k] = np.sin(g), np.cos(g)
+        return X
 
     def means(self, z):
         return np.bincount(self.row, weights=z) / self.count

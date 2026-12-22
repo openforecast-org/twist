@@ -117,6 +117,17 @@ def whittaker_solve(w, inv_gap, lam, R):
 _svd_cache = OrderedDict()
 
 
+def _sinusoids(times, periods, N, step):
+    """The sines and cosines of seasonal_columns as they are, neither centred nor orthonormal."""
+    cap = int(min(periods, default=0) / step / 2)
+    K = [min(cap, int(p / step / 2)) for p in periods]
+    while sum(K) and 2 * sum(K) > (N - 3) / 2:
+        K = [max(k - 1, 0) for k in K]
+    cols = [f(2 * math.pi * k * times / p) for p, kk in zip(periods, K)
+            for k in range(1, kk + 1) for f in (np.sin, np.cos)]
+    return np.column_stack(cols) if cols else np.zeros((len(times), 0))
+
+
 def seasonal_columns(times, w, periods):
     """The fixed effects of REML at the sorted distinct times: sines and cosines of harmonics
     1 ... min(floor(m_1 / 2), m_j / 2) of every period m_j, m_1 the shortest period (all in usual
@@ -125,15 +136,9 @@ def seasonal_columns(times, w, periods):
     (the level holds the constant) and the columns made orthonormal, those in the span of the
     others dropped. Until 0.30.x the cap was 12 for every period (AC2, 2026-12-22: m_1 / 2)."""
     N, step = w.sum(), float(np.median(np.diff(times))) if len(times) > 1 else 1.0
-    cap = int(min(periods, default=0) / step / 2)
-    K = [min(cap, int(p / step / 2)) for p in periods]
-    while sum(K) and 2 * sum(K) > (N - 3) / 2:
-        K = [max(k - 1, 0) for k in K]
-    cols = [f(2 * math.pi * k * times / p) for p, kk in zip(periods, K)
-            for k in range(1, kk + 1) for f in (np.sin, np.cos)]
-    if not cols:
-        return np.zeros((len(times), 0))
-    Z = np.column_stack(cols)
+    Z = _sinusoids(times, periods, N, step)
+    if not Z.shape[1]:
+        return Z
     Z -= (w @ Z) / N
     h = hashlib.blake2b(digest_size=20)          # the SVD is kept: harmonics="auto" asks often
     for a in (times, w, Z):
@@ -484,6 +489,7 @@ _level_cache = OrderedDict()
 
 
 # ------------------------------------------------------------ SES (theta in SSOE form)
+BASIS_CACHE = 8                    # samples whose first-pass columns are kept (_first_pass)
 ALPHA_BOUNDS = (1e-4, 1 - 1e-4)    # of the smoothing parameter of smoother="ses"
 
 
@@ -521,6 +527,52 @@ def _ses_parts(alpha, Z):
     return P, (1 - alpha) ** np.arange(len(Z))
 
 
+def _regular(times, step):
+    """Whether the distinct times are evenly spaced (no gaps), to rounding."""
+    return bool(np.all(np.abs(np.diff(times) - step) <= 1e-9 * step))
+
+
+_basis_cache = OrderedDict()
+
+
+def _first_pass(t, periods, trend):
+    """(first_pass_columns(t, periods), Q), kept: harmonics="auto" asks again for the same times.
+    Q makes the profile over alpha cheap (_ses_mse). A linear filter turns a sinusoid into a
+    sinusoid of the same frequency plus a multiple of the start-up term g = (1 - alpha)^t, a
+    constant into g and the time tau into a constant plus a multiple of g. On evenly spaced times
+    the filtered regressors with g therefore span the same space as g with fixed columns,
+    whatever alpha: the sines and cosines themselves, and with a trend also the constant. Q is an
+    orthonormal basis of these columns; None with gaps, where SES skips times and this fails."""
+    t = np.asarray(t, dtype=float).ravel()
+    key = hashlib.blake2b(t.tobytes(), digest_size=20).digest(), tuple(periods), trend
+    if key not in _basis_cache:
+        H, times = first_pass_columns(t, periods), np.unique(t)
+        step, Q = float(np.median(np.diff(times))) if len(times) > 1 else 1.0, None
+        if len(times) == len(t) and _regular(times, step):
+            Z = _sinusoids(times, periods, len(times), step)
+            if trend:
+                Z = np.column_stack([np.ones(len(times)), Z])
+            U, d, _ = np.linalg.svd(Z, full_matrices=False)
+            Q = U[:, d > 1e-8 * d.max()] if Z.shape[1] else Z
+        _basis_cache[key] = H, Q
+        if len(_basis_cache) > BASIS_CACHE:
+            _basis_cache.popitem(last=False)
+    _basis_cache.move_to_end(key)
+    return _basis_cache[key]
+
+
+def _ses_mse(alpha, z, Q):
+    """The one-step MSE of _ses_solve from the basis Q of _first_pass: only z is filtered, and
+    the errors are projected off Q and the start-up term."""
+    P, g = _ses_parts(alpha, z)
+    e = z - P
+    e, g = e - Q @ (Q.T @ e), g - Q @ (Q.T @ g)
+    size = g @ g
+    if size > 1e-20:                             # g is not in the span of Q
+        e = e - g * ((g @ e) / size)
+    return float(np.mean(e ** 2))
+
+
 def _ses_solve(alpha, z, F):
     """ETS(A,N,N) with regressors F (the drift column tau among them) at a given alpha: the
     one-step errors e = (I - S)(z - F b) - (1 - alpha)^t l0 are linear in (l0, b), whose least
@@ -540,7 +592,7 @@ def _ses_level(alpha, w, l0):
     return lfilter([alpha], [1.0, alpha - 1.0], w, axis=0) + np.multiply.outer(g, l0)
 
 
-def ses_fit(t, y, trend=None, H=None, alpha=None):
+def ses_fit(t, y, trend=None, H=None, alpha=None, periods=None):
     """(times, level, record) of smoother="ses" (trend None) and "theta" (trend "theta"): ETS(A,N,N)
     with regressors (Hyndman et al. 2008), y_t = l_{t-1} + H_t b + e_t, l_t = l_{t-1} + alpha e_t;
     with trend "theta" also d tau_t, tau_t the time in steps, which is SES with drift d (theta in
@@ -549,7 +601,8 @@ def ses_fit(t, y, trend=None, H=None, alpha=None):
     solved by least squares (the GLS of the drift and of b under the model); alpha minimises the
     one-step MSE (Brent, bounded). The level at t_i is the filtered level of y - tau d - H b plus
     tau_i d; the forecasts carry half the drift (theta), none without a trend. H: the model's own
-    harmonic columns (rows as t), none by default. alpha: given (then not estimated). record:
+    harmonic columns (rows as t), none by default. periods, instead of H: the columns of
+    first_pass_columns, whose MSE costs one filter of y for every alpha (_ses_mse). alpha: given (then not estimated). record:
     alpha, mse, with the trend also trend, drift and slope per unit of t (slope = drift / 2)."""
     times, i, step, tau = _observed(t)
     y = np.asarray(y, dtype=float).ravel()
@@ -557,11 +610,13 @@ def ses_fit(t, y, trend=None, H=None, alpha=None):
     order[i] = np.arange(len(y))
     if trend not in (None, "theta"):
         raise ValueError("trend of smoother='ses' must be None or 'theta'")
+    H, Q = _first_pass(t, periods, trend) if periods is not None else (H, None)
     H = np.zeros((len(y), 0)) if H is None else np.asarray(H, dtype=float).reshape(len(y), -1)
     F = np.column_stack([tau[:, None] if trend else np.zeros((len(y), 0)), H[order]])
     z = y[order]
     if alpha is None:
-        mse = lambda a: float(np.mean(_ses_solve(a, z, F)[0] ** 2))  # noqa: E731
+        def mse(a):
+            return float(np.mean(_ses_solve(a, z, F)[0] ** 2)) if Q is None else _ses_mse(a, z, Q)
         alpha = minimize_scalar(mse, bounds=ALPHA_BOUNDS, method="bounded", options={"xatol": 1e-6}).x
     alpha = float(alpha)
     e, l0, b = _ses_solve(alpha, z, F)

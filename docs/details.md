@@ -486,6 +486,11 @@ The decisions where the design was silent are in `verification/global_plan.md`
   usual steps (the median step), which is the SSOE model with missing observations. Gaps and
   missing values of `y` (dropped by `fit`) need nothing more; repeated times raise a ValueError. `span` is not used. `tests/test_level_ses.py` checks the fit against the recursion over
   time with all parameters by a general optimiser (alpha to 1e-5, levels to 1e-4).
+  On evenly spaced times the profile over alpha needs one factorisation only: a linear filter turns
+  a sinusoid into one of the same frequency plus a multiple of the start-up term (1 - alpha)^t, a
+  constant into that term, and the time into a constant plus that term, so the filtered regressors
+  span fixed columns and (1 - alpha)^t for every alpha. Each alpha then costs one filter of y and a
+  projection (`_ses_mse`). With gaps the least squares problem is solved for every alpha.
 * **Moving average level** (`smoother="ma"`). The centred moving average of one period on the means
   at the sorted distinct times, by index: 2 x m for even m (weights 1/(2m), 1/m, ..., 1/(2m)),
   m terms for odd m, m the longest period (or `span`) in usual steps; at each end the mean of the

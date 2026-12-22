@@ -35,7 +35,7 @@ torch.set_num_threads(1)
 
 import twist  # noqa: E402
 from twist import TwistGlobal, TwistTS  # noqa: E402
-from twist.level import first_pass_columns, fit_level, ses_fit  # noqa: E402
+from twist.level import fit_level, ses_fit  # noqa: E402
 
 ARMS = ("theta", "theta_msoe", "ses")
 
@@ -76,7 +76,7 @@ def cpu(f):
 
 
 def main():
-    lines = ["# Speed of smoother 'theta' (SSOE, 0.31.0), 'theta_msoe' and 'ses' (simulated)", "",
+    lines = ["# Speed of smoother 'theta' (SSOE), 'theta_msoe' and 'ses' (simulated)", "",
              f"twist {twist.__version__}, `verification/ses_speed.py` (design in its docstring). CPU seconds "
              "(`time.process_time`), one process, one thread per library, nice 19, one fit each.", "",
              "| series | smoother | CPU s of the fit | ratio to theta_msoe | forecast RMSE | alpha | lambda | slope |",
@@ -96,11 +96,11 @@ def main():
             lines = [x.replace(f"{{{arm}}}", f"{out[arm] / out['theta_msoe']:.2f}") if x.startswith(f"| {name} |") else x
                      for x in lines]
         if name.startswith("hourly"):
-            _, s_ses = cpu(lambda: ses_fit(t[:n], y[:n], "theta", first_pass_columns(t[:n], periods)))
+            _, s_ses = cpu(lambda: ses_fit(t[:n], y[:n], "theta", periods=periods))
             _, s_msoe = cpu(lambda: fit_level(t[:n] + 1e-9 * np.pi, y[:n], "theta", periods=periods))  # no cache hit
             level_line = (f"Level alone on the hourly series (one smoothing of y): `ses_fit` with drift and the "
                           f"first-pass columns (the REML set) {s_ses:.2f} s; `fit_level(trend='theta')` (REML, "
-                          f"12-per-period harmonics) {s_msoe:.2f} s.")
+                          f"the same harmonics) {s_msoe:.2f} s.")
     T, Y, L, n = panel()
     tr, yr, sr = (a[:, :n].ravel() for a in (T, Y, L))
     th, yh, sh = (a[:, n:].ravel() for a in (T, Y, L))

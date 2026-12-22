@@ -15,7 +15,7 @@ from .base import _TwistBase
 from .features import EPS, RIDGE, Joint, choose_number
 from .growth import Units
 from .layers import DTYPE, TWO_PI, angles, design
-from .level import (extend, fit_level, first_pass_columns, last_before, neighbours, public_level, resolve_level, ses_fit,
+from .level import (extend, fit_level, last_before, neighbours, public_level, resolve_level, ses_fit,
                     smooth, stl_window)
 from .search import choose_terms, linear_time, parse_harmonics, slope_factor, trend_clock
 
@@ -579,9 +579,7 @@ class TwistTS(_TwistBase):
         by the one-step MSE and regressors H: the model's own waves after training, None before
         (twist.level.first_pass_columns)."""
         if self._method == "ses":
-            if H is None:
-                H = first_pass_columns(t, self.periods)
-            return ses_fit(t, z, self.trend, H)
+            return ses_fit(t, z, self.trend, H, periods=self.periods if H is None else None)
         if self._method == "whittaker":
             return fit_level(t, z, self.trend, periods=self.periods)
         return (*smooth(self._method, t, z, span), {})
