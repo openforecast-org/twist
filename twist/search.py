@@ -58,7 +58,8 @@ def slope_factor(trend_slope):
 
 def linear_time(t, trend, factor=1.0):
     """The column of b (smoother='twist'): (t - start) / M up to the end of the training sample,
-    then factor * (t - end) / M more (the slope of the forecasts is factor * b)."""
+    then factor * (t - end) / M more (the slope of the forecasts is factor * b). trend["end"]: a
+    number, or one for every row (TwistGlobal: the end of the row's series)."""
     t = np.asarray(t, dtype=float)
     end = trend["end"]
     return (np.minimum(t, end) - trend["start"] + factor * np.maximum(t - end, 0.0)) / trend["M"]

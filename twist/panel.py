@@ -26,8 +26,8 @@ drift.
 
 With smoother='twist' there is no level (l_i = 0): every series has its own a_i + b_i t
 (unpenalised, the per-series block of the head) and the trend clock is on the panel's calendar
-(start at the panel's first time, M = 2 x its span, not warped, frozen at its end, where every
-series must end). With trend_pooling (default) the trend waves are shared columns as the
+(start at the panel's first time, M = 2 x its span, not warped), frozen for every series at
+that series' own last observed time; the series may end at different times. With trend_pooling (default) the trend waves are shared columns as the
 seasonal ones: coefficients beta + delta_i, delta_i under a lambda of its own (lambda_trend_,
 GCV), and only within the band of frequencies of the series' own span; without it every series
 has trend coefficients of its own (ridge * n_i, the same band). docs/details.md, "Global model"."""
@@ -59,22 +59,25 @@ class GlobalSeasonalNet(SeasonalNet):
     """SeasonalNet with shifts t0 of every clock for every series (n_series x clocks); the
     warps and the multipliers are shared. prep["series"] holds the series of every row.
 
-    trend = (M, start, end) (smoother='twist'): the trend clock on the panel's calendar, last,
-    at (min(t, end) - start) / M for every series, not warped (d = 1) and frozen at end."""
+    trend = (M, start, ends) (smoother='twist'): the trend clock on the panel's calendar, last,
+    at (min(t, ends[i]) - start) / M for series i, not warped (d = 1) and frozen at the series'
+    own last observed time ends[i]."""
 
     def __init__(self, periods, multipliers, n_series, warp="power", trend=None):
         super().__init__(periods, multipliers, "period", warp)
         self.phi = nn.Parameter(torch.zeros(n_series, len(periods), dtype=DTYPE))
         self.series_trend = trend is not None
         if self.series_trend:
-            self.register_buffer("calendar", torch.tensor([float(v) for v in trend], dtype=DTYPE))
+            M, start, ends = trend
+            self.register_buffer("calendar", torch.tensor([M, start], dtype=DTYPE))
+            self.register_buffer("ends", torch.tensor(ends, dtype=DTYPE))
 
     def hidden_values(self, prep):
         u = torch.remainder(prep["t"][:, None] + self.t0()[prep["series"]], self.m) / self.m
         c = self._warp(u, self.exponents())
         if self.series_trend:
-            M, start, end = self.calendar
-            v = torch.clamp((torch.clamp(prep["t"], max=end) - start) / M, min=0.0)
+            M, start = self.calendar
+            v = torch.clamp((torch.minimum(prep["t"], self.ends[prep["series"]]) - start) / M, min=0.0)
             c = torch.cat([c, v[:, None]], dim=1)
         return [c, TWO_PI * c @ self.N.T]
 
@@ -277,9 +280,9 @@ class TwistGlobal(_TwistBase):
           (between its own observations one time step apart) are fitted by the changes of the
           network plus a drift, as in TwistTS; the forecasts carry no drift.
         * 'twist': no level; every series has its own a_i + b_i t (own_, slope_) and the trend
-          clock on the panel's calendar (M = 2 x the panel's span, d = 1, frozen at the panel's
-          end; every series must end there, NotImplementedError otherwise), K trend harmonics at
-          most the panel's K_max. Trend coefficients beta_ + trend_delta_ (trend_coef_) with
+          clock on the panel's calendar (M = 2 x the panel's span, d = 1), frozen for every
+          series at its own last observed time (level_[i]["end"]; the series may end at
+          different times), K trend harmonics at most the panel's K_max. Trend coefficients beta_ + trend_delta_ (trend_coef_) with
           pooling. The scale is the sd of y less its least-squares line. See TwistTS and
           docs/details.md, "Global model".
         * None: no level.
@@ -396,7 +399,7 @@ class TwistGlobal(_TwistBase):
             coef = np.linalg.lstsq(X, z[r], rcond=None)[0]
             rel[i] = np.arctan2(coef[k + C:], coef[k:k + C]) * m / TWO_PI
         nets = []
-        trend = None if self._trend is None else (self._trend["M"], self._trend["start"], self._trend["end"])
+        trend = None if self._trend is None else (self._trend["M"], self._trend["start"], self._trend["ends"])
         for c in start_shifts(self.periods, STARTS, self.seed, False, t):
             net = GlobalSeasonalNet(self.periods, self.multipliers, self.n_series_, self.warp, trend)
             net.set_t0(rel + c)
@@ -478,6 +481,11 @@ class TwistGlobal(_TwistBase):
         D, rows, power = self._changes(W, prep)
         G, h, zz, n = moments(D, prep["y"], rows, self.n_series_)
         return solve_heads(G, h, zz, n, lam, self.ridge, power, self.r_)
+
+    def _linear(self, t, s, factor=1.0):
+        """smoother='twist': the column of b_i at the times t of the series s (linear_time, every
+        row with the end of its own series)."""
+        return linear_time(t, {**self._trend, "end": self._trend["ends"][s]}, factor)
 
     def _design(self, g, prep):
         """The design without its column of ones: the sines and cosines of the phases g; with
@@ -587,12 +595,7 @@ class TwistGlobal(_TwistBase):
         if twist:       # no level: the scale from y less its least-squares line
             spread = self.scale_ = np.array([np.std(y[r] - np.polyval(np.polyfit(t[r], y[r], 1), t[r])) or 1.0
                                              for r in rows])
-            ends = np.array([t[r].max() for r in rows])
-            if np.ptp(ends) > 0:
-                raise NotImplementedError(
-                    "smoother='twist' in TwistGlobal needs every series to end at the same time (the trend "
-                    f"clock is frozen at the panel's end); the series end between {ends.min():g} and "
-                    f"{ends.max():g}")
+            ends = np.array([t[r].max() for r in rows])            # where every series' clock is frozen
             start, M, kmax = trend_clock(t, self.periods)          # the panel's calendar
             own_clock = np.array([trend_clock(t[r], self.periods) for r in rows])
             own_kmax = own_clock[:, 2].astype(int)
@@ -619,7 +622,7 @@ class TwistGlobal(_TwistBase):
                 terms = [row for row in terms if row[-1] <= kmax]
             self._set_terms(terms)
         if twist:
-            self._trend = {"start": start, "M": M, "K_max": kmax, "end": float(ends[0]), "K_max_i": own_kmax,
+            self._trend = {"start": start, "M": M, "K_max": kmax, "ends": ends, "K_max_i": own_kmax,
                            "M_i": own_clock[:, 1]}
             last = np.array(self.multipliers)[:, -1]
             self._trend_terms = torch.as_tensor(last != 0)
@@ -629,7 +632,7 @@ class TwistGlobal(_TwistBase):
         prep = {"t": torch.tensor(t, dtype=DTYPE), "series": torch.as_tensor(s),
                 "y": torch.tensor((y - level) / self.scale_[s], dtype=DTYPE)}
         if twist:
-            prep["linear"] = torch.tensor(linear_time(t, self._trend), dtype=DTYPE)
+            prep["linear"] = torch.tensor(self._linear(t, s), dtype=DTYPE)
         if rw:
             prep["y"] = torch.tensor(change / self.scale_[by], dtype=DTYPE)
             prep["pairs"] = torch.as_tensor(now), torch.as_tensor(before)
@@ -685,7 +688,7 @@ class TwistGlobal(_TwistBase):
             self.level_ = [] if self._method is not None else None
             for i, r in enumerate(rows):
                 if twist:       # no level (zero); the calendar trend clock, the series' own K_max_i
-                    self.level_.append({"method": "twist", "start": start, "M": M, "end": float(ends[0]),
+                    self.level_.append({"method": "twist", "start": start, "M": M, "end": float(ends[i]),
                                         "K_max": int(own_kmax[i]), "K_max_panel": kmax, "d": 1.0})
                 elif self._method is not None:
                     times, values, level[r], slope, extra = self._smooth(
@@ -793,7 +796,7 @@ class TwistGlobal(_TwistBase):
         s = self._index(series)
         prep = {"t": torch.tensor(t, dtype=DTYPE), "series": torch.as_tensor(s)}
         if self._trend is not None:
-            prep["linear"] = torch.tensor(linear_time(t, self._trend, slope_factor(self.trend_slope)), dtype=DTYPE)
+            prep["linear"] = torch.tensor(self._linear(t, s, slope_factor(self.trend_slope)), dtype=DTYPE)
         W = self._waves(prep).numpy()
         if self._trend is None:
             z = self.c0_[s] + np.sum(W * (self.b_ + self.delta_)[s], axis=1)

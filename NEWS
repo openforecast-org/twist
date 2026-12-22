@@ -1,3 +1,9 @@
+twist v0.34.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistGlobal(smoother="twist")` accepts series that end at different times (it raised NotImplementedError). The trend clock stays on the panel's calendar, with the same pooling and per-series band, and is frozen for every series at its own last observed time: beyond it the trend waves are constant and the line continues with the slope of `trend_slope`. `level_[i]["end"]` is the series' own end. The shared parameters are still fitted to all the data of the panel. Fits and forecasts of panels whose series end together are unchanged. See `docs/details.md`, "Global model".
+
 twist v0.33.2 (Release date: unreleased)
 =======
 

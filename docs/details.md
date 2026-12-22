@@ -221,14 +221,20 @@ The decisions where the design was silent are in `verification/global_plan.md`
 **Trend clock** (`smoother="twist"`; 0.30.0, a calendar clock with partial pooling). As in
 `TwistTS` (frozen, not warped, `trend_slope`), with the trend clock on the panel's calendar:
 
-    y_i(t) = s_i * (a_i + b_i u(t) + P(t) (beta + gamma_i) + W_i(t) (b + delta_i)),
-    u(t) = (t - start) / M,  P = [sin and cos of 2 pi k min(u(t), u_end), k in the trend terms].
+    y_i(t) = s_i * (a_i + b_i u(t) + P_i(t) (beta + gamma_i) + W_i(t) (b + delta_i)),
+    u(t) = (t - start) / M,  P_i = [sin and cos of 2 pi k min(u(t), u(end_i)), k in the trend terms].
 
-* **Calendar.** `start` is the panel's first time, `M = 2 n` with n the panel's span, `u_end`
-  the panel's last time: one clock for all series, frozen there. Every series must end at the
-  panel's end (NotImplementedError otherwise, for now: with different ends a series' trend
-  would be frozen at a time it has not reached, or forecast from a later origin than its own).
-  Series may start later. No level (`l_i = 0`).
+* **Calendar.** `start` is the panel's first time, `M = 2 n` with n the panel's span: one clock
+  for all series. Series may start and end at different times. No level (`l_i = 0`).
+* **Frozen at the series' own end** (0.34.0; before, series with different ends were refused).
+  `end_i` (`level_[i]["end"]`) is the last observed time of series i: beyond it its trend waves
+  stay at their values at `end_i` and its line continues with the slope `b_i` times the factor of
+  `trend_slope`. So a series that stops before the panel is forecast from its own origin, not
+  along the part of the trend that only the others have reached. In the sample `t <= end_i`,
+  so the ends do not enter the fit, only the forecasts. The shared parameters (`beta`, `b`, the
+  warps, the lambdas) are fitted to all series over the whole panel, hence also to observations
+  of other series later than `end_i`: for a forecast made at `end_i` in real time, cut the
+  whole panel there.
 * `a_i`, `b_i` (`own_`; `c0_` is `a_i`, `slope_` is `b_i` per unit of t) are per series and
   unpenalised: they form the per-series block of the closed-form head with the seasonal
   deviations.

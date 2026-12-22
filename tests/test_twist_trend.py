@@ -136,10 +136,6 @@ def test_global_twist():
         assert np.sqrt(np.mean((model.predict(t[-48:], s[-48:]) - y[-48:]) ** 2)) < 0.35   # noise sd 0.2
     with pytest.raises(ValueError, match="K_max = 68"):
         TwistGlobal(periods=(24,), harmonics=[1, 69], smoother="twist").fit(*fit)
-    ends = [np.r_[fit[0][fit[2] != 2], fit[0][fit[2] == 2][:-5]], np.r_[fit[1][fit[2] != 2], fit[1][fit[2] == 2][:-5]],
-            np.r_[fit[2][fit[2] != 2], fit[2][fit[2] == 2][:-5]]]
-    with pytest.raises(NotImplementedError, match="end at the same time"):
-        TwistGlobal(periods=(24,), harmonics=[1, 1], smoother="twist").fit(*ends)
 
 
 def test_frozen_trend_clock():
