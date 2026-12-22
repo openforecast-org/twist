@@ -123,7 +123,7 @@ def twistts_tan(t, y, t_new, freq, seed=0, **_):
     return twistts(t, y, t_new, freq, seed=seed, warp="tan")
 
 
-def twistglobal(panel, t_new, freq, seed=0):
+def twistglobal(panel, t_new, freq, seed=0, warp="power"):
     """panel: list of (label, t, y). Returns {label: forecast}, info."""
     from twist import TwistGlobal
     t = np.concatenate([p[1] for p in panel])
@@ -131,13 +131,17 @@ def twistglobal(panel, t_new, freq, seed=0):
     lab = np.concatenate([[p[0]] * len(p[1]) for p in panel])
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        m = TwistGlobal(periods=FREQS[freq]["periods"], seed=seed).fit(t, y, lab)
+        m = TwistGlobal(periods=FREQS[freq]["periods"], seed=seed, warp=warp).fit(t, y, lab)
         fc = {p[0]: np.asarray(m.predict(t_new, np.full(len(t_new), p[0])), float) for p in panel}
     info = {"warnings": [str(w.message)[:200] for w in caught]}
     for key in ("converged", "n_iter", "objective", "lambda", "weight"):
         if key in m.diagnostics_:
             info[key] = _plain(m.diagnostics_[key])
     return fc, info
+
+
+def twistglobal_tan(panel, t_new, freq, seed=0):
+    return twistglobal(panel, t_new, freq, seed=seed, warp="tan")
 
 
 def _plain(v):
@@ -151,6 +155,7 @@ def _plain(v):
 
 
 PY_METHODS = {"snaive": snaive, "lr": lr, "rf": rf, "lgbm": lgbm, "twistts": twistts, "twistts_tan": twistts_tan}
+GLOBAL_METHODS = {"twistglobal": twistglobal, "twistglobal_tan": twistglobal_tan}
 
 
 def run_py(method, t, y, t_new, freq, seed=0):

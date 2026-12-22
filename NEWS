@@ -1,3 +1,9 @@
+twist v0.34.1 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `experiments/electricity`: new method `twistglobal_tan` (TwistGlobal with warp="tan"), run only when named in `--methods`. The methods with warp="tan" are left out of the Friedman test and compared with their warp="power" version in a separate analysis (`power_tan.py`): regret over series, frequencies and horizon sets, and a Diebold-Mariano test per frequency and horizon set (Newey-West variance over the origins with overlapping forecast windows, Harvey-Leybourne-Newbold factor, Holm adjustment). The other results and the package are unchanged.
+
 twist v0.34.0 (Release date: unreleased)
 =======
 

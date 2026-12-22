@@ -13,7 +13,9 @@ Every forecast is written to its own file under --cache (resumable: a file that 
 computed again), then evaluated: RMSSE (M5: the RMSE over the scored steps over the root mean
 square of the one-step naive errors in the training window), per origin and per horizon step;
 summaries over series and origins; for Q2 a Friedman test with Nemenyi post-hoc comparisons per
-frequency and horizon set; for Q3 the RMSE ratio TwistGlobal / TwistTS per zone. Results go to
+frequency and horizon set; for Q3 the RMSE ratio TwistGlobal / TwistTS per zone. The methods with
+warp="tan" run only when named in --methods: they are left out of the Friedman test and of the
+ratios of Q3, and compared with their warp="power" version in power_tan.py. Results go to
 $CLAIMSET_RESULTS (JSON list) and tables to $CLAIMSET_RUN_DIR (or --cache).
 
 Usage:
@@ -37,8 +39,9 @@ import pandas as pd                                     # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(1, str(Path(__file__).resolve().parents[2]))       # the twist package
-from common import (FREQS, GEF17, HERE, METHODS_Q2, METHODS_Q3, R_METHODS, SCHEMES,  # noqa: E402
-                    STOCHASTIC, load, origins, scale, seeds, time_index, window)
+from common import (FREQS, GEF17, GLOBAL, HERE, METHODS_Q2, METHODS_Q3, R_METHODS,  # noqa: E402
+                    SCHEMES, STOCHASTIC, TAN_PAIRS, load, origins, scale, seeds, time_index, window)
+import power_tan                                        # noqa: E402
 
 CHUNK = 13          # origins per task
 
@@ -56,7 +59,7 @@ def build_tasks(data, args):
         for scheme in SCHEMES:
             for method in methods:
                 sds = seed_list if method in STOCHASTIC else [0]
-                if method == "twistglobal":
+                if method in GLOBAL:
                     times = data[freq][GEF17[0]][0]
                     for sd in sds:
                         for o in origins(GEF17[0], times, freq, scheme, args.max_origins):
@@ -72,7 +75,8 @@ def build_tasks(data, args):
                                           "method": method, "series": s, "freq": freq,
                                           "scheme": scheme, "seed": sd,
                                           "origins": ors[c:c + CHUNK]})
-    cost = {"tbats": 0, "dhr": 1, "twistglobal": 2, "adam": 3, "twistts": 4, "twistts_tan": 4, "gam": 5}
+    cost = {"tbats": 0, "dhr": 1, "twistglobal": 2, "twistglobal_tan": 2, "adam": 3,
+            "twistts": 4, "twistts_tan": 4, "gam": 5}
     tasks.sort(key=lambda t: (t["freq"] != "hourly", cost.get(t["method"], 9)))
     return tasks
 
@@ -85,7 +89,7 @@ def run_task(task):
         path = out_path(cache, method, "GEF17", freq, scheme, o["label"], task["seed"])
         if path.exists():
             return 0
-        from methods import twistglobal
+        from methods import GLOBAL_METHODS
         panel = []
         for z in GEF17:
             times, y = data[freq][z]
@@ -95,7 +99,7 @@ def run_task(task):
         t_new = time_index(times[o["origin"]:o["origin"] + 1], freq)[0] + np.arange(1, o["H"] + 1) - 1
         tic, wall = time.process_time(), time.time()
         try:
-            fc, info = twistglobal(panel, t_new, freq, seed=task["seed"])
+            fc, info = GLOBAL_METHODS[method](panel, t_new, freq, seed=task["seed"])
             failed = not all(np.all(np.isfinite(v)) for v in fc.values())
             err = None
         except Exception as e:
@@ -188,14 +192,14 @@ def read_forecasts(data, args, methods):
                         else np.asarray((stamp - stamp[0]) // pd.Timedelta("1D"))
                     for method in methods:
                         for sd in (seed_list if method in STOCHASTIC else [0]):
-                            if method == "twistglobal":
+                            if method in GLOBAL:
                                 p = out_path(args.cache, method, "GEF17", freq, scheme, o["label"], sd)
                             else:
                                 p = out_path(args.cache, method, s, freq, scheme, o["label"], sd)
                             rec = json.loads(p.read_text()) if p.exists() else None
                             fc = None
                             if rec is not None and not rec["failed"]:
-                                fc = rec["forecast"][s] if method == "twistglobal" else rec["forecast"]
+                                fc = rec["forecast"][s] if method in GLOBAL else rec["forecast"]
                                 fc = np.asarray(fc, float)[a:b]
                             failed = fc is None
                             if failed:                     # fallback: seasonal naive, counted
@@ -259,7 +263,8 @@ def evaluate_q2(df, steps, alpha=0.01):
             res.append({"variable": "RMSSE at horizon step, mean over series", "value": float(v),
                         "conditions": {"method": m, **c, "horizon step": int(lead)}})
         # Friedman with Nemenyi: blocks are (series, origin), values the RMSSE (seed mean)
-        wide = sub.pivot_table(index=["series", "origin"], columns="method", values="rmsse")
+        ranked = sub[~sub.method.isin([tan for _, tan in TAN_PAIRS])]
+        wide = ranked.pivot_table(index=["series", "origin"], columns="method", values="rmsse")
         wide = wide.dropna()
         k, n = wide.shape[1], wide.shape[0]
         if k >= 3:                                 # pilots may run fewer methods
@@ -355,6 +360,7 @@ def main():
     df.to_csv(outdir / f"rmsse_per_origin_{args.question}.csv", index=False)
     res = evaluate_q2(df, steps) if args.question == "Q2" else evaluate_q3(df)
     res += diagnostics(df)
+    res += power_tan.evaluate(df, data, args.max_origins)
     res.append({"variable": "missing forecast files", "value": int(df.missing.sum()), "conditions": {}})
     path = os.environ.get("CLAIMSET_RESULTS")
     with open(path or outdir / f"results_{args.question}.json", "w") as f:

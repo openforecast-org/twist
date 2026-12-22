@@ -38,7 +38,11 @@ GAP_MONTHS = {"GEF14": 0, "VIC": 0, **{z: 1 for z in GEF17}}
 
 MASTER_SEED = 20261220
 N_SEEDS = 5
-STOCHASTIC = ("twistts", "twistts_tan", "rf", "lgbm", "twistglobal")
+STOCHASTIC = ("twistts", "twistts_tan", "rf", "lgbm", "twistglobal", "twistglobal_tan")
+GLOBAL = ("twistglobal", "twistglobal_tan")          # one fit for the ten GEF17 zones
+# (warp="power", warp="tan"); the tan methods run only when named in --methods and are compared
+# with their power version only (power_tan.py), not ranked with the other methods
+TAN_PAIRS = (("twistts", "twistts_tan"), ("twistglobal", "twistglobal_tan"))
 METHODS_Q2 = ("snaive", "twistts", "tbats", "dhr", "adam", "lgbm", "rf", "lr", "gam")
 METHODS_Q3 = ("twistts", "twistglobal")
 R_METHODS = ("tbats", "dhr", "adam", "gam")
