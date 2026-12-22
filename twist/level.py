@@ -12,11 +12,15 @@ from collections import OrderedDict
 import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 from scipy.optimize import minimize, minimize_scalar
+from scipy.signal import lfilter
 from scipy.sparse import csr_matrix
 
 # the public `smoother` of TwistTS and TwistGlobal -> the (method, trend) pair of the internals;
 # "twist" has no smoother: a + b t and a trend clock in the network (twist/search.py, trend_clock)
-SMOOTHERS = {None: (None, None), "theta": ("whittaker", "theta"), "drift": ("whittaker", "drift"),
+# "theta" (0.31.0): SES with half the GLS drift in single-source-of-error form; "theta_msoe" the
+# Whittaker local level with drift (the "theta" of 0.30.x and before)
+SMOOTHERS = {None: (None, None), "theta": ("ses", "theta"), "ses": ("ses", None),
+          "theta_msoe": ("whittaker", "theta"), "drift": ("whittaker", "drift"),
           "local": ("whittaker", "local"), "whittaker": ("whittaker", None), "lowess": ("lowess", None),
           "supsmu": ("supsmu", None), "ma": ("ma", None), "rw": ("diff", None),
           "twist": ("twist", None)}
@@ -111,17 +115,18 @@ def whittaker_solve(w, inv_gap, lam, R):
 
 
 _svd_cache = OrderedDict()
-SEASONAL_HARMONICS = 12            # most harmonics per period among the fixed effects of REML
 
 
 def seasonal_columns(times, w, periods):
     """The fixed effects of REML at the sorted distinct times: sines and cosines of harmonics
-    1 ... min(12, m / 2) of every period m (m in usual steps; 12 harmonics of m = 24 are its
-    whole seasonal pattern), fewer if more than (N - 3) / 2 columns, N the observations; the
-    weighted mean taken out of every column (the level holds the constant) and the columns made
-    orthonormal, those in the span of the others dropped."""
+    1 ... min(floor(m_1 / 2), m_j / 2) of every period m_j, m_1 the shortest period (all in usual
+    steps; floor(m_1 / 2) harmonics are the whole pattern of the shortest cycle), fewer if more
+    than (N - 3) / 2 columns, N the observations; the weighted mean taken out of every column
+    (the level holds the constant) and the columns made orthonormal, those in the span of the
+    others dropped. Until 0.30.x the cap was 12 for every period (AC2, 2026-12-22: m_1 / 2)."""
     N, step = w.sum(), float(np.median(np.diff(times))) if len(times) > 1 else 1.0
-    K = [min(SEASONAL_HARMONICS, int(p / step / 2)) for p in periods]
+    cap = int(min(periods, default=0) / step / 2)
+    K = [min(cap, int(p / step / 2)) for p in periods]
     while sum(K) and 2 * sum(K) > (N - 3) / 2:
         K = [max(k - 1, 0) for k in K]
     cols = [f(2 * math.pi * k * times / p) for p, kk in zip(periods, K)
@@ -478,6 +483,121 @@ LEVEL_CACHE = 64
 _level_cache = OrderedDict()
 
 
+# ------------------------------------------------------------ SES (theta in SSOE form)
+ALPHA_BOUNDS = (1e-4, 1 - 1e-4)    # of the smoothing parameter of smoother="ses"
+
+
+def _observed(t):
+    """(sorted distinct times, place of every t among them, step, tau) for smoother="ses": tau is
+    the time in usual steps (the median step) from the first time. ValueError for repeated times.
+    Gaps need nothing: at a time without an observation there is no error, so the level net of
+    the drift line does not move, and SES runs over the observed times only, the drift column
+    being the time itself (missing values of y, dropped by fit, leave such gaps)."""
+    t = np.asarray(t, dtype=float).ravel()
+    times, i = np.unique(t, return_inverse=True)
+    if len(times) < len(t):
+        raise ValueError("smoother='ses' and 'theta' need distinct times (one observation per time)")
+    if len(times) < 3:
+        raise ValueError("smoother='ses' and 'theta' need at least three observations")
+    step = float(np.median(np.diff(times)))
+    return times, i.ravel(), step, (times - times[0]) / step
+
+
+def first_pass_columns(t, periods):
+    """The regressors of smoother "ses" and "theta" before the warps are learned (the first
+    smoothing of y, and the levels of the search of harmonics="auto"), at the rows of t (distinct
+    times): the fixed effects of the REML (seasonal_columns: harmonics 1 ... min(floor(m_1 / 2),
+    m_j / 2) of every period m_j, m_1 the shortest period). The level must not take cycles that the network has not learned yet; the model's
+    own unwarped columns miss the warped shape, and a causal filter would carry the rest of the
+    cycle into the level with a lag."""
+    times, i = np.unique(np.asarray(t, dtype=float).ravel(), return_inverse=True)
+    return seasonal_columns(times, np.ones(len(times)), periods)[i.ravel()]
+
+
+def _ses_parts(alpha, Z):
+    """One-step predictions by SES with alpha of every column of Z from a start of zero, and the
+    weight (1 - alpha)^t of the start: p_t = (1 - alpha) p_{t-1} + alpha z_{t-1}, p_0 = l0."""
+    P = lfilter([0.0, alpha], [1.0, alpha - 1.0], Z, axis=0)
+    return P, (1 - alpha) ** np.arange(len(Z))
+
+
+def _ses_solve(alpha, z, F):
+    """ETS(A,N,N) with regressors F (the drift column tau among them) at a given alpha: the
+    one-step errors e = (I - S)(z - F b) - (1 - alpha)^t l0 are linear in (l0, b), whose least
+    squares solution is the exact maximum likelihood estimate given alpha (SSOE: the errors are
+    the innovations). (one-step errors, l0, b)."""
+    P, g = _ses_parts(alpha, np.column_stack([z, F]))
+    E = np.column_stack([z, F]) - P
+    A = np.column_stack([g, E[:, 1:]])
+    coef = np.linalg.lstsq(A, E[:, 0], rcond=None)[0]
+    return E[:, 0] - A @ coef, coef[0], coef[1:]
+
+
+def _ses_level(alpha, w, l0):
+    """The filtered levels l_t = (1 - alpha) l_{t-1} + alpha w_t, l_{-1} = l0, of a vector or of
+    every column of a matrix (no loop in Python: one linear filter)."""
+    g = (1 - alpha) ** np.arange(1, len(w) + 1)
+    return lfilter([alpha], [1.0, alpha - 1.0], w, axis=0) + np.multiply.outer(g, l0)
+
+
+def ses_fit(t, y, trend=None, H=None, alpha=None):
+    """(times, level, record) of smoother="ses" (trend None) and "theta" (trend "theta"): ETS(A,N,N)
+    with regressors (Hyndman et al. 2008), y_t = l_{t-1} + H_t b + e_t, l_t = l_{t-1} + alpha e_t;
+    with trend "theta" also d tau_t, tau_t the time in steps, which is SES with drift d (theta in
+    single-source-of-error form, Hyndman and Billah 2003, IJF 19(2)). For a given alpha the
+    one-step errors are linear in (l0, d, b): y, tau and the columns of H are filtered once and
+    solved by least squares (the GLS of the drift and of b under the model); alpha minimises the
+    one-step MSE (Brent, bounded). The level at t_i is the filtered level of y - tau d - H b plus
+    tau_i d; the forecasts carry half the drift (theta), none without a trend. H: the model's own
+    harmonic columns (rows as t), none by default. alpha: given (then not estimated). record:
+    alpha, mse, with the trend also trend, drift and slope per unit of t (slope = drift / 2)."""
+    times, i, step, tau = _observed(t)
+    y = np.asarray(y, dtype=float).ravel()
+    order = np.empty(len(times), dtype=int)
+    order[i] = np.arange(len(y))
+    if trend not in (None, "theta"):
+        raise ValueError("trend of smoother='ses' must be None or 'theta'")
+    H = np.zeros((len(y), 0)) if H is None else np.asarray(H, dtype=float).reshape(len(y), -1)
+    F = np.column_stack([tau[:, None] if trend else np.zeros((len(y), 0)), H[order]])
+    z = y[order]
+    if alpha is None:
+        mse = lambda a: float(np.mean(_ses_solve(a, z, F)[0] ** 2))  # noqa: E731
+        alpha = minimize_scalar(mse, bounds=ALPHA_BOUNDS, method="bounded", options={"xatol": 1e-6}).x
+    alpha = float(alpha)
+    e, l0, b = _ses_solve(alpha, z, F)
+    d = float(b[0]) if trend else 0.0
+    level = _ses_level(alpha, z - F @ b, l0) + tau * d
+    record = {"alpha": alpha, "mse": float(np.mean(e ** 2))}
+    if trend:
+        record.update(trend=trend, drift=d / step, slope=0.5 * d / step)
+    return times, level, record
+
+
+def ses_smoother(t, alpha, trend=None):
+    """The linear map of smoother("ses", t, None, alpha, trend): the level at the sorted distinct
+    times of a vector or of every column of a matrix with alpha held, l0 (and with trend "theta"
+    the drift) solved for each (no other regressors), and its slope (attribute, half the drift
+    per unit of t; 0 without a trend). (I - S) is then (1 - alpha) times the one-step errors less
+    their projection on the start (and drift) columns, so fitting (I - S) y on (I - S) Z is the
+    ETS(A,N,N) regression with Z among the regressors at this alpha (Frisch-Waugh-Lovell)."""
+    times, i, step, tau = _observed(t)
+    P, g = _ses_parts(alpha, tau)
+    A = np.column_stack([g, tau - P]) if trend else g[:, None]
+    pinv = np.linalg.pinv(A)
+
+    def parts(Z):
+        z = np.empty_like(np.asarray(Z, dtype=float))
+        z[i] = Z
+        coef = pinv @ (z - _ses_parts(alpha, z)[0])
+        return z, coef[0], (coef[1] if trend else np.zeros(np.shape(z)[1:]))
+
+    def level(Z):
+        z, l0, d = parts(Z)
+        return _ses_level(alpha, z - np.multiply.outer(tau, d), l0) + np.multiply.outer(tau, d)
+    level.slope = lambda Z: 0.5 * parts(Z)[2] / step
+    return level
+
+
 def extend(t, times, values, slope=0.0):
     """The level at t: interpolated inside the sample, flat before it, and after it the last
     level plus slope * (t - last time)."""
@@ -560,6 +680,10 @@ def smoother(method, t, span, lam=None, trend=None):
         step = float(np.median(np.diff(times))) if len(times) > 1 else 1.0
         M = (ma_matrix(len(times), max(1, round(span / step))) @ mean).tocsr()
         return (lambda Z: M @ Z), times, i
+    if method == "ses":
+        if lam is None:
+            raise ValueError("the SES smoother as a matrix needs alpha")
+        return ses_smoother(t, float(lam), trend), times, i
     if method == "whittaker":
         if lam is None:
             raise ValueError("the Whittaker smoother as a matrix needs lambda")

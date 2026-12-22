@@ -42,7 +42,7 @@ from torch import nn
 
 from .base import _TwistBase
 from .layers import DTYPE, TWO_PI, wave_power
-from .level import extend, fit_level, last_before, neighbours, resolve_level, smooth
+from .level import extend, fit_level, first_pass_columns, last_before, neighbours, resolve_level, ses_fit, smooth
 from .search import STARTS, choose_terms_pooled, linear_time, slope_factor, trend_clock
 from .ts import TAN_START_K, WARPS, SeasonalNet, build_multipliers, default_span, parse_clocks, start_shifts
 
@@ -253,15 +253,21 @@ class TwistGlobal(_TwistBase):
         (twist/search.py, choose_terms_pooled); a list such as ['auto', 'auto', 3] searches only
         the clocks marked 'auto'. Series with too few cycles of a searched period take no part in
         the search; if no series has more than three, ValueError (give those harmonics).
-    smoother : 'theta' (the default), 'drift', 'local', 'whittaker', 'lowess', 'supsmu', 'ma', 'rw', 'twist' or None
+    smoother : 'theta' (the default), 'ses', 'theta_msoe', 'drift', 'local', 'whittaker', 'lowess', 'supsmu', 'ma', 'rw', 'twist' or None
         How the non-seasonal component (the level or trend, as in STL) is estimated and
         extrapolated: y = level + network. y is smoothed, the network is fitted to the rest, y
         less the network is smoothed, and the head is solved once more (no training), for every
         series on its own. Values:
 
-        * 'theta' (default): Whittaker level; forecasts with half the GLS drift (Hyndman &
-          Billah 2003).
-        * 'drift': the same level; forecasts with the full GLS drift.
+        * 'theta' (default, 0.31.0): theta in single-source-of-error form (Hyndman & Billah
+          2003), for every series: SES with drift, ETS(A,N,N) with the drift column and the
+          harmonic columns as regressors (before training the REML-type set with at most m_1 / 2
+          harmonics, m_1 the shortest period, then the model's own waves); forecasts with half the GLS drift. Gaps:
+          no update at a missing time. level_[i]["alpha"].
+        * 'ses': the same without the drift: flat forecasts from the last SES level.
+        * 'theta_msoe': the 'theta' of 0.30.x and before: Whittaker level (local level model
+          with drift, lambda by REML); forecasts with half the GLS drift.
+        * 'drift': the Whittaker level of 'theta_msoe'; forecasts with the full GLS drift.
         * 'local': Harvey's local linear trend; forecasts with the smoothed last slope.
         * 'whittaker': flat; the smoother of the local level model, lambda by REML.
         * 'lowess': the lowess of the greybox package.
@@ -283,7 +289,7 @@ class TwistGlobal(_TwistBase):
         twist.level.SMOOTHERS. See docs/details.md.
     span : float or None
         The smoother's window in time units; None: from the longest period and the series' own
-        sampling, as in TwistTS. Not used by whittaker.
+        sampling, as in TwistTS. Not used by whittaker and ses.
     transform : None (the default) or 'log'
         'log' fits log y (every observed y must be positive) and forecasts exp of it, without
         a bias correction.
@@ -682,8 +688,9 @@ class TwistGlobal(_TwistBase):
                     self.level_.append({"method": "twist", "start": start, "M": M, "end": float(ends[0]),
                                         "K_max": int(own_kmax[i]), "K_max_panel": kmax, "d": 1.0})
                 elif self._method is not None:
-                    times, values, level[r], slope = self._smooth(t[r], y[r] - self.scale_[i] * z_fit[r])
-                    self.level_.append({"method": self._method, "t": times, "values": values})
+                    times, values, level[r], slope, extra = self._smooth(
+                        t[r], y[r] - self.scale_[i] * z_fit[r], W.numpy()[r] if self._method == "ses" else None, True)
+                    self.level_.append({"method": self._method, "t": times, "values": values, **extra})
                     if self.trend is not None:
                         self.level_[-1].update(trend=self.trend, slope=slope)
             prep["y"] = torch.tensor((y - level) / self.scale_[s], dtype=DTYPE)
@@ -710,17 +717,28 @@ class TwistGlobal(_TwistBase):
         with torch.no_grad():
             return self._design(self.net_(prep), prep)
 
-    def _smooth(self, t, z):
+    def _smooth(self, t, z, H=None, extra=False):
         """(times, level at the times, level at t, slope of its forecasts) of one series; zeros
-        without a level."""
+        without a level. With 'ses' the columns H are regressors: the model's own waves after
+        training, None before (twist.level.first_pass_columns).
+        extra: also what to record (alpha of 'ses')."""
+        out = self._smooth_series(t, z, H)
+        return out if extra else out[:4]
+
+    def _smooth_series(self, t, z, H):
         if self._method in (None, "diff", "twist"):
-            return None, None, np.zeros(len(z)), 0.0
+            return None, None, np.zeros(len(z)), 0.0, {}
+        if self._method == "ses":
+            if H is None:
+                H = first_pass_columns(t, self.periods)
+            times, values, record = ses_fit(t, z, self.trend, H)
+            return times, values, np.interp(t, times, values), record.get("slope", 0.0), {"alpha": record["alpha"]}
         if self.trend is not None:
             times, values, record = fit_level(t, z, self.trend, periods=self.periods)
-            return times, values, np.interp(t, times, values), record["slope"]
+            return times, values, np.interp(t, times, values), record["slope"], {}
         span = default_span(self._method, self.periods, t) if self.span is None else self.span
         times, values = smooth(self._method, t, z, span, periods=self.periods)
-        return times, values, np.interp(t, times, values), 0.0
+        return times, values, np.interp(t, times, values), 0.0, {}
 
     def _gcv(self, prep, which=None):
         """GCV(lambda) = N RSS / (N - edf)^2 over LAMBDAS, the heads solved given the phases;

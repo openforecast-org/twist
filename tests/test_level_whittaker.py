@@ -164,7 +164,7 @@ def test_reml_with_harmonics_is_that_of_harville(irregular):
     y = np.sin(2 * np.pi * t / 24) + 0.03 * t + rng.normal(0, 0.3, len(t))
     times, w, mean, within = _counts(t, y)
     Z = seasonal_columns(times, w, [24.0, 7.0])
-    assert Z.shape[1] == 2 * (12 + 3) - 1                   # sin(pi t) = 0 at whole t: dropped
+    assert Z.shape[1] == 2 * (3 + 3)          # at most floor(7 / 2) = 3 harmonics of each (0.31.0)
     lams = (0.05, 1.0, 30.0, 1e4)
     ours = [reml_criterion(math.log(lam), w, _inverse_gaps(times), mean, within, Z) for lam in lams]
     theirs = [dense_reml(t, y, lam, Z) for lam in lams]

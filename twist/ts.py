@@ -15,7 +15,8 @@ from .base import _TwistBase
 from .features import EPS, RIDGE, Joint, choose_number
 from .growth import Units
 from .layers import DTYPE, TWO_PI, angles, design
-from .level import extend, fit_level, last_before, neighbours, public_level, resolve_level, smooth, stl_window
+from .level import (extend, fit_level, first_pass_columns, last_before, neighbours, public_level, resolve_level, ses_fit,
+                    smooth, stl_window)
 from .search import choose_terms, linear_time, parse_harmonics, slope_factor, trend_clock
 
 
@@ -253,14 +254,21 @@ class TwistTS(_TwistBase):
         (verification/screening.py). It can miss the best fit when several basins fit almost
         equally well; screen_steps=None finishes every restart. The unfinished
         restarts appear in diagnostics_["restarts"] with finished=False.
-    smoother : 'theta' (the default), 'drift', 'local', 'whittaker', 'lowess', 'supsmu', 'ma', 'rw', 'twist' or None
+    smoother : 'theta' (the default), 'ses', 'theta_msoe', 'drift', 'local', 'whittaker', 'lowess', 'supsmu', 'ma', 'rw', 'twist' or None
         How the non-seasonal component (the level or trend, as in STL) is estimated and
         extrapolated: y = level + network. y is smoothed, the network is fitted to the rest, y
         less the network is smoothed, and the head is solved once more (no training). Values:
 
-        * 'theta' (default): Whittaker level; forecasts with half the GLS drift (Hyndman &
-          Billah 2003).
-        * 'drift': the same level; forecasts with the full GLS drift.
+        * 'theta' (default, 0.31.0): theta in single-source-of-error form (Hyndman & Billah
+          2003): SES with drift, ETS(A,N,N) with the drift column and harmonic columns (before
+          training the REML-type set with at most m_1 / 2 harmonics, m_1 the shortest period,
+          then the model's own waves) as regressors,
+          alpha by the one-step MSE; forecasts with half the GLS drift. Gaps: no update at a
+          missing time. level_["alpha"].
+        * 'ses': the same without the drift: flat forecasts from the last SES level.
+        * 'theta_msoe': the 'theta' of 0.30.x and before: Whittaker level (local level model
+          with drift, lambda by REML); forecasts with half the GLS drift.
+        * 'drift': the Whittaker level of 'theta_msoe'; forecasts with the full GLS drift.
         * 'local': Harvey's local linear trend; forecasts with the smoothed last slope.
         * 'whittaker': flat; the smoother of the local level model, lambda by REML.
         * 'lowess': the lowess of the greybox package.
@@ -289,7 +297,7 @@ class TwistTS(_TwistBase):
         Width of the smoother's window in units of the time index. None: from the longest
         period, as the trend window of R's stl(s.window="periodic") for lowess (the next odd
         number of observations from 1.5 periods), and one period for supsmu and ma. Not used
-        by whittaker.
+        by whittaker and ses.
     Training parameters (ridge, lr, n_steps, clip, n_restarts, seed, lambda_exponent,
     alias_penalty, fix_exponents, lbfgs, lbfgs_iter) are as for twist.Twist. There is no
     stage 1 here: the exponents and shifts are the only trained parameters (the head is
@@ -305,8 +313,8 @@ class TwistTS(_TwistBase):
         slope_factor(trend_slope)
         if span is not None and not span > 0:
             raise ValueError("span must be positive")
-        if span is not None and self._method == "whittaker":
-            raise ValueError(f"span is not used with smoother={smoother!r}: its lambda is estimated")
+        if span is not None and self._method in ("whittaker", "ses"):
+            raise ValueError(f"span is not used with smoother={smoother!r}: its lambda or alpha is estimated")
         self.smoother, self.span = smoother, span
         self.periods = [float(p) for p in periods]
         self.harmonics = harmonics
@@ -425,6 +433,8 @@ class TwistTS(_TwistBase):
         """lambda of the Whittaker level in the features: that of the fit of the cycles, held
         fixed (the estimator of Robinson and Speckman needs one linear smoother); (lambda,
         lambda2) with trend='local'."""
+        if self._method == "ses":
+            return self.level_["alpha"]
         if self._method != "whittaker":
             return None
         if self.trend == "local":
@@ -465,7 +475,8 @@ class TwistTS(_TwistBase):
         else:
             self.level_ = {"method": self._method, "span": float(j.span), "t": j.times, "values": j.smooth(rest)}
             if j.lam is not None:
-                self.level_["lambda"] = float(j.lam[0] if self.trend == "local" else j.lam)
+                key = "alpha" if self._method == "ses" else "lambda"
+                self.level_[key] = float(j.lam[0] if self.trend == "local" else j.lam)
             if self.trend is not None:
                 self.level_.update(trend=self.trend, slope=float(j.slope(rest)))
                 if self.trend == "local":
@@ -554,16 +565,23 @@ class TwistTS(_TwistBase):
         span = self._default_span(t, y) if self.span is None else self.span
         times, values, _ = self._smooth(t, y, span)
         self._fit_to(prep, y - np.interp(t, times, values))
-        times, values, record = self._smooth(t, y - self._predict_prepared(prep), span)
+        times, values, record = self._smooth(t, y - self._predict_prepared(prep), span,
+                                             self._waves(t) if self._method == "ses" else None)
         rest = y - np.interp(t, times, values)
         self._refit_head_prepared(prep, rest)
         self.diagnostics_["mse"] = float(np.mean((rest - self._predict_prepared(prep)) ** 2))
         self.level_ = {"method": self._method, "span": float(span), "t": times, "values": values, **record}
         return self
 
-    def _smooth(self, t, z, span):
+    def _smooth(self, t, z, span, H=None):
         """(times, level at the times, what to record): lambda by REML with 'whittaker', the
-        harmonics of the periods as fixed effects; with a trend also its slope."""
+        harmonics of the periods as fixed effects; with a trend also its slope. With 'ses' alpha
+        by the one-step MSE and regressors H: the model's own waves after training, None before
+        (twist.level.first_pass_columns)."""
+        if self._method == "ses":
+            if H is None:
+                H = first_pass_columns(t, self.periods)
+            return ses_fit(t, z, self.trend, H)
         if self._method == "whittaker":
             return fit_level(t, z, self.trend, periods=self.periods)
         return (*smooth(self._method, t, z, span), {})

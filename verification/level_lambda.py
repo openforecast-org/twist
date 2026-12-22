@@ -20,6 +20,7 @@ harmonics and the drift) that REML and the level estimate beside it.
 Usage:  nice -n 19 python verification/level_lambda.py run | summary      (run resumes)
         nice -n 19 python verification/level_lambda.py confirm-twist WORKERS --master-seed S
         nice -n 19 python verification/level_lambda.py confirm-frozen WORKERS --master-seed S
+        nice -n 19 python verification/level_lambda.py confirm-ses WORKERS --master-seed S
 
 confirm-twist: smoother='twist' (trend clock) against the default 'theta' on the same four cells,
 new series (seed SeedSequence([S, cell, rep])), each simulated over N + HORIZON hours and fitted
@@ -33,6 +34,11 @@ loss (verification/regret.py); runs to level_lambda_twist.json and .md under $CL
 confirm-frozen: the same with three arms, theta and the frozen trend clock (0.30.0) with
 trend_slope "full" and "half" (arms "twist full", "twist half"; harmonics as twist above);
 regret relative to the best of the three; files level_lambda_frozen.json and .md.
+confirm-ses (0.31.0): three arms with harmonics ["auto", "auto", 3]: 'theta' (the SSOE theta of
+0.31.0, SES with half the GLS drift), 'theta_msoe' (the Whittaker theta of 0.30.x) and 'ses' (SES
+without drift); regret relative to the best of the three; files level_lambda_ses.json and .md.
+Since 0.31.0 the arm 'theta' of run, confirm-twist and confirm-frozen is fitted with
+smoother='theta_msoe', the 'theta' of the versions they were run with (bit-identical).
 """
 import json
 import math
@@ -70,6 +76,18 @@ HORIZON = 168
 ARMS = {"theta": ["auto", "auto", 3], "twist": ["auto", "auto", 3, "auto"]}
 # confirm-frozen: the frozen trend clock (0.30.0) with the full and the half slope against theta
 FROZEN_ARMS = {"theta": ARMS["theta"], "twist full": ARMS["twist"], "twist half": ARMS["twist"]}
+# confirm-ses: the SSOE theta of 0.31.0 against the Whittaker theta (theta_msoe) and SES without drift
+SES_ARMS = {"theta": ARMS["theta"], "theta_msoe": ARMS["theta"], "ses": ARMS["theta"]}
+
+
+def smoother_of(arm, arms):
+    """(smoother, trend_slope) of an arm; 'theta' outside confirm-ses is the Whittaker theta of
+    0.30.x and before (smoother='theta_msoe' since 0.31.0)."""
+    if arm.startswith("twist"):
+        return "twist", (arm.split() + ["full"])[1]
+    if arm == "theta" and arms is not SES_ARMS:
+        return "theta_msoe", "full"
+    return arm, "full"
 
 
 def seasonal(t):
@@ -126,7 +144,7 @@ def fit_one(c, rep):
     ts.fit_level = logged
     try:
         start = time.perf_counter()
-        m = TwistTS(periods=PERIODS, harmonics=HARMONICS).fit(t, y)
+        m = TwistTS(periods=PERIODS, harmonics=HARMONICS, smoother="theta_msoe").fit(t, y)   # theta of <= 0.30
         seconds = time.perf_counter() - start
     finally:
         ts.fit_level = original
@@ -145,13 +163,13 @@ def fit_one(c, rep):
 def fit_twist_arm(task):
     """confirm-twist: one arm on series rep of cell c (seed master)."""
     from level_methods import level_estimate
-    c, rep, arm, master = task
+    c, rep, arm, master, new = task
     torch.set_num_threads(1)
     t, y, level, s, entropy = simulate(c, rep, N + HORIZON, master)
     tr, yr, th, yh = t[:N], y[:N], t[N:], y[N:]
     start = time.process_time()
-    smoother, slope = ("twist", (arm.split() + ["full"])[1]) if arm.startswith("twist") else (arm, "full")
-    m = TwistTS(periods=PERIODS, harmonics={**ARMS, **FROZEN_ARMS}[arm], smoother=smoother,
+    smoother, slope = smoother_of(arm, SES_ARMS if new else ARMS)
+    m = TwistTS(periods=PERIODS, harmonics={**ARMS, **FROZEN_ARMS, **SES_ARMS}[arm], smoother=smoother,
                 trend_slope=slope).fit(tr, yr)
     fc = m.predict(th)
     seconds = time.process_time() - start
@@ -161,8 +179,8 @@ def fit_twist_arm(task):
            "rmsse": float(np.sqrt(np.mean((fc - yh) ** 2)) / scale),
            "rmse_level": float(np.sqrt(np.mean((fitted_level - level[:N]) ** 2))),
            "terms": m.net_.N.numpy().astype(int).tolist(), "cpu_seconds": seconds}
-    if arm == "theta":
-        out["lambda"] = float(m.level_["lambda"])
+    if smoother != "twist":
+        out.update({k: float(m.level_[k]) for k in ("lambda", "alpha", "slope") if k in m.level_})
     else:
         out["d"], out["K_max"] = m.level_["d"], m.level_["K_max"]
     return out
@@ -177,8 +195,9 @@ def confirm_twist(workers, master, arms=ARMS, stem="level_lambda_twist"):
     done = json.load(open(path)) if os.path.exists(path) else []
     have = {(r["cell"], r["rep"], r["arm"]) for r in done}
     reps = int(os.environ.get("LEVEL_LAMBDA_REPS", REPS))       # fewer only to rehearse the timing
-    tasks = [(c, r, a, master) for c in range(len(CELLS)) for r in range(reps) for a in arms if (c, r, a) not in have]
-    tasks.sort(key=lambda k: not k[2].startswith("twist"))
+    tasks = [(c, r, a, master, arms is SES_ARMS) for c in range(len(CELLS)) for r in range(reps) for a in arms
+             if (c, r, a) not in have]
+    tasks.sort(key=lambda k: not k[2].startswith("twist") and k[2] != "theta_msoe")
     print(f"{len(tasks)} fits on {workers} workers", flush=True)
     with Pool(workers, maxtasksperchild=1) as pool:
         for r in pool.imap_unordered(fit_twist_arm, tasks):
@@ -195,7 +214,7 @@ def confirm_twist(workers, master, arms=ARMS, stem="level_lambda_twist"):
             if x["variable"].endswith("over the cells"):
                 x["variable"] += f" ({name})"
         rows += part
-    mode = "confirm-twist" if arms is ARMS else "confirm-frozen"
+    mode = {id(ARMS): "confirm-twist", id(FROZEN_ARMS): "confirm-frozen", id(SES_ARMS): "confirm-ses"}[id(arms)]
     lines = [f"# {', '.join(a for a in arms if a != 'theta')} against 'theta' on the cells of level_lambda.py "
              "(simulated)", "",
              f"twist {twist.__version__}, `verification/level_lambda.py {mode}` (design in its docstring), "
@@ -283,5 +302,8 @@ if __name__ == "__main__":
     elif sys.argv[1] == "confirm-frozen":
         confirm_twist(int(sys.argv[2]), int(sys.argv[sys.argv.index("--master-seed") + 1]), FROZEN_ARMS,
                       "level_lambda_frozen")
+    elif sys.argv[1] == "confirm-ses":
+        confirm_twist(int(sys.argv[2]), int(sys.argv[sys.argv.index("--master-seed") + 1]), SES_ARMS,
+                      "level_lambda_ses")
     else:
         {"run": run, "summary": summary}[sys.argv[1]]()

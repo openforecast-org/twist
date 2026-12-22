@@ -23,8 +23,8 @@ def compute():
     y = 5 + 0.01 * t + np.sin(2 * np.pi * t / 24) + 0.5 * np.cos(2 * np.pi * t / 168) + 0.2 * rng.standard_normal(len(t))
     h = np.arange(t[-1] + 1, t[-1] + 49)
     out = {}
-    cases = [dict(smoother="theta"), dict(smoother=None, harmonics=[2, 1]), dict(smoother="rw", harmonics=[2, 1]),
-             dict(smoother="lowess", harmonics=[2, 1], warp="tan"), dict(smoother="theta", harmonics="auto"),
+    cases = [dict(smoother="theta_msoe"), dict(smoother=None, harmonics=[2, 1]), dict(smoother="rw", harmonics=[2, 1]),
+             dict(smoother="lowess", harmonics=[2, 1], warp="tan"), dict(smoother="theta_msoe", harmonics="auto"),
              dict(smoother=None, harmonics=["auto", 1], alias_penalty=0.1)]
     for i, kw in enumerate(cases):
         m = TwistTS(periods=(24, 168), n_restarts=3, n_steps=150, screen_steps=50, **kw).fit(t, y)
@@ -37,7 +37,7 @@ def compute():
         ys.append(10 + s + 0.005 * s * tt + np.sin(2 * np.pi * (tt + 3 * s) / 24) + 0.3 * np.cos(2 * np.pi * tt / 168)
                   + 0.2 * rng.standard_normal(len(tt)))
     T, Y, S = map(np.concatenate, (ts, ys, ss))
-    for i, kw in enumerate([dict(smoother="theta", harmonics=[2, 1]), dict(smoother="rw", harmonics=[1, 1]),
+    for i, kw in enumerate([dict(smoother="theta_msoe", harmonics=[2, 1]), dict(smoother="rw", harmonics=[1, 1]),
                             dict(harmonics="auto", smoother=None)]):
         g = TwistGlobal(periods=(24, 168), **kw).fit(T, Y, S)
         out[f"gl{i}"] = g.predict(np.r_[T, h, h], np.r_[S, np.zeros(48), np.ones(48)])

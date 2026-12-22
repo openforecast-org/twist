@@ -254,7 +254,8 @@ def test_level_arguments():
     from twist import TwistGlobal, TwistTS
     from twist.level import SMOOTHERS
     assert TwistTS().smoother == "theta" and TwistGlobal().smoother == "theta"
-    assert (TwistTS()._method, TwistTS().trend) == SMOOTHERS["theta"] == ("whittaker", "theta")
+    assert (TwistTS()._method, TwistTS().trend) == SMOOTHERS["theta"] == ("ses", "theta")
+    assert SMOOTHERS["theta_msoe"] == ("whittaker", "theta") and SMOOTHERS["ses"] == ("ses", None)
     with pytest.raises(TypeError):
         TwistTS(trend="drift")
     with pytest.raises(TypeError):
@@ -265,6 +266,8 @@ def test_level_arguments():
         TwistGlobal(smoother="diff")
     with pytest.raises(ValueError, match="span is not used"):
         TwistTS(smoother="theta", span=10)
+    with pytest.raises(ValueError, match="span is not used"):
+        TwistTS(smoother="ses", span=10)
     with pytest.raises(TypeError):
         TwistTS(level="theta")
     with pytest.raises(TypeError):

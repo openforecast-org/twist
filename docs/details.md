@@ -104,8 +104,9 @@ data (default 10) with random weights, and are trained by gradients with restart
   in the final fit, and the origins come from the longest searched cycle (here a week). Cross
   terms are searched among the searched clocks only: none involving a clock with given
   harmonics is added (give it in `cross_terms` if wanted). The REML of the Whittaker level
-  takes harmonics 1 ... min(12, m / 2) of every period as fixed effects whatever `harmonics`
-  says, so given harmonics up to 12 are among its unpenalised columns. A list of only `"auto"`
+  takes harmonics 1 ... min(floor(m_1 / 2), m / 2) of every period as fixed effects (m_1 the
+  shortest period; 12 until 0.30.x) whatever `harmonics` says, so given harmonics up to that cap
+  are among its unpenalised columns. A list of only `"auto"`
   is `"auto"`, and a list of only numbers is no search; both fit exactly as before.
 
 * **Features** (`fit(t, y, X)`; `twist/features.py`). `y = level + cycles + features`, the features
@@ -113,7 +114,12 @@ data (default 10) with random weights, and are trained by gradients with restart
   that of temperature, into the level. So `y`, the waves of the units and the waves of the cycles all
   go through the same smoother `S`, and `(I - S) y` is fitted by `(I - S) Z`; the level is
   `S (y - Z b)`. This is the estimator for partially linear models of Robinson (1988, Econometrica)
-  and Speckman (1988, JRSS B). With `"rw"`, differences take the place of `I - S`. The steps:
+  and Speckman (1988, JRSS B). With `"rw"`, differences take the place of `I - S`. With `"ses"` and
+  `"theta"` (alpha held at that of the fit of the cycles), `S` is the filtered SES level with the start
+  (and the drift) solved for every column, so `(I - S) z` is `1 - alpha` times the one-step errors of
+  z less their projection on the start (and drift) columns: fitting `(I - S) y` by `(I - S) Z` gives the
+  coefficients of ETS(A,N,N) with `Z` (and the drift) among its regressors at that alpha
+  (Frisch-Waugh-Lovell); `tests/test_level_ses.py` checks it. The steps:
   1. Fit the cycles without the features, as above.
   2. Grow the units next to these cycles, whose warps stay fixed while their coefficients are
      solved again. The number of units has the lowest MSE over four rolling origins, a tenth of
@@ -286,7 +292,7 @@ The decisions where the design was silent are in `verification/global_plan.md`
   log-exponent (`lambda_exponent`, default 0), the layer ridges above, and an aliasing penalty
   (`alias_penalty`, in `TwistTS`). Because `y` is standardised, penalty weights do not depend on its units.
   Predictions and `diagnostics_["mse"]` are in the original units.
-* **Smoother** (`smoother`, `span`, in `TwistTS`; the level or trend as in STL). Values: `"theta"` (default), `"drift"`, `"local"`, `"whittaker"`, `"lowess"`, `"supsmu"`, `"ma"`, `"rw"`, `"twist"` (see **Trend clock** below) or `None`, listed in the README. With `"lowess"` or `"supsmu"`, `y = level + network`, the level
+* **Smoother** (`smoother`, `span`, in `TwistTS`; the level or trend as in STL). Values: `"theta"` (default; 0.31.0, see **SES level and theta** below), `"ses"`, `"theta_msoe"`, `"drift"`, `"local"`, `"whittaker"`, `"lowess"`, `"supsmu"`, `"ma"`, `"rw"`, `"twist"` (see **Trend clock** below) or `None`, listed in the README. With `"lowess"` or `"supsmu"`, `y = level + network`, the level
   with a coefficient of 1: smooth `y`, fit the network to the rest, smooth `y` less the network
   and solve the head again, which was as good
   as training again. Outside the sample the level is flat. `lowess` runs without its
@@ -394,7 +400,10 @@ The decisions where the design was silent are in `verification/global_plan.md`
   (`tests/test_level_whittaker.py` checks both, with gaps, NaN, irregular and repeated times).
   *The cycle.* Applied to y, this model takes the cycle for the level (lambda small). So the
   harmonics of the periods enter as fixed effects `Z b` (sines and cosines of harmonics
-  1 ... min(12, m/2) of every period m, centred, orthonormal; fewer if more than (N - 3)/2
+  1 ... min(floor(m_1/2), m/2) of every period m, m_1 the shortest period (0.31.0, the
+  supervisor's rule, AC2 2026-12-22, for all the Whittaker smoothers; until 0.30.x the cap was 12,
+  so results change where m_1 / 2 differs from 12 and binds, such as daily data with a weekly
+  cycle, m_1 = 7, or a shortest period above 25 steps), centred, orthonormal; fewer if more than (N - 3)/2
   columns). Integrating `b` with a flat prior too (Harville 1974) gives
   `-2 log L(lambda) = (N - 1 - k) log(S / (N - 1 - k)) + log|A| + log|Z' M Z| - (n - 1) log lambda`,
   `M = W - W A^-1 W`, k the columns of Z, S the minimum of Q over `l` and `b`. The level is the
@@ -405,13 +414,14 @@ The decisions where the design was silent are in `verification/global_plan.md`
   the smoother must be one linear map, so lambda is that of the fit of the cycles, held fixed, and
   the plain smoother (no harmonics; the cycles are fitted there) is used. `span` is not used.
   `level_["lambda"]` records it. Kitagawa and Gersch (1996), Harvey (1989).
-* **Whittaker level with a trend** (`smoother="drift"`, `"theta"`, `"local"`; `twist/level.py`,
+* **Whittaker level with a trend** (`smoother="drift"`, `"theta_msoe"`, `"local"`; `twist/level.py`,
   `whittaker_trend`). `smoother="drift"`: the local level model with drift,
   `l_j = l_{j-1} + g_j d + eta_j`. With `l_j = d tau_j + r_j`, `tau_j = (tau_j - tau_1) / step`
   the time in usual steps and `r` a random walk, the drift is one more fixed effect beside the
   harmonics: lambda by the REML above with the columns `[Z, tau]` (k + 1 of them), `(bhat, dhat)`
   by GLS, the level `A^-1 W (ybar - Z bhat - tau dhat) + tau dhat`. Forecasts: the last level plus
-  `dhat (t - t_n) / step`. `smoother="theta"`: the same fit and level, forecasts with `dhat / 2`
+  `dhat (t - t_n) / step`. `smoother="theta_msoe"` (the `"theta"` of 0.30.x and before, the default
+  until 0.31.0; internally the pair ("whittaker", "theta")): the same fit and level, forecasts with `dhat / 2`
   (the Theta method is exponential smoothing with half the OLS slope as drift; Hyndman and
   Billah 2003). `smoother="local"`: the local linear trend model `l_j = l_{j-1} + g_j b_{j-1} + eta_j`,
   `b_j = b_{j-1} + zeta_j`, `var(eta_j) = s2 g_j / lambda1`, `var(zeta_j) = s2 g_j / lambda2`, `l_1`, `b_1`
@@ -435,6 +445,47 @@ The decisions where the design was silent are in `verification/global_plan.md`
   the slope states, without harmonics) is used. Before the first time the level is flat.
   `tests/test_level_trends.py` checks both against a Kalman filter and disturbance smoother with de
   Jong's (1991) augmented diffuse start. Details and the comparison in `verification/level_plan.md`.
+* **SES level and theta** (`smoother="ses"`, `"theta"`; 0.31.0, `twist/level.py`, `ses_fit`).
+  `"theta"` is the default from 0.31.0 and replaces the Whittaker theta (now `"theta_msoe"`); this
+  changes the default's results. ETS(A,N,N) with regressors (Hyndman, Koehler, Ord & Snyder 2008):
+  `y_t = l_{t-1} + d tau_t + H_t b + e_t`, `l_t = l_{t-1} + alpha e_t`, `tau_t` the time in steps
+  and `H` the model's own harmonic columns; `"ses"` has no `d`. A regressor `tau` is the same as a
+  drift in the state equation (`l_t = l_{t-1} + d + alpha e_t`, shift the level by `d tau`), so this is
+  SES with drift, the theta method in single-source-of-error form (Hyndman & Billah 2003, *IJF*
+  19(2)). For a given alpha the one-step errors are linear in `(l0, d, b)`: `y`, `tau` and the
+  columns of `H` are filtered once (`scipy.signal.lfilter`, the recursion `p_t = (1 - alpha)
+  p_{t-1} + alpha z_{t-1}`), the start enters as the column `(1 - alpha)^t`, and least squares on
+  them is the exact maximum likelihood (the GLS) of `(l0, d, b)` given alpha, the errors being the
+  innovations. alpha minimises the one-step MSE over [1e-4, 1 - 1e-4] (Brent, bounded). The level
+  at `t_i` is the filtered level of `y - tau d - H b` plus `tau_i d` (one linear filter, no loop in
+  Python); forecasts are the last level plus `d / 2` per step (`level_["slope"]`, per unit of t;
+  `level_["drift"]` the full `d`), flat with `"ses"`. `level_["alpha"]` records alpha.
+  *The drift.* In `"theta_msoe"` the drift is the GLS coefficient of `tau` beside the harmonics
+  under the local level model with lambda by REML (multiple sources of error); here it is the GLS
+  coefficient of `tau` under the SSOE model at the alpha of the one-step MSE, the same role in the
+  other state-space form. Both fit the full drift in the sample and forecast with half of it.
+  *The columns.* Before the warps are learned (the first smoothing of y, and the levels of the
+  search of `harmonics="auto"`), `H` is the set that the REML of `"theta_msoe"` takes as fixed
+  effects (`first_pass_columns`): harmonics 1 ... min(floor(m_1 / 2), m_j / 2) of every period m_j,
+  m_1 the shortest period in usual steps (the cap is the supervisor's rule, AC2, 2026-12-22, for
+  every smoother; for daily data with a week, m_1 = 7, it is 3 harmonics of every period), fewer
+  if more than (N - 3) / 2 columns. After training,
+  when y less the network is smoothed, it is the model's own waves (the columns of the head). The
+  level must not absorb cycles that the network has not yet learned: the model's own unwarped
+  columns miss a warped shape (and a clock that is all "auto" has none), and the causal filter then
+  carries the rest of the cycle into the level with a lag, which the network fits as a shifted
+  cycle. With the model's own unwarped columns in the first pass (tried while building 0.31.0),
+  the first level of a series of `tests/test_global.py::test_many_lagged_series_get_their_shifts`
+  ranged over 47 (series sd 15.8; Whittaker 5.8), the lags were found to 1.71 hours (limit 1.0)
+  and `test_auto_finds_the_harmonics_and_a_cross_term` found 8 terms (limit 7); with the REML set,
+  0.87 hours and 5 terms (the choice of the REML-type set in the first pass is AC1's design choice;
+  the cap is AC2's). It is the same device as in `"theta_msoe"`. In `TwistGlobal` every
+  series has its own fit, with its rows of the waves.
+  *Missing times.* At a time without an observation there is no error, so the level net of the
+  drift line does not move: SES runs over the observed times only, `tau` being the time itself in
+  usual steps (the median step), which is the SSOE model with missing observations. Gaps and
+  missing values of `y` (dropped by `fit`) need nothing more; repeated times raise a ValueError. `span` is not used. `tests/test_level_ses.py` checks the fit against the recursion over
+  time with all parameters by a general optimiser (alpha to 1e-5, levels to 1e-4).
 * **Moving average level** (`smoother="ma"`). The centred moving average of one period on the means
   at the sorted distinct times, by index: 2 x m for even m (weights 1/(2m), 1/m, ..., 1/(2m)),
   m terms for odd m, m the longest period (or `span`) in usual steps; at each end the mean of the

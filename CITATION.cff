@@ -5,8 +5,8 @@ type: software
 authors:
   - family-names: Svetunkov
     given-names: Ivan
-version: 0.30.1
-date-released: 2026-12-14
+version: 0.31.0
+date-released: 2026-12-22
 license: Apache-2.0
 repository-code: "https://github.com/openforecast-org/twist"
 keywords:

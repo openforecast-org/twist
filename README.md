@@ -53,7 +53,8 @@ You choose the periods, in the units of `t`. The harmonics and cross terms are c
 how well they forecast (`harmonics="auto"`, see
 [Choosing the cycles and harmonics](#choosing-the-cycles-and-harmonics)). The defaults are the
 recommended settings.
-By default a changing level is taken out with the Whittaker smoother and half its drift (`smoother="theta"`, see
+By default a changing level is taken out by the theta method in state-space form, simple exponential smoothing with
+half its drift (`smoother="theta"`, see
 [The smoother](#the-smoother-level-or-trend)).
 
 **With features**, such as temperature and holidays, one row per time:
@@ -122,12 +123,14 @@ A sum of sinusoids moves around a constant, so a level that wanders, such as a r
 walk, needs its own term. The argument `smoother` sets how the non-seasonal component (the level
 or trend, as in STL) is estimated and extrapolated: `y = level + network`. The level never
 enters the phases, and forecasts keep its last value, except for the smoothers with a drift or
-slope (`"theta"`, `"drift"`, `"local"`). `TwistGlobal` takes the same values.
+slope (`"theta"`, `"theta_msoe"`, `"drift"`, `"local"`). `TwistGlobal` takes the same values.
 
 | `smoother` | What it does |
 |---|---|
-| `"theta"` (default) | Whittaker level (Kalman smoother of the local level model with drift); forecasts with half the GLS drift (Hyndman & Billah 2003) |
-| `"drift"` | the same level; forecasts with the full GLS drift |
+| `"theta"` (default) | SES with drift (ETS(A,N,N) with the drift and harmonic columns as regressors, single source of error); forecasts with half the drift (Hyndman & Billah 2003). |
+| `"ses"` | the same without the drift: flat forecasts |
+| `"theta_msoe"` | the default before 0.31.0: Whittaker level (Kalman smoother of the local level model with drift, lambda by REML); forecasts with half the GLS drift |
+| `"drift"` | the Whittaker level of `"theta_msoe"`; forecasts with the full GLS drift |
 | `"local"` | Harvey's local linear trend; forecasts with the smoothed last slope |
 | `"whittaker"` | flat; local level model smoother, lambda by REML |
 | `"lowess"` | lowess smoother of the greybox package |
