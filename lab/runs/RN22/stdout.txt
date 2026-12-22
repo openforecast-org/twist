@@ -1,0 +1,144 @@
+120 fits on 4 workers
+0 1 theta_msoe rmsse=0.628 rmse_level=0.018 118s
+0 3 theta_msoe rmsse=0.604 rmse_level=0.019 133s
+0 0 theta_msoe rmsse=0.618 rmse_level=0.002 146s
+0 4 theta_msoe rmsse=0.631 rmse_level=0.007 136s
+0 5 theta_msoe rmsse=0.661 rmse_level=0.009 133s
+0 2 theta_msoe rmsse=0.648 rmse_level=0.008 274s
+0 6 theta_msoe rmsse=0.564 rmse_level=0.006 138s
+1 0 theta_msoe rmsse=1.318 rmse_level=0.959 148s
+0 9 theta_msoe rmsse=0.669 rmse_level=0.016 159s
+0 7 theta_msoe rmsse=0.605 rmse_level=0.014 205s
+1 2 theta_msoe rmsse=1.931 rmse_level=1.016 164s
+0 8 theta_msoe rmsse=0.647 rmse_level=0.009 333s
+1 1 theta_msoe rmsse=1.384 rmse_level=0.958 190s
+1 3 theta_msoe rmsse=1.128 rmse_level=0.975 271s
+1 4 theta_msoe rmsse=2.379 rmse_level=0.959 148s
+1 5 theta_msoe rmsse=1.473 rmse_level=0.983 186s
+1 8 theta_msoe rmsse=1.310 rmse_level=1.009 128s
+1 7 theta_msoe rmsse=2.320 rmse_level=1.054 159s
+1 6 theta_msoe rmsse=1.248 rmse_level=0.988 288s
+1 9 theta_msoe rmsse=1.076 rmse_level=0.999 145s
+2 0 theta_msoe rmsse=0.676 rmse_level=0.887 149s
+2 1 theta_msoe rmsse=0.690 rmse_level=1.119 133s
+2 2 theta_msoe rmsse=0.758 rmse_level=1.287 145s
+2 3 theta_msoe rmsse=0.602 rmse_level=1.367 154s
+2 5 theta_msoe rmsse=0.618 rmse_level=0.694 107s
+2 7 theta_msoe rmsse=0.699 rmse_level=1.008 89s
+2 6 theta_msoe rmsse=0.653 rmse_level=1.201 139s
+2 8 theta_msoe rmsse=0.647 rmse_level=0.515 97s
+2 4 theta_msoe rmsse=0.726 rmse_level=0.571 206s
+3 0 theta_msoe rmsse=2.747 rmse_level=1.927 133s
+3 1 theta_msoe rmsse=1.232 rmse_level=1.073 105s
+3 2 theta_msoe rmsse=2.042 rmse_level=1.533 106s
+2 9 theta_msoe rmsse=0.681 rmse_level=1.041 190s
+3 3 theta_msoe rmsse=1.605 rmse_level=1.320 116s
+3 4 theta_msoe rmsse=1.101 rmse_level=1.239 161s
+3 5 theta_msoe rmsse=2.192 rmse_level=1.207 179s
+3 6 theta_msoe rmsse=0.799 rmse_level=1.199 185s
+3 9 theta_msoe rmsse=1.223 rmse_level=1.215 130s
+3 8 theta_msoe rmsse=1.218 rmse_level=1.312 155s
+3 7 theta_msoe rmsse=1.002 rmse_level=1.450 216s
+0 0 theta rmsse=0.618 rmse_level=0.003 159s
+0 0 ses rmsse=0.618 rmse_level=0.003 152s
+0 1 theta rmsse=0.628 rmse_level=0.016 164s
+0 1 ses rmsse=0.629 rmse_level=0.016 159s
+0 2 theta rmsse=0.648 rmse_level=0.009 267s
+0 3 ses rmsse=0.603 rmse_level=0.009 169s
+0 3 theta rmsse=0.602 rmse_level=0.013 184s
+0 2 ses rmsse=0.649 rmse_level=0.003 243s
+0 4 theta rmsse=0.631 rmse_level=0.007 149s
+0 4 ses rmsse=0.632 rmse_level=0.008 140s
+0 5 theta rmsse=0.663 rmse_level=0.010 160s
+0 5 ses rmsse=0.660 rmse_level=0.006 156s
+0 6 ses rmsse=0.564 rmse_level=0.006 149s
+0 6 theta rmsse=0.564 rmse_level=0.006 163s
+0 7 theta rmsse=0.606 rmse_level=0.011 292s
+0 7 ses rmsse=0.606 rmse_level=0.009 281s
+0 8 theta rmsse=0.644 rmse_level=0.009 276s
+0 8 ses rmsse=0.645 rmse_level=0.008 269s
+0 9 theta rmsse=0.668 rmse_level=0.017 190s
+0 9 ses rmsse=0.668 rmse_level=0.010 179s
+1 0 ses rmsse=1.317 rmse_level=0.994 122s
+1 0 theta rmsse=1.315 rmse_level=0.994 130s
+1 1 theta rmsse=1.215 rmse_level=0.981 166s
+1 1 ses rmsse=1.223 rmse_level=0.981 200s
+1 2 ses rmsse=2.051 rmse_level=1.033 181s
+1 2 theta rmsse=2.018 rmse_level=1.032 193s
+1 4 theta rmsse=2.410 rmse_level=0.973 113s
+1 3 theta rmsse=1.189 rmse_level=0.984 195s
+1 3 ses rmsse=1.187 rmse_level=0.984 170s
+1 4 ses rmsse=2.465 rmse_level=0.974 171s
+1 5 theta rmsse=1.522 rmse_level=0.987 164s
+1 5 ses rmsse=1.502 rmse_level=0.989 154s
+1 6 ses rmsse=1.273 rmse_level=1.003 118s
+1 8 theta rmsse=1.387 rmse_level=1.017 121s
+1 7 theta rmsse=2.425 rmse_level=1.071 166s
+1 7 ses rmsse=2.411 rmse_level=1.091 165s
+1 6 theta rmsse=1.270 rmse_level=1.007 310s
+1 8 ses rmsse=1.420 rmse_level=1.018 114s
+1 9 ses rmsse=1.041 rmse_level=1.011 111s
+1 9 theta rmsse=1.078 rmse_level=1.017 125s
+2 0 theta rmsse=0.664 rmse_level=0.871 126s
+2 0 ses rmsse=0.662 rmse_level=0.871 101s
+2 1 theta rmsse=0.674 rmse_level=1.140 146s
+2 1 ses rmsse=0.673 rmse_level=1.138 156s
+2 2 theta rmsse=0.750 rmse_level=1.271 162s
+2 2 ses rmsse=0.766 rmse_level=1.282 180s
+2 4 theta rmsse=0.740 rmse_level=0.579 123s
+2 3 ses rmsse=0.608 rmse_level=1.338 212s
+2 3 theta rmsse=0.609 rmse_level=1.338 233s
+2 4 ses rmsse=0.739 rmse_level=0.579 225s
+2 5 theta rmsse=0.610 rmse_level=0.679 197s
+2 5 ses rmsse=0.616 rmse_level=0.677 156s
+2 6 theta rmsse=0.645 rmse_level=1.221 156s
+2 6 ses rmsse=0.645 rmse_level=1.222 165s
+2 8 theta rmsse=0.628 rmse_level=0.533 128s
+2 8 ses rmsse=0.628 rmse_level=0.533 124s
+2 7 ses rmsse=0.736 rmse_level=0.931 236s
+2 7 theta rmsse=0.743 rmse_level=0.931 256s
+3 0 theta rmsse=2.626 rmse_level=2.124 120s
+3 0 ses rmsse=2.643 rmse_level=2.124 120s
+2 9 theta rmsse=0.666 rmse_level=1.113 240s
+3 1 theta rmsse=1.419 rmse_level=1.236 107s
+3 1 ses rmsse=1.377 rmse_level=1.172 108s
+2 9 ses rmsse=0.672 rmse_level=1.038 242s
+3 2 theta rmsse=1.613 rmse_level=1.724 113s
+3 2 ses rmsse=1.579 rmse_level=1.678 95s
+3 3 theta rmsse=1.723 rmse_level=1.204 106s
+3 3 ses rmsse=1.688 rmse_level=1.270 105s
+3 4 theta rmsse=1.144 rmse_level=1.309 164s
+3 5 theta rmsse=2.124 rmse_level=1.174 114s
+3 5 ses rmsse=2.067 rmse_level=1.214 131s
+3 4 ses rmsse=1.139 rmse_level=1.309 218s
+3 6 ses rmsse=0.988 rmse_level=1.559 106s
+3 7 theta rmsse=1.158 rmse_level=1.482 141s
+3 8 theta rmsse=1.064 rmse_level=1.362 143s
+3 6 theta rmsse=0.990 rmse_level=1.305 290s
+3 7 ses rmsse=1.144 rmse_level=1.504 175s
+3 8 ses rmsse=1.056 rmse_level=1.700 131s
+3 9 theta rmsse=1.215 rmse_level=1.184 176s
+3 9 ses rmsse=1.203 rmse_level=1.281 291s
+# theta_msoe, ses against 'theta' on the cells of level_lambda.py (simulated)
+
+twist 0.31.0, `verification/level_lambda.py confirm-ses` (design in its docstring), master seed 20261230, 10 series per cell. Mean (MCSE) over the cell's series; regret = mean / the lowest of the arms.
+
+| level | errors | loss | theta | theta_msoe | ses | regret theta | regret theta_msoe | regret ses |
+|---|---|---|---|---|---|---|---|---|
+| constant | white | RMSSE | 0.6272 (0.0099) | 0.6275 (0.0099) | 0.6274 (0.0098) | 1.000 | 1.000 | 1.000 |
+| constant | white | RMSE of the fitted level | 0.0102 (0.0014) | 0.0109 (0.0018) | 0.0076 (0.0012) | 1.344 | 1.445 | 1.000 |
+| constant | ar1 | RMSSE | 1.5828 (0.1612) | 1.5569 (0.1514) | 1.5889 (0.1654) | 1.017 | 1.000 | 1.021 |
+| constant | ar1 | RMSE of the fitted level | 1.0063 (0.0093) | 0.9900 (0.0096) | 1.0077 (0.0109) | 1.016 | 1.000 | 1.018 |
+| walk | white | RMSSE | 0.6728 (0.0171) | 0.6750 (0.0150) | 0.6744 (0.0174) | 1.000 | 1.003 | 1.002 |
+| walk | white | RMSE of the fitted level | 0.9676 (0.0930) | 0.9688 (0.0937) | 0.9609 (0.0924) | 1.007 | 1.008 | 1.000 |
+| walk | ar1 | RMSSE | 1.5077 (0.1667) | 1.5161 (0.1962) | 1.4885 (0.1663) | 1.013 | 1.019 | 1.000 |
+| walk | ar1 | RMSE of the fitted level | 1.4104 (0.0953) | 1.3475 (0.0767) | 1.4813 (0.0935) | 1.047 | 1.000 | 1.099 |
+
+| smoother | loss | maximum regret | mean regret |
+|---|---|---|---|
+| theta | RMSSE | 1.017 | 1.007 |
+| theta_msoe | RMSSE | 1.019 | 1.006 |
+| ses | RMSSE | 1.021 | 1.006 |
+| theta | RMSE of the fitted level | 1.344 | 1.104 |
+| theta_msoe | RMSE of the fitted level | 1.445 | 1.113 |
+| ses | RMSE of the fitted level | 1.099 | 1.029 |
