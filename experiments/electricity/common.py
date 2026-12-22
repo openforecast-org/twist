@@ -38,7 +38,7 @@ GAP_MONTHS = {"GEF14": 0, "VIC": 0, **{z: 1 for z in GEF17}}
 
 MASTER_SEED = 20261220
 N_SEEDS = 5
-STOCHASTIC = ("twistts", "rf", "lgbm", "twistglobal")
+STOCHASTIC = ("twistts", "twistts_tan", "rf", "lgbm", "twistglobal")
 METHODS_Q2 = ("snaive", "twistts", "tbats", "dhr", "adam", "lgbm", "rf", "lr", "gam")
 METHODS_Q3 = ("twistts", "twistglobal")
 R_METHODS = ("tbats", "dhr", "adam", "gam")

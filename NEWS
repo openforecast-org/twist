@@ -1,3 +1,9 @@
+twist v0.33.2 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `experiments/electricity`: new method `twistts_tan` (TwistTS with warp="tan"), run only when named in `--methods`; the default methods are unchanged. The package is unchanged.
+
 twist v0.33.1 (Release date: unreleased)
 =======
 

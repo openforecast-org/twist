@@ -72,7 +72,7 @@ def build_tasks(data, args):
                                           "method": method, "series": s, "freq": freq,
                                           "scheme": scheme, "seed": sd,
                                           "origins": ors[c:c + CHUNK]})
-    cost = {"tbats": 0, "dhr": 1, "twistglobal": 2, "adam": 3, "twistts": 4, "gam": 5}
+    cost = {"tbats": 0, "dhr": 1, "twistglobal": 2, "adam": 3, "twistts": 4, "twistts_tan": 4, "gam": 5}
     tasks.sort(key=lambda t: (t["freq"] != "hourly", cost.get(t["method"], 9)))
     return tasks
 

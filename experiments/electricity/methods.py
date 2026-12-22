@@ -104,11 +104,11 @@ def lgbm(t, y, t_new, freq, seed=0, **_):
     return _tuned(_lgbm, LGBM_GRID, t, y, t_new, freq, seed)
 
 
-def twistts(t, y, t_new, freq, seed=0, **_):
+def twistts(t, y, t_new, freq, seed=0, warp="power", **_):
     from twist import TwistTS
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        m = TwistTS(periods=FREQS[freq]["periods"], seed=seed).fit(t, y)
+        m = TwistTS(periods=FREQS[freq]["periods"], seed=seed, warp=warp).fit(t, y)
         fc = m.predict(t_new)
     d = m.diagnostics_
     info = {"terms": [str(x) for x in m.term_labels], "n_terms": len(m.term_labels),
@@ -117,6 +117,10 @@ def twistts(t, y, t_new, freq, seed=0, **_):
             "aliasing": bool(d.get("aliasing", False)),
             "floor_hits_final": int(d.get("floor_hits_final", 0)), "mse": float(d.get("mse", np.nan))}
     return np.asarray(fc, float), info
+
+
+def twistts_tan(t, y, t_new, freq, seed=0, **_):
+    return twistts(t, y, t_new, freq, seed=seed, warp="tan")
 
 
 def twistglobal(panel, t_new, freq, seed=0):
@@ -146,7 +150,7 @@ def _plain(v):
     return str(v)[:200]
 
 
-PY_METHODS = {"snaive": snaive, "lr": lr, "rf": rf, "lgbm": lgbm, "twistts": twistts}
+PY_METHODS = {"snaive": snaive, "lr": lr, "rf": rf, "lgbm": lgbm, "twistts": twistts, "twistts_tan": twistts_tan}
 
 
 def run_py(method, t, y, t_new, freq, seed=0):
