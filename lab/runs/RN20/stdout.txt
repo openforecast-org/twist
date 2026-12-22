@@ -1,0 +1,144 @@
+120 fits on 13 workers
+0 5 twist half rmsse=0.615 rmse_level=0.019 89s
+0 0 twist full rmsse=0.633 rmse_level=0.005 91s
+0 0 twist half rmsse=0.633 rmse_level=0.005 106s
+0 5 twist full rmsse=0.615 rmse_level=0.019 118s
+0 1 twist half rmsse=0.633 rmse_level=0.009 121s
+0 1 twist full rmsse=0.633 rmse_level=0.009 123s
+0 6 twist full rmsse=0.613 rmse_level=0.007 153s
+0 2 twist half rmsse=0.606 rmse_level=0.037 158s
+0 3 twist full rmsse=0.622 rmse_level=0.005 169s
+0 3 twist half rmsse=0.622 rmse_level=0.005 169s
+0 4 twist half rmsse=0.621 rmse_level=0.014 187s
+0 4 twist full rmsse=0.621 rmse_level=0.014 191s
+0 2 twist full rmsse=0.607 rmse_level=0.037 193s
+0 7 twist full rmsse=0.614 rmse_level=0.007 110s
+0 7 twist half rmsse=0.614 rmse_level=0.007 107s
+0 6 twist half rmsse=0.613 rmse_level=0.007 127s
+0 9 twist full rmsse=0.590 rmse_level=0.019 126s
+0 9 twist half rmsse=0.590 rmse_level=0.019 103s
+1 0 twist half rmsse=1.207 rmse_level=0.030 137s
+1 0 twist full rmsse=1.207 rmse_level=0.030 151s
+1 1 twist full rmsse=1.107 rmse_level=0.072 142s
+1 4 twist full rmsse=1.102 rmse_level=0.031 116s
+1 3 twist full rmsse=1.164 rmse_level=0.025 136s
+1 1 twist half rmsse=1.107 rmse_level=0.072 153s
+1 3 twist half rmsse=1.164 rmse_level=0.025 140s
+1 2 twist half rmsse=1.203 rmse_level=0.045 161s
+1 2 twist full rmsse=1.203 rmse_level=0.045 169s
+1 4 twist half rmsse=1.102 rmse_level=0.031 120s
+1 5 twist full rmsse=1.520 rmse_level=0.099 136s
+0 8 twist full rmsse=0.636 rmse_level=0.033 281s
+0 8 twist half rmsse=0.635 rmse_level=0.033 285s
+1 5 twist half rmsse=1.520 rmse_level=0.099 171s
+2 0 twist full rmsse=1.080 rmse_level=1.628 111s
+2 0 twist half rmsse=1.078 rmse_level=1.628 111s
+1 6 twist half rmsse=1.136 rmse_level=0.062 200s
+2 1 twist half rmsse=0.644 rmse_level=1.027 109s
+1 6 twist full rmsse=1.136 rmse_level=0.062 211s
+2 1 twist full rmsse=0.645 rmse_level=1.027 126s
+1 8 twist full rmsse=1.114 rmse_level=0.048 192s
+1 8 twist half rmsse=1.115 rmse_level=0.048 184s
+1 9 twist full rmsse=1.072 rmse_level=0.059 213s
+1 9 twist half rmsse=1.072 rmse_level=0.059 210s
+2 3 twist full rmsse=0.852 rmse_level=1.642 115s
+2 3 twist half rmsse=0.850 rmse_level=1.642 125s
+2 6 twist full rmsse=0.813 rmse_level=0.782 169s
+1 7 twist full rmsse=0.857 rmse_level=0.144 382s
+1 7 twist half rmsse=0.857 rmse_level=0.144 401s
+2 6 twist half rmsse=0.845 rmse_level=0.782 172s
+2 7 twist full rmsse=1.380 rmse_level=1.546 189s
+2 4 twist half rmsse=1.052 rmse_level=1.106 261s
+2 8 twist full rmsse=1.079 rmse_level=1.663 152s
+2 5 twist half rmsse=0.610 rmse_level=3.267 270s
+2 5 twist full rmsse=0.873 rmse_level=3.267 290s
+2 7 twist half rmsse=1.160 rmse_level=1.546 218s
+2 4 twist full rmsse=0.989 rmse_level=1.106 321s
+2 8 twist half rmsse=0.853 rmse_level=1.663 132s
+3 0 twist full rmsse=2.552 rmse_level=2.035 116s
+2 9 twist full rmsse=0.589 rmse_level=0.950 146s
+3 0 twist half rmsse=2.576 rmse_level=2.035 101s
+2 9 twist half rmsse=0.586 rmse_level=0.950 133s
+2 2 twist half rmsse=1.431 rmse_level=1.436 416s
+2 2 twist full rmsse=1.563 rmse_level=1.436 426s
+3 1 twist full rmsse=1.039 rmse_level=1.648 166s
+3 1 twist half rmsse=0.989 rmse_level=1.648 170s
+3 2 twist full rmsse=1.143 rmse_level=1.101 163s
+3 2 twist half rmsse=1.094 rmse_level=1.101 205s
+3 3 twist full rmsse=1.161 rmse_level=1.329 224s
+3 5 twist full rmsse=1.884 rmse_level=0.975 214s
+3 3 twist half rmsse=1.148 rmse_level=1.329 261s
+3 7 twist full rmsse=1.517 rmse_level=1.456 196s
+3 5 twist half rmsse=1.666 rmse_level=0.975 240s
+3 4 twist full rmsse=1.206 rmse_level=1.158 270s
+3 7 twist half rmsse=1.242 rmse_level=1.456 181s
+3 4 twist half rmsse=1.074 rmse_level=1.158 274s
+3 8 twist full rmsse=1.978 rmse_level=1.530 179s
+3 6 twist full rmsse=1.130 rmse_level=2.180 273s
+3 6 twist half rmsse=1.130 rmse_level=2.180 259s
+3 8 twist half rmsse=1.912 rmse_level=1.530 194s
+3 9 twist full rmsse=3.465 rmse_level=2.952 191s
+3 9 twist half rmsse=2.416 rmse_level=2.952 171s
+0 0 theta rmsse=0.633 rmse_level=0.005 162s
+0 5 theta rmsse=0.614 rmse_level=0.025 154s
+0 3 theta rmsse=0.623 rmse_level=0.005 192s
+0 1 theta rmsse=0.633 rmse_level=0.008 204s
+0 8 theta rmsse=0.627 rmse_level=0.023 164s
+0 7 theta rmsse=0.615 rmse_level=0.011 200s
+0 4 theta rmsse=0.620 rmse_level=0.015 253s
+0 9 theta rmsse=0.589 rmse_level=0.019 209s
+1 0 theta rmsse=2.962 rmse_level=1.013 226s
+1 1 theta rmsse=1.327 rmse_level=1.011 177s
+0 6 theta rmsse=0.613 rmse_level=0.004 270s
+0 2 theta rmsse=0.605 rmse_level=0.010 309s
+1 3 theta rmsse=1.809 rmse_level=0.971 173s
+1 4 theta rmsse=1.416 rmse_level=0.965 173s
+1 2 theta rmsse=2.736 rmse_level=1.105 227s
+1 6 theta rmsse=1.873 rmse_level=0.980 184s
+1 9 theta rmsse=1.092 rmse_level=0.972 203s
+2 2 theta rmsse=0.760 rmse_level=0.613 185s
+2 3 theta rmsse=0.644 rmse_level=0.759 192s
+2 4 theta rmsse=0.864 rmse_level=0.765 235s
+2 6 theta rmsse=0.609 rmse_level=0.817 194s
+1 5 theta rmsse=2.625 rmse_level=0.952 366s
+2 8 theta rmsse=0.935 rmse_level=1.174 180s
+2 0 theta rmsse=0.730 rmse_level=0.909 310s
+2 7 theta rmsse=0.640 rmse_level=0.854 231s
+2 5 theta rmsse=0.895 rmse_level=0.541 313s
+2 1 theta rmsse=0.681 rmse_level=0.527 367s
+1 7 theta rmsse=0.851 rmse_level=0.949 465s
+2 9 theta rmsse=0.589 rmse_level=0.845 210s
+3 2 theta rmsse=1.249 rmse_level=1.147 155s
+3 0 theta rmsse=1.493 rmse_level=1.538 245s
+3 6 theta rmsse=1.129 rmse_level=1.596 183s
+3 3 theta rmsse=1.458 rmse_level=1.345 213s
+3 4 theta rmsse=3.644 rmse_level=1.802 204s
+3 8 theta rmsse=1.555 rmse_level=1.939 145s
+3 1 theta rmsse=0.906 rmse_level=1.653 292s
+3 5 theta rmsse=1.160 rmse_level=1.166 245s
+1 8 theta rmsse=1.435 rmse_level=1.000 575s
+3 7 theta rmsse=1.530 rmse_level=1.341 238s
+3 9 theta rmsse=2.015 rmse_level=1.055 193s
+# twist full, twist half against 'theta' on the cells of level_lambda.py (simulated)
+
+twist 0.30.1, `verification/level_lambda.py confirm-frozen` (design in its docstring), master seed 20261227, 10 series per cell. Mean (MCSE) over the cell's series; regret = mean / the lowest of the arms.
+
+| level | errors | loss | theta | twist full | twist half | regret theta | regret twist full | regret twist half |
+|---|---|---|---|---|---|---|---|---|
+| constant | white | RMSSE | 0.6171 (0.0042) | 0.6183 (0.0044) | 0.6182 (0.0044) | 1.000 | 1.002 | 1.002 |
+| constant | white | RMSE of the fitted level | 0.0126 (0.0024) | 0.0154 (0.0036) | 0.0154 (0.0036) | 1.000 | 1.220 | 1.220 |
+| constant | ar1 | RMSSE | 1.8125 (0.2314) | 1.1481 (0.0517) | 1.1481 (0.0517) | 1.579 | 1.000 | 1.000 |
+| constant | ar1 | RMSE of the fitted level | 0.9917 (0.0145) | 0.0614 (0.0115) | 0.0614 (0.0115) | 16.163 | 1.000 | 1.000 |
+| walk | white | RMSSE | 0.7346 (0.0395) | 0.9863 (0.0965) | 0.9110 (0.0856) | 1.000 | 1.343 | 1.240 |
+| walk | white | RMSE of the fitted level | 0.7803 (0.0608) | 1.5047 (0.2208) | 1.5047 (0.2208) | 1.000 | 1.928 | 1.928 |
+| walk | ar1 | RMSSE | 1.6138 (0.2451) | 1.7075 (0.2492) | 1.5248 (0.1863) | 1.058 | 1.120 | 1.000 |
+| walk | ar1 | RMSE of the fitted level | 1.4582 (0.0933) | 1.6364 (0.1908) | 1.6364 (0.1908) | 1.000 | 1.122 | 1.122 |
+
+| smoother | loss | maximum regret | mean regret |
+|---|---|---|---|
+| theta | RMSSE | 1.579 | 1.159 |
+| twist full | RMSSE | 1.343 | 1.116 |
+| twist half | RMSSE | 1.240 | 1.060 |
+| theta | RMSE of the fitted level | 16.163 | 4.791 |
+| twist full | RMSE of the fitted level | 1.928 | 1.318 |
+| twist half | RMSE of the fitted level | 1.928 | 1.318 |
