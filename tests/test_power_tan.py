@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
 """Evaluation of experiments/electricity (missing forecasts, comparisons of two methods), on synthetic numbers only."""
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -444,6 +445,144 @@ def test_whole_script_on_cached_synthetic_forecasts(tmp_path, monkeypatch):
     run_experiment.main()
     alone = [r for r in json.loads((tmp_path / "results_Q3.json").read_text()) if "pair" in r["conditions"]]
     assert alone == [r for r in res if r["variable"].startswith("global against local: ")]
+
+
+MARGINS = [("hourly", "freq"), ("daily", "freq"), ("weekly", "scheme"), ("monthly", "scheme")]
+M = "pooled over two sets: "
+
+
+def marginal(r):
+    return M in r["variable"]
+
+
+@pytest.mark.parametrize("question", ["Q2", "Q3"])
+def test_marginal_summaries_and_rankings(question):
+    if question == "Q2":
+        ranked, tan, zone = NINE, ["twistts_tan"], {}
+        df = experiment(NINE + tan, common.SERIES, n=3)
+        res = run_experiment.evaluate_q2(df, df.assign(lead=1, e2=df.rmsse ** 2))
+    else:
+        ranked, tan, zone = NINE + ["twistglobal"], ["twistts_tan", "twistglobal_tan"], {"zone": "all ten"}
+        df = experiment(ranked + tan, common.GEF17, n=3)
+        res = run_experiment.evaluate_q3(df)
+    p, n_series, lost = [], df.series.nunique(), 2 if question == "Q2" else 1
+    for level, column in MARGINS:
+        c = {"margin": level, **zone}
+        wide = df[df[column] == level].groupby(["freq", "scheme", "series", "origin", "method"]).rmsse.mean().unstack()
+        assert len(wide) == 2 * 3 * n_series            # a block per series, origin and set
+        dropped = lost * (level in ("daily", "weekly"))
+        for m in ranked + tan:
+            for name, stat in STATS.items():
+                assert value(res, f"{M}RMSSE, {name} over series and origins", method=m, **c) == pytest.approx(stat(wide[m]))
+            assert value(res, M + "number of NA (no forecast from any seed) over series and origins", method=m, **c) \
+                == dropped * (m == "adam")
+        full = wide[ranked].dropna()
+        assert value(res, M + "number of blocks (series x origins) in the Friedman test", **c) == len(full)
+        assert value(res, M + "number of blocks dropped from the Friedman test (a ranked method is NA)", **c) == dropped
+        test = stats.friedmanchisquare(*full.to_numpy().T)
+        p.append(test.pvalue)
+        assert value(res, M + "Friedman test p-value", **c) == pytest.approx(test.pvalue)
+        assert value(res, M + "Friedman test statistic", **c) == pytest.approx(test.statistic)
+        k, ranks = len(ranked), full.rank(axis=1).mean()
+        cd = stats.studentized_range.ppf(0.99, k, 1e7) / np.sqrt(2) * np.sqrt(k * (k + 1) / (6 * len(full)))
+        assert value(res, M + "Nemenyi critical difference of mean ranks", **c) == pytest.approx(cd)
+        assert [value(res, M + "mean rank of RMSSE", method=m, **c) for m in ranked] == pytest.approx(ranks[ranked].tolist())
+        over = [value(res, M + "mean rank difference, method minus TwistTS, over the Nemenyi critical difference",
+                      method=m, **c) for m in ranked if m != "twistts"]
+        assert over == pytest.approx([(ranks[m] - ranks["twistts"]) / cd for m in ranked if m != "twistts"])
+    for (level, _), a in zip(MARGINS, power_tan.holm(p)):
+        assert value(res, M + "Friedman test p-value, Holm-adjusted over the four margins", margin=level, **zone) \
+            == pytest.approx(a)
+
+
+@pytest.mark.parametrize("unit", ["origin", "cell"])
+def test_marginal_tests_of_two_methods(unit):
+    df = frame(["twistts", "twistts_tan"], n=6)
+    bad = (df.freq == "daily") & (df.scheme == "weekly") & (df.method == "twistts")
+    df.loc[bad & (df.origin == "w05"), "rmsse"] = np.nan
+    res, p = compare(df, unit), []
+    q = P + M
+    for level, column in MARGINS:
+        c = {"margin": level}
+        w = df[df[column] == level].groupby(["freq", "scheme", "series", "origin", "method"]).rmsse.mean().unstack()
+        used = w.dropna()
+        if unit == "origin":
+            used = used.groupby(["freq", "scheme", "origin"]).mean()       # within a set, never over two
+        x, y = used["twistts"].to_numpy(), used["twistts_tan"].to_numpy()
+        lost = level in ("daily", "weekly")
+        assert value(res, q + "number of pairs", **c, **{"pairing unit": unit}) == len(x) \
+            == (24 - 2 * lost) // (2 if unit == "origin" else 1)
+        assert value(res, q + "series x origins used", **c) == 24 - 2 * lost
+        assert value(res, q + "series x origins dropped (a method is NA)", **c) == 2 * lost
+        assert value(res, q + "number of origins without a pair", **c) == lost
+        i, j = np.triu_indices(len(x))
+        d, r = y - x, np.log(y / x)
+        assert value(res, q + "Hodges-Lehmann estimate of the RMSSE difference, tan minus power", **c) \
+            == pytest.approx(np.median((d[i] + d[j]) / 2))
+        assert value(res, q + "Hodges-Lehmann estimate of the RMSSE ratio, tan to power", **c) \
+            == pytest.approx(np.exp(np.median((r[i] + r[j]) / 2)))
+        assert value(res, q + "share of pairs where power is better", **c) == np.mean(d > 0)
+        p.append(stats.wilcoxon(d).pvalue)
+        assert value(res, q + "Wilcoxon p-value, two-sided", **c) == pytest.approx(p[-1])
+        both = [stats.wilcoxon(y - 1.01 * x, alternative="less").pvalue, stats.wilcoxon(x - 1.01 * y, alternative="less").pvalue]
+        assert [value(res, EQ[k].replace(P, q), **c) for k in ("tan", "power", "p")] == pytest.approx(both + [max(both)])
+    for (level, _), a in zip(MARGINS, power_tan.holm(p)):
+        assert value(res, q + "Wilcoxon p-value, Holm-adjusted over the four margins", margin=level) == pytest.approx(a)
+
+
+def test_marginal_tests_not_computable():
+    df = frame(["twistts", "twistts_tan"], n=9)
+    tan, daily = df.method == "twistts_tan", df.freq == "daily"
+    df["rmsse"] = 1 + 0.001 * df.origin.str[1:].astype(int) * tan
+    df.loc[daily & tan, "rmsse"] = np.nan                            # the daily margin has no pairs
+    df.loc[(df.freq == "hourly") & (df.scheme == "weekly"), "rmsse"] = 1.0   # the weekly margin only zeros
+    res, q = compare(df), P + M
+    flag = "Wilcoxon test not computable (1: no pairs or only zero differences)"
+    assert [value(res, q + flag, margin=m) for m, _ in MARGINS] == [0, 1, 1, 0]
+    assert [value(res, EQ["none"].replace(P, q), margin=m) for m, _ in MARGINS] == [0, 1, 0, 0]
+    raw = [r["value"] for r in res if r["variable"] == q + "Wilcoxon p-value, two-sided"]
+    adj = [r["value"] for r in res if r["variable"] == q + "Wilcoxon p-value, Holm-adjusted over the four margins"]
+    assert len(raw) == 2 and adj == pytest.approx([4 * p for p in raw])      # the two missing tests count as 1
+    assert value(res, P + "number of sets with a computable Wilcoxon test") == 1      # the four sets only
+
+
+def whole_script(question, tmp_path, monkeypatch, script=run_experiment):
+    """Results of main() of the script on synthetic RMSSE in place of the forecasts read from the cache."""
+    methods = NINE + ["twistts_tan"] + (["twistglobal", "twistglobal_tan"] if question == "Q3" else [])
+    df = experiment(methods, common.GEF17[:3] + ["VIC"] * (question == "Q2"), n=4)
+    df["failed"] = df.rmsse.isna()
+    df = df.assign(warned=False, missing=False, cpu=1.0)
+    monkeypatch.setattr(script, "load", lambda files: {})
+    monkeypatch.setattr(script, "build_tasks", lambda data, args: [])
+    monkeypatch.setattr(script, "read_forecasts", lambda data, args, m: (df, df.assign(lead=1, e2=df.rmsse ** 2)))
+    monkeypatch.delenv("CLAIMSET_RESULTS", raising=False)
+    monkeypatch.setenv("CLAIMSET_RUN_DIR", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["run_experiment.py", "--question", question, "--data", "x_hourly.csv",
+                                      "--cache", str(tmp_path)])
+    script.main()
+    return json.loads((tmp_path / f"results_{question}.json").read_text())
+
+
+def names_digest(res):
+    return hashlib.sha256(json.dumps([[r["variable"], r["conditions"]] for r in res], sort_keys=True).encode()).hexdigest()
+
+
+@pytest.mark.parametrize("question", ["Q2", "Q3"])
+def test_earlier_rows_of_the_whole_script_are_those_of_version_0_34_4(question, tmp_path, monkeypatch):
+    # electricity_rows_0_34_4.json: whole_script() with the two scripts of 0.34.4 (commit 0c2b7a8):
+    # the values in order, and a digest of the variables and conditions in the same order
+    old = json.loads((Path(__file__).parent / "electricity_rows_0_34_4.json").read_text())[question]
+    res = whole_script(question, tmp_path, monkeypatch)
+    kept = [r for r in res if not marginal(r)]
+    assert names_digest(kept) == old["names"] and len(kept) == len(old["values"])
+    assert [r["value"] for r in kept] == pytest.approx(old["values"], rel=1e-9, abs=1e-12, nan_ok=True)
+    # marginal rows are never picked up by a query for the earlier rows, and are told apart by it
+    new = [r for r in res if marginal(r)]
+    assert new and not {r["variable"] for r in new} & {r["variable"] for r in kept}
+    assert all("margin" in r["conditions"] and not {"frequency", "horizon set"} & set(r["conditions"]) for r in new)
+    assert not any("margin" in r["conditions"] for r in kept)
+    keys = [json.dumps([r["variable"], r["conditions"]], sort_keys=True) for r in res]
+    assert len(set(keys)) == len(keys)
 
 
 def test_twistglobal_tan_task_uses_the_tan_warp(monkeypatch):

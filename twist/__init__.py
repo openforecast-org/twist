@@ -10,4 +10,4 @@ from .ts import SeasonalNet, TwistTS
 
 __all__ = ["Twist", "TwistNet", "TwistTS", "TwistGlobal", "SeasonalNet", "PowerLayer", "FirstLayer",
            "Positivity", "POSITIVITY", "ridge_head"]
-__version__ = "0.34.4"
+__version__ = "0.34.5"

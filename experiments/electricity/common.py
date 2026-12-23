@@ -32,6 +32,8 @@ FREQS = {
     "daily": {"per_day": 1, "window": 730, "periods": (7.0,), "snaive": 7, "h_weekly": 14},
 }
 SCHEMES = ("weekly", "monthly")
+# margins of the four sets, two sets pooled in each: (level, column of the forecast tables)
+MARGINS = tuple((f, "freq") for f in FREQS) + tuple((s, "scheme") for s in SCHEMES)
 GEF17 = ["ME", "NH", "VT", "CT", "RI", "SEMASS", "WCMASS", "NEMASSBOST", "MASS", "TOTAL"]
 SERIES = ["GEF14"] + GEF17 + ["VIC"]
 GAP_MONTHS = {"GEF14": 0, "VIC": 0, **{z: 1 for z in GEF17}}

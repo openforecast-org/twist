@@ -18,7 +18,12 @@ quartiles of the RMSSE over series and origins, per set (frequency and horizon s
 over the four sets (every series x origin has the same weight, so the weekly sets, with 52
 origins against 12, weigh more); and a Friedman test with Nemenyi post-hoc comparisons per set,
 on the (series, origin) blocks where every ranked method has a forecast, when three or more
-ranked methods run. Q2 is on the 12 series, Q3 on the ten zones (condition zone = "all ten").
+ranked methods run. The summaries and the Friedman tests are repeated per margin of the four sets
+(hourly, daily, weekly, monthly: two sets pooled each), with the Holm adjustment over the four
+margins. Marginal rows are named "pooled over two sets: ..." and have the condition margin instead
+of frequency and horizon set. They are descriptive: a margin pools the hourly and daily versions of
+the same series (weekly, monthly) or overlapping origins (hourly, daily), so its blocks are more
+dependent than those of one set. Q2 is on the 12 series, Q3 on the ten zones (condition zone = "all ten").
 For Q3 also the RMSE ratio TwistGlobal / TwistTS per zone. The methods with warp="tan" run only
 when named in --methods: they are in the summaries, but not in the Friedman tests or the ratios,
 and are compared with their warp="power" version in power_tan.py, which also compares TwistGlobal
@@ -54,8 +59,8 @@ import pandas as pd                                     # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(1, str(Path(__file__).resolve().parents[2]))       # the twist package
-from common import (FREQS, GEF17, GLOBAL, HERE, METHODS_Q2, METHODS_Q3, R_METHODS,  # noqa: E402
-                    SCHEMES, STOCHASTIC, TAN_PAIRS, load, origins, scale, seeds, time_index, window)
+from common import (FREQS, GEF17, GLOBAL, HERE, MARGINS, METHODS_Q2, METHODS_Q3,  # noqa: E402
+                    R_METHODS, SCHEMES, STOCHASTIC, TAN_PAIRS, load, origins, scale, seeds, time_index, window)
 import power_tan                                        # noqa: E402
 
 CHUNK = 13          # origins per task
@@ -284,7 +289,7 @@ def friedman_nemenyi(sub, c, alpha):
     return res, True
 
 
-def holm_friedman(res, n_friedman):
+def holm_friedman(res, n_friedman, family="tests"):
     """Holm adjustment over the Friedman tests in res; one without complete blocks counts as p = 1."""
     fr = [r for r in res if r["variable"] == "Friedman test p-value"]
     order = np.argsort([r["value"] for r in fr])
@@ -292,8 +297,27 @@ def holm_friedman(res, n_friedman):
     for rank, i in enumerate(order):
         running = max(running, min(1.0, (n_friedman - rank) * fr[i]["value"]))
         adj[i] = running
-    return [{"variable": "Friedman test p-value, Holm-adjusted over the four tests",
+    return [{"variable": f"Friedman test p-value, Holm-adjusted over the four {family}",
              "value": adj[i], "conditions": r["conditions"]} for i, r in enumerate(fr)]
+
+
+def marginal_rows(g, c, alpha):
+    """Summaries and Friedman-Nemenyi rankings per margin of the four sets. g: the RMSSE (seed mean)
+    per method, freq, scheme, series and origin. Blocks are (series, origin, set)."""
+    res, n_friedman = [], 0
+    g = g.assign(origin=g.freq + " " + g.scheme + " " + g.origin)      # the sets share origin labels
+    for level, column in MARGINS:
+        cm = {"margin": level, **c}
+        sub = g[g[column] == level]
+        for method, m in sub.groupby("method"):
+            res += rmsse_summary(m.rmsse, PER_SET, {"method": method, **cm})
+            res.append({"variable": NA_COUNT + PER_SET, "value": int(m.rmsse.isna().sum()),
+                        "conditions": {"method": method, **cm}})
+        rows, tested = friedman_nemenyi(sub, cm, alpha)
+        res += rows
+        n_friedman += tested
+    res += holm_friedman(res, n_friedman, "margins")
+    return [{**r, "variable": power_tan.POOLED_TWO + r["variable"]} for r in res]
 
 
 def evaluate_q2(df, steps, alpha=0.01):
@@ -334,7 +358,7 @@ def evaluate_q2(df, steps, alpha=0.01):
     for method, m in g.groupby("method"):
         res += rmsse_summary(m.rmsse, POOLED, {"method": method})
         res.append({"variable": NA_COUNT + POOLED, "value": int(m.rmsse.isna().sum()), "conditions": {"method": method}})
-    return res
+    return res + marginal_rows(g, {}, alpha)
 
 
 def evaluate_q3(df, alpha=0.01):
@@ -372,7 +396,7 @@ def evaluate_q3(df, alpha=0.01):
         cm = {"method": m, "zone": "all ten"}
         res += rmsse_summary(r.rmsse, POOLED, cm)
         res.append({"variable": NA_COUNT + POOLED, "value": int(r.rmsse.isna().sum()), "conditions": cm})
-    return res
+    return res + marginal_rows(g, {"zone": "all ten"}, alpha)
 
 
 def diagnostics(df):

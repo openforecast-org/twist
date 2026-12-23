@@ -1,3 +1,9 @@
+twist v0.34.5 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `experiments/electricity`: the RMSSE summaries, the Friedman-Nemenyi ranking and, in `power_tan.py`, the difference and equivalence tests with their estimates are also computed per frequency (hourly, daily: both horizon sets pooled) and per horizon set (weekly, monthly: both frequencies pooled), with Holm adjustment over these four margins. The new results are named "pooled over two sets: ..." and have the condition `margin`. They are descriptive: the pooled pairs and blocks are more dependent than those of one set. All earlier results, the numbers of sets included, and the package are unchanged.
+
 twist v0.34.4 (Release date: unreleased)
 =======
 
