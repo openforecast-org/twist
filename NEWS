@@ -1,3 +1,10 @@
+twist v0.34.4 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `experiments/electricity`: the default pairing unit of the Wilcoxon signed-rank test in `power_tan.py` is one pair per series and origin (`PAIR_UNIT = "cell"`); it was one pair per origin. Pairs of the same origin are dependent (the series share the weather), so the p-values are likely too small; the unit was chosen knowing this.
+* Experiment `experiments/electricity`: `power_tan.py` also tests the equivalence of the two methods within 1% of RMSSE (`EQUIVALENCE_MARGIN`): two one-sided Wilcoxon signed-rank tests per frequency and horizon set, on the pairs of the difference test. The larger p-value is compared with 0.01 without adjustment, since the claim requires all four sets. The Hodges-Lehmann estimate of the RMSSE ratio is reported next to it. The difference test and the package are unchanged.
+
 twist v0.34.3 (Release date: unreleased)
 =======
 

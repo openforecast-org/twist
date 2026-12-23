@@ -141,9 +141,9 @@ def test_pairing_units_and_holm(unit):
 
 def test_pairing_unit_default_and_unknown(monkeypatch):
     df = frame(["twistts", "twistts_tan"])
-    assert power_tan.PAIR_UNIT == "origin" and compare(df) == compare(df, "origin")
-    monkeypatch.setattr(power_tan, "PAIR_UNIT", "cell")
-    assert compare(df) == compare(df, "cell")
+    assert power_tan.PAIR_UNIT == "cell" and compare(df) == compare(df, "cell")
+    monkeypatch.setattr(power_tan, "PAIR_UNIT", "origin")
+    assert compare(df) == compare(df, "origin")
     with pytest.raises(ValueError):
         compare(df, "series")
 
@@ -154,7 +154,7 @@ def test_not_computable_counts_as_one():
     df["rmsse"] = 1 + 0.01 * df.origin.str[1:].astype(int) * tan     # tan worse at all 9 origins: p = 2 / 2^9
     df.loc[(f == "hourly") & (h == "weekly"), "rmsse"] = 1.0         # only zero differences
     df.loc[(f == "daily") & (h == "weekly") & tan, "rmsse"] = np.nan   # no pairs
-    res = compare(df)
+    res = compare(df, "origin")
     flag = P + "Wilcoxon test not computable (1: no pairs or only zero differences)"
     assert [value(res, flag, **cond(*c)) for c in SETS] == [1, 0, 1, 0]
     adj = [r["value"] for r in res if r["variable"] == P + "Wilcoxon p-value, Holm-adjusted over the four sets"]
@@ -162,6 +162,66 @@ def test_not_computable_counts_as_one():
     assert value(res, P + "number of sets with a computable Wilcoxon test") == 2
     assert value(res, P + "number of sets with Holm-adjusted p-value below 0.01") == 0
     assert value(res, P + "share of pairs where power is better", **cond("daily", "monthly")) == 1
+
+
+EQ = {"tan": P + "equivalence test, one-sided Wilcoxon p-value (H0: tan worse by 1% or more)",
+      "power": P + "equivalence test, one-sided Wilcoxon p-value (H0: power worse by 1% or more)",
+      "p": P + "equivalence p-value, margin 1% (the larger of the two one-sided)",
+      "exact": P + "equivalence p-value is exact (0: ties in a one-sided test, scipy's choice)",
+      "none": P + "equivalence test not computable (1: no pairs or only zero differences in a one-sided test)",
+      "computable": P + "number of sets with a computable equivalence test",
+      "equivalent": P + "number of sets equivalent within 1% (equivalence p-value below 0.01)",
+      "ratio": P + "Hodges-Lehmann estimate of the RMSSE ratio, tan to power"}
+
+
+def test_equivalence_by_hand():
+    x = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
+    y = x + [0.005, 0.05, -0.01, -0.02, 0.025]
+    # y - 1.01 x: -0.005, 0.03, -0.04, -0.06, -0.025; ranks 1 3 4 5 2, W+ = 3.
+    # subsets of {1..5} with sum <= 3: {}, {1}, {2}, {3}, {1, 2}: p = 5 / 32
+    # x - 1.01 y: -0.01505, -0.0705, -0.0199, -0.0198, -0.07525: all negative, W+ = 0: p = 1 / 32
+    assert power_tan.EQUIVALENCE_MARGIN == 0.01
+    assert power_tan.equivalence_test(x, y) == (pytest.approx(5 / 32), pytest.approx(1 / 32), True)
+    assert power_tan.equivalence_test(y, x) == (pytest.approx(1 / 32), pytest.approx(5 / 32), True)
+    assert power_tan.equivalence_test([], []) is None
+    assert power_tan.equivalence_test([0.0, 0.0], [0.0, 0.0]) is None
+    assert power_tan.equivalence_test([1.0], [1.01]) is None         # zero in the first test only
+    assert power_tan.equivalence_test([1.01], [1.0]) is None         # zero in the second test only
+
+
+@pytest.mark.parametrize("shift, sets", [(1.0, 4), (1.05, 0), (1 / 1.05, 0)])
+def test_equivalence_of_near_identical_and_shifted_arms(shift, sets):
+    df = frame(["twistts", "twistts_tan"], n=20)
+    tan = df.method == "twistts_tan"
+    noise = np.random.default_rng(3).normal(0, 0.002, tan.sum())
+    df.loc[tan, "rmsse"] = df[~tan].rmsse.to_numpy() * shift * (1 + noise)
+    res = compare(df)
+    assert value(res, EQ["computable"]) == 4 and value(res, EQ["equivalent"]) == sets
+    for c in SETS:
+        r = df[(df.freq == c[0]) & (df.scheme == c[1])].groupby(["series", "origin", "method"]).rmsse.mean().unstack()
+        x, y = r["twistts"], r["twistts_tan"]
+        p = [stats.wilcoxon(y - 1.01 * x, alternative="less").pvalue, stats.wilcoxon(x - 1.01 * y, alternative="less").pvalue]
+        assert [value(res, EQ[k], **cond(*c)) for k in ("tan", "power")] == pytest.approx(p)
+        assert value(res, EQ["p"], **cond(*c)) == pytest.approx(max(p))
+        assert value(res, EQ["exact"], **cond(*c)) == 1 and value(res, EQ["none"], **cond(*c)) == 0
+        assert value(res, EQ["ratio"], **cond(*c)) == pytest.approx(shift, abs=0.002)
+    if shift != 1:                                      # the arm that is 5% worse is the one not cleared
+        worse, better = ("tan", "power") if shift > 1 else ("power", "tan")
+        assert all(value(res, EQ[worse], **cond(*c)) > 0.99 > 0.01 > value(res, EQ[better], **cond(*c)) for c in SETS)
+
+
+def test_equivalence_not_computable_counts_as_one():
+    df = frame(["twistts", "twistts_tan"], n=9)
+    tan, f, h = df.method == "twistts_tan", df.freq, df.scheme
+    df["rmsse"] = 1.0                                                # identical: equivalent
+    df.loc[(f == "hourly") & (h == "weekly") & tan, "rmsse"] = 1.01  # only zeros in one of the two tests
+    df.loc[(f == "daily") & (h == "weekly") & tan, "rmsse"] = np.nan   # no pairs
+    res = compare(df)
+    assert [value(res, EQ["none"], **cond(*c)) for c in SETS] == [1, 0, 1, 0]
+    assert value(res, EQ["computable"]) == 2 and value(res, EQ["equivalent"]) == 2
+    assert len([r for r in res if r["variable"] == EQ["p"]]) == 2
+    assert value(res, EQ["exact"], **cond("hourly", "monthly")) == 0   # ties
+    assert value(res, EQ["ratio"], **cond("hourly", "weekly")) == pytest.approx(1.01)
 
 
 def test_missing_values_in_the_tables_and_the_friedman_test():
@@ -371,8 +431,8 @@ def test_whole_script_on_cached_synthetic_forecasts(tmp_path, monkeypatch):
     for first, second, a, b in power_tan.COMPARISONS:
         pre, pair = f"{a} against {b}: ", f"{first} against {second}"
         assert value(res, pre + "number of cells (series x frequency x horizon set)", pair=pair) == 40
-        assert value(res, pre + "number of pairs", pair=pair, **c) == 4 - (first == "twistglobal")
-        d = (w[second] - w[first]).dropna().groupby("origin").mean()
+        assert value(res, pre + "number of pairs", pair=pair, **c) == 10 * (4 - (first == "twistglobal"))
+        d = (w[second] - w[first]).dropna()
         assert value(res, pre + "Wilcoxon p-value, two-sided", pair=pair, **c) == pytest.approx(stats.wilcoxon(d).pvalue)
     assert {r["conditions"]["pair"] for r in res if r["variable"].startswith("global against local: ")} \
         == {"twistglobal against twistts"}
