@@ -1,3 +1,11 @@
+twist v0.34.3 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `experiments/electricity`: mean, median and quartiles of the RMSSE over series and origins for every method run, the warp="tan" methods included, per frequency and horizon set and pooled over the four sets, with the number of NA. `--question Q2` gives them on the 12 series, `--question Q3` on the ten GEFCom2017-D zones (condition `zone` = "all ten").
+* Experiment `experiments/electricity`: `--question Q3` also ranks the methods on the ten zones (Friedman test with Nemenyi comparisons, the rules of Q2) when three or more methods without warp="tan" are named in `--methods`. The ranking of nine methods on 12 series is unchanged. The comparison of `twistts` with `twistts_tan` in a run of Q3 has the condition `zone` = "all ten".
+* Bug fix, experiment `experiments/electricity`: `--question Q2` without `--series` stopped with a KeyError. The package is unchanged.
+
 twist v0.34.2 (Release date: unreleased)
 =======
 

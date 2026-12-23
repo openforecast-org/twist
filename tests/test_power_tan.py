@@ -207,6 +207,129 @@ def test_tan_methods_leave_the_other_results_unchanged():
         assert extra and not any("rank" in v or "ratio" in v for v in extra)
 
 
+NINE = list(common.METHODS_Q2)
+STATS = {"mean": np.nanmean, "median": np.nanmedian, "first quartile": lambda x: np.nanquantile(x, 0.25),
+         "third quartile": lambda x: np.nanquantile(x, 0.75)}
+FOUR = "over series, origins and the four sets"
+
+
+def experiment(methods, series, n=5):
+    """frame() with seed 0 only for the methods without seeds, as in the experiment, and NA: adam
+    without a forecast at VIC w02 and ME w03 (daily), one seed of twistts lost at NH w01 (daily)."""
+    df = frame(methods, series=series, n=n)
+    fixed = ~df.method.isin(common.STOCHASTIC)
+    df = df[~fixed | (df.seed == 1)].copy()
+    df.loc[~df.method.isin(common.STOCHASTIC), "seed"] = 0
+    weekly = (df.freq == "daily") & (df.scheme == "weekly")
+    lost = weekly & (((df.method == "adam") & ((df.series == "VIC") & (df.origin == "w02")
+                                               | (df.series == "ME") & (df.origin == "w03")))
+                     | (df.method == "twistts") & (df.series == "NH") & (df.origin == "w01") & (df.seed == 1))
+    df.loc[lost, ["rmsse", "rmse"]] = np.nan
+    return df
+
+
+@pytest.mark.parametrize("question", ["Q2", "Q3"])
+def test_summary_tables_per_set_and_pooled(question):
+    if question == "Q2":
+        methods, zone = NINE + ["twistts_tan"], {}
+        df = experiment(methods, common.SERIES)
+        res = run_experiment.evaluate_q2(df, df.assign(lead=1, e2=df.rmsse ** 2))
+        res += run_experiment.diagnostics(df.assign(warned=False, cpu=1.0))
+        na = "number of NA (series x origins without a forecast from any seed)"
+    else:
+        methods, zone = NINE + ["twistts_tan", "twistglobal", "twistglobal_tan"], {"zone": "all ten"}
+        df = experiment(methods, common.GEF17)
+        res = run_experiment.evaluate_q3(df)
+        na = "number of NA (no forecast from any seed) over series and origins"
+    lost = 2 if question == "Q2" else 1                 # VIC is not one of the ten zones
+    for m in methods:
+        every = []
+        for f, h in SETS:
+            r = df[(df.method == m) & (df.freq == f) & (df.scheme == h)]
+            x = r.groupby(["series", "origin"]).rmsse.mean().to_numpy()
+            every.append(x)
+            for name, stat in STATS.items():
+                assert value(res, f"RMSSE, {name} over series and origins", method=m, **zone, **cond(f, h)) \
+                    == pytest.approx(stat(x))
+            assert value(res, na, method=m, **zone, **cond(f, h)) == lost * (m == "adam" and (f, h) == ("daily", "weekly"))
+        for name, stat in STATS.items():
+            assert value(res, f"RMSSE, {name} {FOUR}", method=m, **zone) == pytest.approx(stat(np.concatenate(every)))
+        assert value(res, f"number of NA (no forecast from any seed) {FOUR}", method=m, **zone) == lost * (m == "adam")
+
+
+def test_ranking_on_the_ten_zones():
+    df = experiment(NINE + ["twistts_tan", "twistglobal", "twistglobal_tan"], common.GEF17)
+    res = run_experiment.evaluate_q3(df)
+    ten, p = NINE + ["twistglobal"], []
+    assert {r["conditions"]["method"] for r in res if "rank" in r["variable"]
+            and "method" in r["conditions"]} == set(ten)
+    for f, h in SETS:
+        c = {"zone": "all ten", **cond(f, h)}
+        sub = df[(df.freq == f) & (df.scheme == h) & df.method.isin(ten)]
+        wide = sub.groupby(["series", "origin", "method"]).rmsse.mean().unstack()[ten].dropna()
+        dropped = int((f, h) == ("daily", "weekly"))
+        assert len(wide) == 50 - dropped
+        assert value(res, "number of blocks (series x origins) in the Friedman test", **c) == len(wide)
+        assert value(res, "number of blocks dropped from the Friedman test (a ranked method is NA)", **c) == dropped
+        ranks = wide.rank(axis=1).mean()
+        cd = value(res, "Nemenyi critical difference of mean ranks", **c)
+        # q(0.01; 10 groups, infinite degrees of freedom) = 5.157 (tables of the studentized range)
+        assert cd == pytest.approx(5.157 / np.sqrt(2) * np.sqrt(10 * 11 / (6 * len(wide))), rel=1e-3)
+        for m in ten:
+            assert value(res, "mean rank of RMSSE", method=m, **c) == pytest.approx(ranks[m])
+            if m != "twistts":
+                assert value(res, "mean rank difference, method minus TwistTS, over the Nemenyi critical difference",
+                             method=m, **c) == pytest.approx((ranks[m] - ranks["twistts"]) / cd)
+        p.append(stats.friedmanchisquare(*wide.to_numpy().T).pvalue)
+        assert value(res, "Friedman test p-value", **c) == pytest.approx(p[-1])
+    for (f, h), a in zip(SETS, power_tan.holm(p)):
+        assert value(res, "Friedman test p-value, Holm-adjusted over the four tests", zone="all ten", **cond(f, h)) \
+            == pytest.approx(a)
+
+
+def test_other_methods_leave_the_ratios_of_q3_unchanged():
+    # methods without seeds have seed 0 only: they must not add rows to the ratio's counts
+    df = experiment(NINE + ["twistts_tan", "twistglobal", "twistglobal_tan"], common.GEF17)
+    alone = run_experiment.evaluate_q3(df[df.method.isin(common.METHODS_Q3)])
+    ratios = [[r for r in res if "atio" in r["variable"]] for res in (run_experiment.evaluate_q3(df), alone)]
+    assert ratios[0] == ratios[1] and len(ratios[0]) == 4 * 12
+    assert value(alone, "zones x origins x seeds left out of the RMSE ratio (a method is NA)", **cond("daily", "weekly")) == 1
+    assert not any("rank" in r["variable"] or "Friedman" in r["variable"] for r in alone)
+
+
+def test_ranking_of_the_nine_methods_is_that_of_version_0_34_2():
+    df = frame(NINE + ["twistts_tan"], series=common.SERIES, n=5)
+    df.loc[(df.method == "adam") & (df.series == "VIC") & (df.origin == "w02"), ["rmsse", "rmse"]] = np.nan
+    res = run_experiment.evaluate_q2(df, df.assign(lead=1, e2=df.rmsse ** 2))
+    # computed with run_experiment.py of 0.34.2 on this frame: critical difference, mean ranks (order of NINE)
+    old = {("hourly", "weekly"): (1.810318726322497, [5.6271186441, 4.9152542373, 4.3559322034, 4.7966101695, 4.8813559322,
+                                                      5.0508474576, 5.0338983051, 5.0677966102, 5.2711864407]),
+           ("hourly", "monthly"): (1.7951693493073784, [5.6166666667, 5.3, 4.6333333333, 4.5166666667, 5.2666666667,
+                                                        4.7333333333, 4.8333333333, 5.2166666667, 4.8833333333]),
+           ("daily", "weekly"): (1.810318726322497, [5.2881355932, 4.8474576271, 4.7796610169, 5.0, 5.3050847458,
+                                                     5.2033898305, 4.2203389831, 5.0677966102, 5.2881355932]),
+           ("daily", "monthly"): (1.7951693493073784, [5.3166666667, 4.1666666667, 5.1, 4.65, 5.4666666667,
+                                                       4.7833333333, 5.1166666667, 5.2, 5.2])}
+    for s, (cd, ranks) in old.items():
+        assert value(res, "Nemenyi critical difference of mean ranks", **cond(*s)) == pytest.approx(cd)
+        assert [value(res, "mean rank of RMSSE", method=m, **cond(*s)) for m in NINE] == pytest.approx(ranks)
+        assert value(res, "number of blocks dropped from the Friedman test (a ranked method is NA)", **cond(*s)) \
+            == (s[1] == "weekly")
+    assert sum(r["variable"] == "mean rank of RMSSE" for r in res) == 4 * 9
+    assert value(res, "Friedman test p-value, Holm-adjusted over the four tests", **cond("daily", "monthly")) \
+        == pytest.approx(0.9825060509123309)
+
+
+def test_tasks_of_q2_cover_the_12_series_by_default():
+    from types import SimpleNamespace
+    times = {"hourly": pd.date_range("2010-01-01", "2011-12-31 23:00", freq="h"),
+             "daily": pd.date_range("2010-01-01", "2011-12-31", freq="D")}
+    data = {f: {s: (t, np.zeros(len(t))) for s in common.SERIES} for f, t in times.items()}
+    args = SimpleNamespace(question="Q2", methods=None, series=None, seeds=1, max_origins=1)
+    tasks = run_experiment.build_tasks(data, args)
+    assert {t["series"] for t in tasks} == set(common.SERIES) and len(tasks) == 4 * 9 * 12
+
+
 def test_whole_script_on_cached_synthetic_forecasts(tmp_path, monkeypatch):
     """Q3 from forecast files written here (nothing is fitted): the three comparisons with
     failed and missing fits, recomputed from the RMSSE per origin."""
@@ -253,6 +376,9 @@ def test_whole_script_on_cached_synthetic_forecasts(tmp_path, monkeypatch):
         assert value(res, pre + "Wilcoxon p-value, two-sided", pair=pair, **c) == pytest.approx(stats.wilcoxon(d).pvalue)
     assert {r["conditions"]["pair"] for r in res if r["variable"].startswith("global against local: ")} \
         == {"twistglobal against twistts"}
+    # TwistTS, power against tan, on the ten zones is told apart from the one on 12 series (Q2)
+    zones = {r["conditions"]["pair"] for r in res if "pair" in r["conditions"] and r["conditions"].get("zone") == "all ten"}
+    assert zones == {"twistts against twistts_tan"}
     # the default methods of Q3 give the comparison of TwistGlobal with TwistTS alone, with the same values
     monkeypatch.setattr(sys, "argv", sys.argv[:sys.argv.index("--methods")])
     run_experiment.main()

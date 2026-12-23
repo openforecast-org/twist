@@ -13,21 +13,29 @@ Every forecast is written to its own file under --cache (resumable: a file that 
 computed again), then evaluated. A fit without a forecast is NA: means over seeds, series and
 origins skip NA and the NA are counted per method, frequency and horizon set. Measures: RMSSE
 (M5: the RMSE over the scored steps over the root mean square of the one-step naive errors in
-the training window), per origin and per horizon step; summaries over series and origins; for Q2
-a Friedman test with Nemenyi post-hoc comparisons per frequency and horizon set, on the (series,
-origin) blocks where every ranked method has a forecast; for Q3 the RMSE ratio TwistGlobal /
-TwistTS per zone. The methods with warp="tan" run only when named in --methods: they are left
-out of the Friedman test and of the ratios of Q3, and compared with their warp="power" version
-in power_tan.py, which also compares TwistGlobal with TwistTS. Results go to $CLAIMSET_RESULTS
-(JSON list) and tables to $CLAIMSET_RUN_DIR (or --cache).
+the training window), per origin and (Q2) per horizon step. For both questions: mean, median and
+quartiles of the RMSSE over series and origins, per set (frequency and horizon set) and pooled
+over the four sets (every series x origin has the same weight, so the weekly sets, with 52
+origins against 12, weigh more); and a Friedman test with Nemenyi post-hoc comparisons per set,
+on the (series, origin) blocks where every ranked method has a forecast, when three or more
+ranked methods run. Q2 is on the 12 series, Q3 on the ten zones (condition zone = "all ten").
+For Q3 also the RMSE ratio TwistGlobal / TwistTS per zone. The methods with warp="tan" run only
+when named in --methods: they are in the summaries, but not in the Friedman tests or the ratios,
+and are compared with their warp="power" version in power_tan.py, which also compares TwistGlobal
+with TwistTS. Results go to $CLAIMSET_RESULTS (JSON list) and the RMSSE per origin to
+$CLAIMSET_RUN_DIR (or --cache).
 
 Usage:
   python run_experiment.py --question Q2 --data FILE [FILE ...] --cache DIR --workers N
       [--max-origins K] [--series S ...] [--methods M ...] [--seeds K]
-Comparisons of two methods (power_tan.py):
-  TwistTS, power against tan (12 series):  --question Q2 --methods snaive twistts [...] twistts_tan
-  TwistGlobal, power against tan:          --question Q3 --methods twistts twistglobal twistglobal_tan
-  TwistGlobal against TwistTS (ten zones): --question Q3 (also part of the line above)
+All tables, rankings and comparisons of two methods take two runs, one after the other, with the
+same --cache (the second fits only the two global methods):
+  1. --question Q2 --methods snaive twistts tbats dhr adam lgbm rf lr gam twistts_tan
+     12 series: summaries of ten methods, ranking of nine, TwistTS power against tan
+  2. --question Q3 --methods snaive twistts tbats dhr adam lgbm rf lr gam twistts_tan twistglobal twistglobal_tan
+     ten zones: summaries of 12 methods, ranking of ten (with twistglobal), ratios TwistGlobal /
+     TwistTS, TwistGlobal power against tan, TwistGlobal against TwistTS (and TwistTS power
+     against tan on the ten zones, condition zone = "all ten")
 """
 import argparse
 import json
@@ -61,7 +69,7 @@ def build_tasks(data, args):
     tasks = []
     methods = args.methods or (METHODS_Q2 if args.question == "Q2" else METHODS_Q3)
     seed_list = seeds()[:args.seeds]
-    series_list = args.series or (list(data) if args.question == "Q2" else GEF17)
+    series_list = args.series or (list(data["hourly"]) if args.question == "Q2" else GEF17)
     for freq in FREQS:
         for scheme in SCHEMES:
             for method in methods:
@@ -234,8 +242,61 @@ def nemenyi_cd(k, n, alpha):
     return float(q * np.sqrt(k * (k + 1) / (6 * n)))
 
 
-def evaluate_q2(df, steps, alpha=0.01):
+PER_SET = "over series and origins"
+POOLED = "over series, origins and the four sets"
+NA_COUNT = "number of NA (no forecast from any seed) "
+
+
+def rmsse_summary(x, over, c):
+    """Mean, median and quartiles of the RMSSE (a Series of seed means) without the NA."""
+    return [{"variable": f"RMSSE, {name} {over}", "value": float(v), "conditions": c}
+            for name, v in (("mean", x.mean()), ("median", x.median()),
+                            ("first quartile", x.quantile(0.25)), ("third quartile", x.quantile(0.75)))]
+
+
+def friedman_nemenyi(sub, c, alpha):
+    """Friedman test with Nemenyi comparisons in one set: blocks are (series, origin), values the
+    RMSSE (seed mean). Returns the result rows and whether there is a test to count (pilots may
+    run fewer than three ranked methods). The tan methods are not ranked."""
     from scipy.stats import friedmanchisquare, rankdata
+    ranked = sub[~sub.method.isin([tan for _, tan in TAN_PAIRS])]
+    every = ranked.pivot(index=["series", "origin"], columns="method", values="rmsse")
+    wide = every.dropna()                      # complete blocks only
+    k, n = wide.shape[1], wide.shape[0]
+    if k < 3:
+        return [], False
+    res = [{"variable": "number of blocks (series x origins) in the Friedman test", "value": n, "conditions": c},
+           {"variable": "number of blocks dropped from the Friedman test (a ranked method is NA)",
+            "value": len(every) - n, "conditions": c}]
+    if n:
+        stat, p = friedmanchisquare(*[wide[m].to_numpy() for m in wide.columns])
+        ranks = np.apply_along_axis(rankdata, 1, wide.to_numpy()).mean(axis=0)
+        cd = nemenyi_cd(k, n, alpha)
+        res += [{"variable": "Friedman test p-value", "value": float(p), "conditions": c},
+                {"variable": "Friedman test statistic", "value": float(stat), "conditions": c},
+                {"variable": "Nemenyi critical difference of mean ranks", "value": cd, "conditions": c}]
+        tw = ranks[list(wide.columns).index("twistts")] if "twistts" in wide.columns else None
+        for m, rk in zip(wide.columns, ranks):
+            res.append({"variable": "mean rank of RMSSE", "value": float(rk), "conditions": {"method": m, **c}})
+            if tw is not None and m != "twistts":
+                res.append({"variable": "mean rank difference, method minus TwistTS, over the Nemenyi critical difference",
+                            "value": float((rk - tw) / cd), "conditions": {"method": m, **c}})
+    return res, True
+
+
+def holm_friedman(res, n_friedman):
+    """Holm adjustment over the Friedman tests in res; one without complete blocks counts as p = 1."""
+    fr = [r for r in res if r["variable"] == "Friedman test p-value"]
+    order = np.argsort([r["value"] for r in fr])
+    adj, running = {}, 0.0
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (n_friedman - rank) * fr[i]["value"]))
+        adj[i] = running
+    return [{"variable": "Friedman test p-value, Holm-adjusted over the four tests",
+             "value": adj[i], "conditions": r["conditions"]} for i, r in enumerate(fr)]
+
+
+def evaluate_q2(df, steps, alpha=0.01):
     res = []
     n_friedman = 0
     cells = [(f, s) for f in FREQS for s in SCHEMES]
@@ -247,10 +308,7 @@ def evaluate_q2(df, steps, alpha=0.01):
         base = sub[sub.method == "snaive"].set_index(["series", "origin"])["rmse"]
         for method, m in sub.groupby("method"):
             cm = {"method": method, **c}
-            res += [{"variable": "RMSSE, mean over series and origins", "value": float(m.rmsse.mean()), "conditions": cm},
-                    {"variable": "RMSSE, median over series and origins", "value": float(m.rmsse.median()), "conditions": cm},
-                    {"variable": "RMSSE, first quartile over series and origins", "value": float(m.rmsse.quantile(0.25)), "conditions": cm},
-                    {"variable": "RMSSE, third quartile over series and origins", "value": float(m.rmsse.quantile(0.75)), "conditions": cm}]
+            res += rmsse_summary(m.rmsse, PER_SET, cm)
             ratio = m.set_index(["series", "origin"])["rmse"] / base
             res.append({"variable": "relative RMSE to seasonal naive, geometric mean over series and origins",
                         "value": gmean(ratio.to_numpy()), "conditions": cm})
@@ -269,49 +327,26 @@ def evaluate_q2(df, steps, alpha=0.01):
         for (m, lead), v in ph.items():
             res.append({"variable": "RMSSE at horizon step, mean over series", "value": float(v),
                         "conditions": {"method": m, **c, "horizon step": int(lead)}})
-        # Friedman with Nemenyi: blocks are (series, origin), values the RMSSE (seed mean)
-        ranked = sub[~sub.method.isin([tan for _, tan in TAN_PAIRS])]
-        every = ranked.pivot(index=["series", "origin"], columns="method", values="rmsse")
-        wide = every.dropna()                      # complete blocks only
-        k, n = wide.shape[1], wide.shape[0]
-        if k >= 3:                                 # pilots may run fewer methods
-            n_friedman += 1
-            res += [{"variable": "number of blocks (series x origins) in the Friedman test", "value": n, "conditions": c},
-                    {"variable": "number of blocks dropped from the Friedman test (a ranked method is NA)",
-                     "value": len(every) - n, "conditions": c}]
-        if k >= 3 and n:
-            stat, p = friedmanchisquare(*[wide[m].to_numpy() for m in wide.columns])
-            ranks = np.apply_along_axis(rankdata, 1, wide.to_numpy()).mean(axis=0)
-            cd = nemenyi_cd(k, n, alpha)
-            res += [{"variable": "Friedman test p-value", "value": float(p), "conditions": c},
-                    {"variable": "Friedman test statistic", "value": float(stat), "conditions": c},
-                    {"variable": "Nemenyi critical difference of mean ranks", "value": cd, "conditions": c}]
-            tw = ranks[list(wide.columns).index("twistts")] if "twistts" in wide.columns else None
-            for m, rk in zip(wide.columns, ranks):
-                res.append({"variable": "mean rank of RMSSE", "value": float(rk), "conditions": {"method": m, **c}})
-                if tw is not None and m != "twistts":
-                    res.append({"variable": "mean rank difference, method minus TwistTS, over the Nemenyi critical difference",
-                                "value": float((rk - tw) / cd), "conditions": {"method": m, **c}})
-    # Holm adjustment over the four Friedman tests; one without complete blocks counts as p = 1
-    fr = [r for r in res if r["variable"] == "Friedman test p-value"]
-    order = np.argsort([r["value"] for r in fr])
-    adj, running = {}, 0.0
-    for rank, i in enumerate(order):
-        running = max(running, min(1.0, (n_friedman - rank) * fr[i]["value"]))
-        adj[i] = running
-    for i, r in enumerate(fr):
-        res.append({"variable": "Friedman test p-value, Holm-adjusted over the four tests",
-                    "value": adj[i], "conditions": r["conditions"]})
+        rows, tested = friedman_nemenyi(sub, c, alpha)
+        res += rows
+        n_friedman += tested
+    res += holm_friedman(res, n_friedman)
+    for method, m in g.groupby("method"):
+        res += rmsse_summary(m.rmsse, POOLED, {"method": method})
+        res.append({"variable": NA_COUNT + POOLED, "value": int(m.rmsse.isna().sum()), "conditions": {"method": method}})
     return res
 
 
-def evaluate_q3(df):
+def evaluate_q3(df, alpha=0.01):
     res = []
+    n_friedman = 0
     for freq in FREQS:
         for scheme in SCHEMES:
             c = {"frequency": freq, "horizon set": scheme}
             sub = df[(df.freq == freq) & (df.scheme == scheme)]
-            w = sub.pivot(index=["series", "origin", "seed"], columns="method", values="rmse")
+            # the two methods of the ratio only: others may have other seeds
+            two = sub[sub.method.isin(["twistglobal", "twistts"])]
+            w = two.pivot(index=["series", "origin", "seed"], columns="method", values="rmse")
             ratio = (w["twistglobal"] / w["twistts"]).rename("ratio").reset_index()
             for z, r in ratio.groupby("series"):
                 res.append({"variable": "RMSE ratio TwistGlobal to TwistTS, geometric mean over origins and seeds",
@@ -325,10 +360,18 @@ def evaluate_q3(df):
                 res.append({"variable": "RMSSE, mean over origins", "value": float(r.rmsse.mean()),
                             "conditions": {"method": m, "zone": z, **c}})
             for m, r in g.groupby("method"):
-                res.append({"variable": "RMSSE, mean over series and origins", "value": float(r.rmsse.mean()),
-                            "conditions": {"method": m, "zone": "all ten", **c}})
-                res.append({"variable": "RMSSE, median over series and origins", "value": float(r.rmsse.median()),
-                            "conditions": {"method": m, "zone": "all ten", **c}})
+                cm = {"method": m, "zone": "all ten", **c}
+                res += rmsse_summary(r.rmsse, PER_SET, cm)
+                res.append({"variable": NA_COUNT + PER_SET, "value": int(r.rmsse.isna().sum()), "conditions": cm})
+            rows, tested = friedman_nemenyi(g, {"zone": "all ten", **c}, alpha)
+            res += rows
+            n_friedman += tested
+    res += holm_friedman(res, n_friedman)
+    g = df.groupby(["method", "freq", "scheme", "series", "origin"], as_index=False).rmsse.mean()
+    for m, r in g.groupby("method"):
+        cm = {"method": m, "zone": "all ten"}
+        res += rmsse_summary(r.rmsse, POOLED, cm)
+        res.append({"variable": NA_COUNT + POOLED, "value": int(r.rmsse.isna().sum()), "conditions": cm})
     return res
 
 
@@ -376,7 +419,12 @@ def main():
     df.to_csv(outdir / f"rmsse_per_origin_{args.question}.csv", index=False)
     res = evaluate_q2(df, steps) if args.question == "Q2" else evaluate_q3(df)
     res += diagnostics(df)
-    res += power_tan.evaluate(df)
+    pairs = power_tan.evaluate(df)
+    if args.question == "Q3":                  # TwistTS, power against tan, is also in Q2 on 12 series
+        for r in pairs:
+            if r["conditions"]["pair"] == "twistts against twistts_tan":
+                r["conditions"]["zone"] = "all ten"
+    res += pairs
     res.append({"variable": "missing forecast files", "value": int(df.missing.sum()), "conditions": {}})
     path = os.environ.get("CLAIMSET_RESULTS")
     with open(path or outdir / f"results_{args.question}.json", "w") as f:
