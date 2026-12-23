@@ -279,3 +279,54 @@ def test_arguments():
         gl.predict(np.arange(3.0), np.array([0, 1, 5]))      # unknown series
     with pytest.raises(ValueError):
         gl.predict(np.arange(3.0), np.array([0, 1]))
+
+
+@pytest.mark.parametrize("warp", ["power", "tan"])
+def test_merged_rows_are_the_same_problem(warp):
+    """Rows merged by the position in the cycles (panel._merge_rows) against all rows, at the same
+    parameters: the objective, its mse and gradient, the heads and the GCV curve. The parameters
+    are moved off the optimum, where the gradient is not small. Series of different lengths,
+    starts and gaps."""
+    t, Y, _ = _panel(3, 24 * 21, seed=5, lags=np.array([0.0, 5.0, 11.0]))
+    keep = np.random.default_rng(5).random(Y.shape) < 0.9
+    keep[1, :200], keep[2, 24 * 15:] = False, False
+    s, k = np.nonzero(keep)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        gl = TwistGlobal(periods=(24, 168), harmonics=[2, 1], warp=warp).fit(t[k], Y[s, k], s)
+    rows = gl._prep_train
+    merged = panel._merge_rows(rows["t"].numpy(), rows["series"].numpy(), rows, gl.periods)
+    assert len(merged["y"]) <= 3 * 168 < len(rows["y"]) == merged["n"] == int(merged["count"].sum())
+    rng = np.random.default_rng(6)
+    with torch.no_grad():
+        for v in gl.net_.parameters():
+            v += torch.tensor(rng.normal(0, 0.1, v.shape))
+    results = []
+    for prep in (rows, merged):
+        gl.net_.zero_grad()
+        obj, mse, heads = gl._objective(gl.net_, prep)
+        obj.backward()
+        grad = torch.cat([v.grad.ravel() for v in gl.net_.parameters() if v.grad is not None])
+        results.append([obj.detach().numpy(), mse.detach().numpy(), grad.numpy(), heads.detach().numpy(),
+                        np.array(gl._gcv(prep)[0])])
+    assert np.abs(results[0][2]).max() > 1e-3
+    for a, b in zip(*results):
+        np.testing.assert_allclose(b, a, rtol=1e-10, atol=1e-10)
+
+
+@pytest.mark.parametrize("case", ["rw", "twist", "period not whole", "no position repeats"])
+def test_where_rows_are_not_merged_nothing_changes(case, monkeypatch):
+    """Bit for bit the fit on all rows (_merge = False) where the merge does not apply."""
+    n = 40 if case == "no position repeats" else 96
+    kw = {"rw": dict(smoother="rw"), "twist": dict(smoother="twist"), "period not whole": dict(periods=(24.5,)),
+          "no position repeats": dict(periods=(48,), smoother=None)}[case]
+    t, Y, _ = _panel(2, n, seed=3)
+    fits = []
+    for merge in (True, False):
+        monkeypatch.setattr(TwistGlobal, "_merge", merge)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            gl = TwistGlobal(**{**FAST, **kw}).fit(*_long(t, Y, n))
+        fits.append((gl.predict(np.tile(t, 2), np.repeat([0, 1], len(t))), gl.coef_.numpy()))
+    for a, b in zip(*fits):          # NaN: the first fitted value of every series with 'rw'
+        assert np.array_equal(a, b, equal_nan=True)

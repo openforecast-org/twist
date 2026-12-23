@@ -178,6 +178,21 @@ dropped. For series i,
   blocks (c0_i, delta_i) for b. lambda = inf gives delta = 0 (b common, c0_i per series);
   lambda = 0 gives a head of its own to every series. A shift is identified through the common
   head only: at small lambda delta_i can stand in for it (harmless for forecasts).
+* **Moments and merged rows** (0.35.0). The heads need only the moments of every series:
+  X'X, X'z, z'z and the number of observations, X = [1, W]. Rows of a series at the same
+  position of every cycle (equal t mod m for every period m, compared exactly) have the same X
+  whatever the shifts and warps, so they are merged into one row with their mean zbar and count
+  n: X'X = sum n x x', X'z = sum n x zbar, and the sum of squared errors is
+  sum n (zbar - fit)^2 plus the sum of squares within the positions, a constant. N stays the number
+  of observations. Objective, gradient, heads and GCV are those of all rows up to rounding; ten
+  hourly series of two years (175,200 rows) with periods 24 and 168 need 1,680 rows.
+  The merge is used for the grid of the shifts, the training and GCV; the level, the final
+  heads and the diagnostics of the head use all rows. It applies when all periods are whole
+  numbers and some position repeats within a series, with every `smoother` except `"rw"` (its
+  rows are changes) and `"twist"` (its trend columns differ between the rows of one position).
+  Otherwise all rows are used, as before. Where the training stops before it has converged,
+  rounding moves the point where it stops, so fits differ slightly from those before 0.35.0, as
+  they do when the rows are given in another order.
 * **Training.** The shifts and exponents are trained by L-BFGS on this loss divided by N, the
   heads solved again at every evaluation (variable projection); no Adam steps:
   1. every series is aligned by the phase of its own first harmonic of each clock (least

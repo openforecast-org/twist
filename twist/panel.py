@@ -94,17 +94,53 @@ class GlobalSeasonalNet(SeasonalNet):
 MOMENT_ROWS = 4096                            # rows per block of the products in moments
 
 
-def moments(W, z, series, n_series):
-    """Per series: G = X'X, h = X'z, z'z and the count, X = [1, W]."""
+def moments(W, z, series, n_series, count=None):
+    """Per series: G = X'X, h = X'z, z'z and the count, X = [1, W]. count: how many observations
+    every row stands for, z their mean (_merge_rows); then G, h and the count are those of the
+    observations, and z'z is theirs less the sum of squares within the rows. None: one each."""
     X = torch.cat([torch.ones(len(W), 1, dtype=DTYPE), W], dim=1)
     p = X.shape[1]
+    V, v = (X, z) if count is None else (X * count[:, None], z * count)
     G = torch.zeros(n_series, p, p, dtype=DTYPE)
     for a in range(0, len(X), MOMENT_ROWS):        # by blocks of rows, added in the same order
         x = X[a:a + MOMENT_ROWS]
-        G.index_add_(0, series[a:a + MOMENT_ROWS], x[:, :, None] * x[:, None, :])
-    h = torch.zeros(n_series, p, dtype=DTYPE).index_add_(0, series, X * z[:, None])
-    zz = torch.zeros(n_series, dtype=DTYPE).index_add_(0, series, z * z)
+        G.index_add_(0, series[a:a + MOMENT_ROWS], V[a:a + MOMENT_ROWS][:, :, None] * x[:, None, :])
+    h = torch.zeros(n_series, p, dtype=DTYPE).index_add_(0, series, V * z[:, None])
+    zz = torch.zeros(n_series, dtype=DTYPE).index_add_(0, series, v * z)
     return G, h, zz, G[:, 0, 0].clone()
+
+
+def _merge_rows(t, s, prep, periods):
+    """prep with the rows of a series that sit at the same position of every cycle (equal t mod m
+    for every period m) merged into one: 175,200 rows of ten hourly series become 1,680 with
+    periods (24, 168). Such rows have the same design whatever the shifts and warps, so for any
+    fitted values f
+
+        sum (z - f)^2 = sum over positions of count (mean(z) - f)^2 + within,
+
+    within = sum (z - mean(z))^2, which no parameter changes: the objective, its gradient and the
+    heads are those of all rows, up to rounding. The result holds t, series and y = mean(z) of
+    the merged rows, their "count", "within" and "n", the number of observations.
+    Positions are compared exactly, without a tolerance. The periods must be whole numbers;
+    otherwise, or if no two rows share a position, prep itself is returned."""
+    if not all(float(m).is_integer() for m in periods):
+        return prep
+    position = np.remainder(t[:, None], np.array(periods))
+    _, first, row, count = np.unique(np.column_stack([s, position]), axis=0, return_index=True,
+                                     return_inverse=True, return_counts=True)
+    if len(first) == len(t):
+        return prep
+    row, z = row.ravel(), prep["y"].numpy()
+    mean = np.bincount(row, weights=z) / count
+    return {"t": prep["t"][first], "series": prep["series"][first], "y": torch.tensor(mean, dtype=DTYPE),
+            "count": torch.tensor(count, dtype=DTYPE), "within": float(np.sum((z - mean[row]) ** 2)), "n": len(z)}
+
+
+def _sse(prep, fitted):
+    """(sum of squared errors, number of observations), of merged rows as of all of them."""
+    if "count" not in prep:
+        return ((prep["y"] - fitted) ** 2).sum(), len(fitted)
+    return (prep["count"] * (prep["y"] - fitted) ** 2).sum() + prep["within"], prep["n"]
 
 
 def _finite(value):
@@ -311,11 +347,19 @@ class TwistGlobal(_TwistBase):
     lr and optimizer are not used (n_steps Adam steps replace L-BFGS when lbfgs=False).
     alias_penalty is not available.
 
+    With periods that are whole numbers and any smoother but 'rw' and 'twist', the shifts, warps
+    and lambda are fitted to one row per series and position of the cycles, with its mean and
+    count (_merge_rows): the same problem up to rounding, much faster for long series. With other
+    periods, with 'rw' (the rows are changes) and with 'twist' (the rows at one position differ
+    in the trend columns), or if no position repeats, all rows are used.
+
     After fit: labels_ (the series), scale_, b_ (the common head), delta_, c0_, lambda_, level_ (one per series) and diagnostics_, which holds
     the training run, the series moved by each grid ("shift_moves"), the GCV curve, the
     per-series edf of the head and kappa = tr(I_g) / tr(I_i) (computed after the fit, not used
     in it).
     """
+
+    _merge = True                      # False: never merge rows (for the tests)
 
     def __init__(self, periods=(24,), harmonics="auto", cross_terms=(), warp="power",
                  smoother="theta", span=None, transform=None, trend_slope="full", trend_pooling=True,
@@ -428,7 +472,7 @@ class TwistGlobal(_TwistBase):
                 for k, v in enumerate([now] + [v.expand(S) for v in grid]):
                     net.phi[:, c] = v
                     D, rows, _ = self._changes(self._design(net(prep), prep), prep)
-                    G, h, zz, n = moments(D, prep["y"], rows, S)
+                    G, h, zz, n = moments(D, prep["y"], rows, S, prep.get("count"))
                     c0, delta = heads_given_b(G, h, lam_grid, b, self.r_, self.ridge)
                     if isinstance(lam_grid, dict):       # smoother='twist'
                         pen = _spec_penalty(G, c0, delta, lam_grid, self.ridge)
@@ -479,7 +523,7 @@ class TwistGlobal(_TwistBase):
 
     def _heads(self, W, prep, lam):
         D, rows, power = self._changes(W, prep)
-        G, h, zz, n = moments(D, prep["y"], rows, self.n_series_)
+        G, h, zz, n = moments(D, prep["y"], rows, self.n_series_, prep.get("count"))
         return solve_heads(G, h, zz, n, lam, self.ridge, power, self.r_)
 
     def _linear(self, t, s, factor=1.0):
@@ -504,9 +548,7 @@ class TwistGlobal(_TwistBase):
         with torch.no_grad():
             heads = self._heads(W.detach(), prep, self._lam())
         D, rows, power = self._changes(W, prep)
-        fitted = self._fitted(D, rows, heads)
-        N = len(fitted)
-        sse = ((prep["y"] - fitted) ** 2).sum()
+        sse, N = _sse(prep, self._fitted(D, rows, heads))
         penalty = heads["penalty"]
         if power is not None:          # the ridge weights depend on the phases (as in ridge_head)
             penalty = _penalty(self.lambda_, heads["delta"]) + self.ridge * N * (power @ heads["b"] ** 2)
@@ -646,6 +688,9 @@ class TwistGlobal(_TwistBase):
             starts = self._starts(t, prep["y"].numpy(), [np.flatnonzero(by == i) for i in range(S)], (now, before))
         else:
             starts = self._starts(t, prep["y"].numpy(), rows)
+        every_row = prep               # the training and GCV on merged rows, the rest on all
+        if self._merge and not twist and not rw:
+            prep = _merge_rows(t, s, prep, self.periods)
         for net in starts:
             self._grid_shifts(net, prep, common=True)
             self._start_net = net
@@ -674,6 +719,7 @@ class TwistGlobal(_TwistBase):
             diag["lbfgs_gain_after_lambda"] = self.diagnostics_["lbfgs_gain"]
             diag["objective_standardised"] = self.diagnostics_["objective_standardised"]
         self._start_net = None
+        prep = every_row
 
         W = self._waves(prep)
         if rw:          # the level: y less the network, the last observation in the forecasts
@@ -748,14 +794,15 @@ class TwistGlobal(_TwistBase):
         its current value (_gcv_pair).
         Returns (GCV values, edf values)."""
         W, rows, power = self._changes(self._waves(prep), prep)
-        G, h, zz, n = moments(W, prep["y"], rows, self.n_series_)
-        N, values, edfs = len(W), [], []
+        G, h, zz, n = moments(W, prep["y"], rows, self.n_series_, prep.get("count"))
+        values, edfs = [], []
         for lam in LAMBDAS:
             lam = float(lam)
             if self._trend is not None:
                 lam = self._lam(*{None: (lam, lam), "seasonal": (lam, None), "trend": (None, lam)}[which])
             heads = solve_heads(G, h, zz, n, lam, self.ridge, power, self.r_)
-            rss = float(((prep["y"] - self._fitted(W, rows, heads)) ** 2).sum())
+            rss, N = _sse(prep, self._fitted(W, rows, heads))
+            rss = float(rss)
             edf = head_edf(G, lam, self.ridge, power, self.r_).sum()
             values.append(N * rss / (N - edf) ** 2 if N > edf else math.inf)
             edfs.append(edf)

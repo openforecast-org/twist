@@ -1,3 +1,10 @@
+twist v0.35.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistGlobal` is faster on long series: the grid of the shifts, the training and GCV use one row per series and position of the cycles (equal t mod m for every period m), with its mean and count, instead of all observations. Ten hourly series of two years with periods 24 and 168 need 1,680 rows instead of 175,200. This applies with periods that are whole numbers and every smoother except "rw" and "twist"; other fits, and `TwistTS`, are bit for bit as before. The problem is the same: at equal parameters the objective, its gradient, the heads and GCV agree with those of all rows to 1e-10 or better (new test).
+* Fits of `TwistGlobal` with merged rows are not bit for bit those of 0.34.6. Two pinned references in `tests/data/default_cases.npz` were regenerated for this: `gl0` (theta_msoe, given harmonics) moved by at most 2.7e-10 and `gl2` (no smoother, harmonics="auto") by at most 8.6e-3, relative to the forecasts; the other seven are unchanged. The reason for `gl2` is that its training stops before it has converged, so rounding moves the point where it stops: 0.34.6 itself moves by up to 1.1e-2 on this panel when its rows are given in another order. A synthetic panel with harmonics="auto" moved by 3.3e-4, and by as much under reordering in 0.34.6; the electricity data by 1.8e-12.
+
 twist v0.34.6 (Release date: unreleased)
 =======
 
