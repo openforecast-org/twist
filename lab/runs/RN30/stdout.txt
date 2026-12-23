@@ -1,0 +1,23 @@
+416 tasks, 14 workers
+20/416 tasks, 34 fits, 837s
+40/416 tasks, 68 fits, 3162s
+60/416 tasks, 104 fits, 3821s
+80/416 tasks, 140 fits, 3932s
+100/416 tasks, 176 fits, 4030s
+120/416 tasks, 212 fits, 4523s
+140/416 tasks, 247 fits, 4635s
+160/416 tasks, 283 fits, 4650s
+180/416 tasks, 319 fits, 4728s
+200/416 tasks, 354 fits, 4766s
+220/416 tasks, 390 fits, 4796s
+240/416 tasks, 426 fits, 4812s
+260/416 tasks, 458 fits, 4819s
+280/416 tasks, 492 fits, 4821s
+300/416 tasks, 528 fits, 4823s
+320/416 tasks, 564 fits, 4827s
+340/416 tasks, 599 fits, 4829s
+360/416 tasks, 635 fits, 4833s
+380/416 tasks, 671 fits, 4839s
+400/416 tasks, 707 fits, 4841s
+416/416 tasks, 736 fits, 6724s
+done in 6726s; 2406 results; missing 0, failed 0
