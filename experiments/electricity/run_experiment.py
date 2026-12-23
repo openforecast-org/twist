@@ -9,8 +9,8 @@ series (GEFCom2014-L, the ten GEFCom2017-D zones, vic_elec), hourly and daily, i
 sets (common.py). Q3: TwistGlobal fitted to the ten GEFCom2017-D zones together against TwistTS
 fitted to each zone alone, on the same origins.
 
-Every forecast is written to its own file under --cache (resumable: a file that exists is not
-computed again), then evaluated. A fit without a forecast is NA: means over seeds, series and
+Every forecast is written to its own file under --cache (resumable: a forecast that is there is
+not computed again), then evaluated. A fit without a forecast is NA: means over seeds, series and
 origins skip NA and the NA are counted per method, frequency and horizon set. Measures: RMSSE
 (M5: the RMSE over the scored steps over the root mean square of the one-step naive errors in
 the training window), per origin and (Q2) per horizon step. For both questions: mean, median and
@@ -41,14 +41,45 @@ same --cache (the second fits only the two global methods):
      ten zones: summaries of 12 methods, ranking of ten (with twistglobal), ratios TwistGlobal /
      TwistTS, TwistGlobal power against tan, TwistGlobal against TwistTS (and TwistTS power
      against tan on the ten zones, condition zone = "all ten")
+
+Order: the tasks of dhr (auto.arima, the most expensive) start only when every task of every other
+method of the run has finished. The order cannot change a forecast: the seed is part of the task,
+and every task runs in a process of its own.
+
+Pause and resume:
+* Pause: create the file PAUSE in the cache directory (touch CACHE/PAUSE), or send SIGTERM or
+  SIGINT to this process (its number is in CACHE/LOCK and in the first line of the output). No new
+  fit starts, the fits in flight finish and are stored, and the script exits with code 75 without
+  evaluating or writing results. This takes as long as the longest fit in flight: up to an hour or
+  more for TwistGlobal on hourly data, minutes for the other methods.
+* Pause at once: a signal after that (2 seconds or more after a first signal) kills the fits in
+  flight, which are then computed again on resume; nothing else is lost.
+* Resume: run the identical command again. It removes the file PAUSE (and says so), computes what
+  is missing and evaluates once nothing is left. A PAUSE file therefore stops only a run that is
+  already going; it does not keep a new one from starting.
+* Under `claimset lab run` use the file: on Ctrl-C the wrapper kills this process after 10
+  seconds, so the fits in flight are lost (the stored forecasts are not).
+* While the machine stays up, the instant alternative without any loss is to freeze the process
+  group: kill -STOP -- -PGID, later kill -CONT -- -PGID, with PGID from ps -o pgid= -p PID. The
+  processes keep their memory. The wall_seconds of the frozen fits then include the pause.
+* A kill -9 or a power failure loses only the fits in flight: a forecast is written to a temporary
+  file and renamed, and a file that is not a complete record is deleted and computed again.
+* A fit that is killed (also by the system, for lack of memory) is not a failed fit: it is not
+  stored, is tried once more, and if killed again the script exits with code 1 without evaluating.
+  Only one run at a time can use a cache.
 """
 import argparse
+import ctypes
+import fcntl
 import json
+import multiprocessing
 import os
+import signal
 import subprocess
 import sys
 import time
-from multiprocessing import Pool
+from collections import Counter, deque
+from multiprocessing.connection import wait
 from pathlib import Path
 
 for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
@@ -64,10 +95,50 @@ from common import (FREQS, GEF17, GLOBAL, HERE, MARGINS, METHODS_Q2, METHODS_Q3,
 import power_tan                                        # noqa: E402
 
 CHUNK = 13          # origins per task
+LAST = ("dhr",)     # methods computed after all the others
+PAUSED = 75         # exit code of a paused run, and of a task that stopped for a pause
+KILLED = 76         # exit code of a task whose R process was killed
+POLL = 1.0          # seconds between looks at the PAUSE file
+PROGRESS = 300.0    # seconds between progress lines
+SAME_REQUEST = 2.0  # signals closer than this are one request (Ctrl-C can reach the script twice)
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM)
 
 
 def out_path(cache, method, series, freq, scheme, label, seed):
     return Path(cache) / "fc" / method / f"{freq}_{scheme}" / f"{series}_{label}_s{seed}.json"
+
+
+def task_paths(cache, task):
+    """The forecast files of a task."""
+    if task["kind"] == "global":
+        return [out_path(cache, task["method"], "GEF17", task["freq"], task["scheme"],
+                         task["origin"]["label"], task["seed"])]
+    return [out_path(cache, task["method"], task["series"], task["freq"], task["scheme"],
+                     o["label"], task["seed"]) for o in task["origins"]]
+
+
+def read_record(path):
+    """The record in a forecast file, None if there is no file or it is not a complete record."""
+    try:
+        rec = json.loads(path.read_text())
+    except (FileNotFoundError, ValueError):
+        return None
+    ok = isinstance(rec, dict) and "failed" in rec and (rec["failed"] or rec.get("forecast") is not None)
+    return rec if ok else None
+
+
+def is_stored(path):
+    """Whether path holds a complete record; a file that does not is deleted."""
+    if read_record(path) is not None:
+        return True
+    if path.exists():
+        print(f"incomplete forecast file deleted, to be computed again: {path}", flush=True)
+        path.unlink()
+    return False
+
+
+def pause_path(cache):
+    return Path(cache) / "PAUSE"
 
 
 def build_tasks(data, args):
@@ -106,9 +177,9 @@ def run_task(task):
     freq, scheme, method = task["freq"], task["scheme"], task["method"]
     if task["kind"] == "global":
         o = task["origin"]
-        path = out_path(cache, method, "GEF17", freq, scheme, o["label"], task["seed"])
-        if path.exists():
-            return 0
+        path = task_paths(cache, task)[0]
+        if is_stored(path):
+            return
         from methods import GLOBAL_METHODS
         panel = []
         for z in GEF17:
@@ -130,13 +201,12 @@ def run_task(task):
                "info": info, "cpu_seconds": time.process_time() - tic,
                "wall_seconds": time.time() - wall}
         _write(path, rec)
-        return 1
+        return
     s = task["series"]
     times, y = data[freq][s]
-    todo = [o for o in task["origins"]
-            if not out_path(cache, method, s, freq, scheme, o["label"], task["seed"]).exists()]
+    todo = [o for o, path in zip(task["origins"], task_paths(cache, task)) if not is_stored(path)]
     if not todo:
-        return 0
+        return
     if task["kind"] == "r":
         last = max(o["origin"] for o in todo)
         lo = max(0, min(o["origin"] for o in todo) - FREQS[freq]["window"])
@@ -144,6 +214,7 @@ def run_task(task):
         tfile.parent.mkdir(parents=True, exist_ok=True)
         spec = {"method": method, "series": s, "freq": freq, "scheme": scheme,
                 "periods": list(FREQS[freq]["periods"]), "window": FREQS[freq]["window"],
+                "pause": str(pause_path(cache)), "pause_status": PAUSED,
                 "y": y[lo:last].tolist(), "t": time_index(times[lo:last], freq).tolist(),
                 "origins": [{"label": o["label"], "origin": o["origin"] - lo, "H": o["H"],
                              "out": str(out_path(cache, method, s, freq, scheme, o["label"], 0))}
@@ -152,15 +223,21 @@ def run_task(task):
             Path(o["out"]).parent.mkdir(parents=True, exist_ok=True)
         tfile.write_text(json.dumps(spec))
         r = subprocess.run(["Rscript", str(HERE / "methods.R"), str(tfile)],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, preexec_fn=_die_with_parent)
+        tfile.unlink(missing_ok=True)
+        if r.returncode == PAUSED:
+            sys.exit(PAUSED)
         if r.returncode != 0:
             print(f"R task {tfile.name} exited {r.returncode}: {r.stderr[-500:]}", flush=True)
-        tfile.unlink(missing_ok=True)
-        return len(todo)
+        if -r.returncode in (signal.SIGKILL, signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            sys.exit(KILLED)          # stopped from outside; a crash of R itself is a missing forecast
+        return
     import torch
     torch.set_num_threads(1)
     from methods import run_py
     for o in todo:
+        if pause_path(cache).exists():
+            sys.exit(PAUSED)
         tw, yw = window(times, y, freq, o["origin"])
         t = time_index(tw, freq)
         t_new = t[-1] + np.arange(1, o["H"] + 1)
@@ -171,23 +248,160 @@ def run_task(task):
                "cpu_seconds": info.pop("cpu_seconds"), "wall_seconds": info.pop("wall_seconds"),
                "info": info}
         _write(out_path(cache, method, s, freq, scheme, o["label"], task["seed"]), rec)
-    return len(todo)
 
 
 def _write(path, rec):
+    """Atomic: the file has its name only once it is complete and on the disk."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(rec))
+    with open(tmp, "w") as f:
+        f.write(json.dumps(rec))
+        f.flush()
+        os.fsync(f.fileno())
     tmp.rename(path)
 
 
-def _init(data, cache):
-    global DATA, CACHE
-    DATA, CACHE = data, cache
+# ------------------------------------------------------------------------------- running the tasks
+def _die_with_parent():
+    """Linux: the kernel kills this process when its parent dies, so that no fit outlives the run."""
     try:
-        os.nice(0)
-    except OSError:
+        ctypes.CDLL(None).prctl(1, signal.SIGKILL)                  # 1: PR_SET_PDEATHSIG, kept by exec
+    except (OSError, AttributeError):
         pass
+
+
+def _child(task, data, cache, parent):
+    global DATA, CACHE
+    _die_with_parent()
+    if os.getppid() != parent:                                      # it died before the line above
+        os._exit(KILLED)
+    DATA, CACHE = data, cache
+    run_task(task)
+
+
+def _start(task, data, cache):
+    """A process for one task. SIGINT and SIGTERM are blocked in it and in the R process it starts
+    (both inherit the mask): only the parent acts on them, also when they go to the whole group."""
+    p = multiprocessing.get_context("fork").Process(target=_child, args=(task, data, cache, os.getpid()))
+    old = signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
+    try:
+        p.start()
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, old)
+    return p
+
+
+class Pause:
+    """Requests to stop: the PAUSE file or a signal is the first, a signal after it the second."""
+
+    def __init__(self, cache):
+        self.path, self.level, self.last = pause_path(cache), 0, -np.inf
+
+    def on_signal(self, *_):
+        now = time.monotonic()
+        if now - self.last >= SAME_REQUEST:
+            self.level, self.last = self.level + 1, now
+
+    def check(self):
+        if self.path.exists():
+            self.level = max(self.level, 1)
+        elif self.level:
+            self.path.touch()                                       # tells the tasks in flight
+        return self.level
+
+
+def lock(cache):
+    """Hold the cache for this run (released when the process ends, however it ends)."""
+    f = open(Path(cache) / "LOCK", "a+")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.seek(0)
+        sys.exit(f"another run (process {f.read().strip()}) is using the cache {cache}: nothing done")
+    f.truncate(0)
+    f.write(str(os.getpid()))
+    f.flush()
+    return f
+
+
+def compute(tasks, data, cache, workers):
+    """Run the tasks whose forecasts are not stored, those of LAST after all the others. Returns 0
+    when every task has finished, PAUSED after a pause and 1 when tasks were killed or broke."""
+    pause = Pause(cache)
+    tic = shown = time.monotonic()
+    total = Counter(t["method"] for t in tasks)
+    todo = [t for t in tasks if not all([is_stored(p) for p in task_paths(cache, t)])]
+    done = total - Counter(t["method"] for t in todo)
+    running, tries, broken, announced = {}, Counter(), 0, False
+
+    def progress():
+        print(f"progress: {done.total()}/{total.total()} tasks done, {len(running)} running, "
+              f"{time.monotonic() - tic:.0f}s; " + ", ".join(f"{m} {done[m]}/{n}" for m, n in total.items()),
+              flush=True)
+
+    handlers = {s: signal.signal(s, pause.on_signal) for s in STOP_SIGNALS}
+    try:
+        progress()
+        for last in (False, True):
+            queue = deque(t for t in todo if (t["method"] in LAST) == last)
+            while queue or running:
+                level = pause.check()
+                if level and not announced:
+                    print(f"pause requested: {len(running)} tasks in flight finish their current fit; "
+                          "a further signal kills them", flush=True)
+                    announced = True
+                if level > 1:
+                    print(f"second request: {len(running)} tasks in flight killed", flush=True)
+                    break
+                while queue and len(running) < workers and not level and not broken:
+                    task = queue.popleft()
+                    p = _start(task, data, cache)
+                    running[p.sentinel] = (p, task)
+                if not running:
+                    break
+                for sentinel in wait(list(running), timeout=POLL):
+                    p, task = running.pop(sentinel)
+                    p.join()
+                    if p.exitcode == 0:
+                        done[task["method"]] += 1
+                    elif p.exitcode == PAUSED:
+                        queue.append(task)
+                    elif p.exitcode < 0 or p.exitcode == KILLED:    # interrupted, not a failed fit
+                        tries[id(task)] += 1
+                        again = tries[id(task)] < 2
+                        print(f"a task of {task['method']} was killed (exit code {p.exitcode}); "
+                              + ("it is tried again" if again else "given up in this run"), flush=True)
+                        if again:
+                            queue.append(task)
+                    else:                                           # an error outside the fits
+                        broken = p.exitcode
+                        print(f"a task of {task['method']} stopped with an error (above): "
+                              "no new tasks are started", flush=True)
+                if time.monotonic() - shown >= PROGRESS:
+                    progress()
+                    shown = time.monotonic()
+            if pause.level or broken or max(tries.values(), default=0) > 1:
+                break
+        level = pause.check()
+    finally:
+        for p, _ in running.values():
+            p.kill()
+        for p, _ in running.values():
+            p.join()
+        running.clear()
+        for s, h in handlers.items():
+            signal.signal(s, h)
+    progress()
+    left = total.total() - done.total()
+    if level and not broken:
+        print(f"paused: {done.total()} tasks done, {left} left; not evaluated. "
+              "Run the same command again to resume.", flush=True)
+        return PAUSED
+    if left:
+        print(f"incomplete: {done.total()} tasks done, {left} left; not evaluated. "
+              "Run the same command again to compute them.", flush=True)
+        return 1
+    return 0
 
 
 # ------------------------------------------------------------------------------- evaluation
@@ -215,7 +429,7 @@ def read_forecasts(data, args, methods):
                                 p = out_path(args.cache, method, "GEF17", freq, scheme, o["label"], sd)
                             else:
                                 p = out_path(args.cache, method, s, freq, scheme, o["label"], sd)
-                            rec = json.loads(p.read_text()) if p.exists() else None
+                            rec = read_record(p)
                             fc = np.full(b - a, np.nan)
                             failed = rec is None or rec["failed"]
                             if not failed:
@@ -425,18 +639,23 @@ def main():
     ap.add_argument("--methods", nargs="*", default=None)
     ap.add_argument("--seeds", type=int, default=5)
     args = ap.parse_args()
+    Path(args.cache).mkdir(parents=True, exist_ok=True)
+    with lock(args.cache):
+        return run(args)
+
+
+def run(args):
+    if pause_path(args.cache).exists():
+        pause_path(args.cache).unlink()
+        print(f"{pause_path(args.cache)} of an earlier pause removed: this run goes on", flush=True)
     data = {"hourly": load(args.data),
             "daily": load([f.replace("_hourly", "_daily") for f in args.data])}
-    Path(args.cache).mkdir(parents=True, exist_ok=True)
     tasks = build_tasks(data, args)
-    print(f"{len(tasks)} tasks, {args.workers} workers", flush=True)
+    print(f"{len(tasks)} tasks, {args.workers} workers, process {os.getpid()}", flush=True)
     tic = time.time()
-    done = 0
-    with Pool(args.workers, initializer=_init, initargs=(data, args.cache), maxtasksperchild=20) as pool:
-        for i, n in enumerate(pool.imap_unordered(run_task, tasks), 1):
-            done += n
-            if i % 20 == 0 or i == len(tasks):
-                print(f"{i}/{len(tasks)} tasks, {done} fits, {time.time() - tic:.0f}s", flush=True)
+    code = compute(tasks, data, args.cache, args.workers)
+    if code:
+        return code
     methods = args.methods or (METHODS_Q2 if args.question == "Q2" else METHODS_Q3)
     df, steps = read_forecasts(data, args, methods)
     outdir = Path(os.environ.get("CLAIMSET_RUN_DIR", args.cache))
@@ -458,4 +677,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

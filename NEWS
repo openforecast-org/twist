@@ -1,3 +1,11 @@
+twist v0.34.6 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `experiments/electricity`: the tasks of `dhr` (auto.arima) start only when the tasks of all other methods of the run have finished.
+* Experiment `experiments/electricity`: `run_experiment.py` can be paused. The file `PAUSE` in the cache directory, SIGTERM or SIGINT stop new fits, let those in flight finish and end the script with exit code 75, without evaluation or results; a further signal kills the fits in flight. The same command resumes, removing the `PAUSE` file. Progress is printed every five minutes, per method. Only one run at a time can use a cache.
+* Bug fixes, experiment `experiments/electricity`: a killed worker made the script wait forever, and an R process killed from outside left its forecasts missing in the evaluation; such a task is now tried again, and if it is killed twice the script exits with code 1 without evaluating. A forecast file that is not a complete record is computed again (it stopped the evaluation). Worker and R processes no longer outlive the script. The forecasts, the evaluation and the package are unchanged.
+
 twist v0.34.5 (Release date: unreleased)
 =======
 

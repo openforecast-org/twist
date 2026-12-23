@@ -6,6 +6,8 @@
 # run_experiment.py: one method, one series, one frequency, several origins. For each origin
 # the method is fitted on the training window before it and forecasts H steps; the forecast
 # and the diagnostics go to the origin's own JSON file (skipped when it exists: resumable).
+# When the file task$pause exists, no further origin is started and the exit status is
+# task$pause_status.
 # Every method gives forecasts of the mean:
 # * tbats: smooth::tbats (De Livera et al. 2011 in ADAM's form), lags 1 and the periods,
 #   Box-Cox lambda estimated, normal errors, point="mean" (the mean of the back-transformed
@@ -126,6 +128,7 @@ t_all <- task$t
 for (j in seq_len(nrow(task$origins))) {
   o <- task$origins[j, ]
   if (file.exists(o$out)) next
+  if (file.exists(task$pause)) quit(status = task$pause_status)   # a pause: the rest on resume
   lo <- max(1, o$origin - task$window + 1)
   idx <- lo:o$origin              # o$origin: the last training observation (1-based)
   y <- y_all[idx]; t <- t_all[idx]
