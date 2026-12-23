@@ -1,0 +1,23 @@
+416 tasks, 14 workers
+20/416 tasks, 0 fits, 0s
+40/416 tasks, 0 fits, 0s
+60/416 tasks, 0 fits, 0s
+80/416 tasks, 0 fits, 0s
+100/416 tasks, 0 fits, 0s
+120/416 tasks, 0 fits, 0s
+140/416 tasks, 0 fits, 0s
+160/416 tasks, 0 fits, 0s
+180/416 tasks, 0 fits, 0s
+200/416 tasks, 0 fits, 0s
+220/416 tasks, 0 fits, 0s
+240/416 tasks, 0 fits, 0s
+260/416 tasks, 0 fits, 0s
+280/416 tasks, 0 fits, 0s
+300/416 tasks, 0 fits, 0s
+320/416 tasks, 0 fits, 0s
+340/416 tasks, 0 fits, 0s
+360/416 tasks, 0 fits, 1s
+380/416 tasks, 0 fits, 1s
+400/416 tasks, 0 fits, 1s
+416/416 tasks, 0 fits, 1s
+done in 2s; 2406 results; missing 0, failed 0
