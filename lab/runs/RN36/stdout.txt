@@ -1,0 +1,4 @@
+56 tasks, 14 workers, process 17825
+progress: 56/56 tasks done, 0 running, 0s; tbats 4/4, dhr 4/4, adam 4/4, twistts 8/8, twistts_tan 8/8, gam 4/4, snaive 4/4, lgbm 8/8, rf 8/8, lr 4/4
+progress: 56/56 tasks done, 0 running, 0s; tbats 4/4, dhr 4/4, adam 4/4, twistts 8/8, twistts_tan 8/8, gam 4/4, snaive 4/4, lgbm 8/8, rf 8/8, lr 4/4
+done in 1s; 2282 results; missing 0, failed 0
