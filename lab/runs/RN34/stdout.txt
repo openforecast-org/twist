@@ -1,0 +1,4 @@
+416 tasks, 14 workers, process 17756
+progress: 416/416 tasks done, 0 running, 0s; tbats 40/40, dhr 40/40, twistglobal 8/8, twistglobal_tan 8/8, adam 40/40, twistts 40/40, twistts_tan 40/40, gam 40/40, snaive 40/40, lgbm 40/40, rf 40/40, lr 40/40
+progress: 416/416 tasks done, 0 running, 0s; tbats 40/40, dhr 40/40, twistglobal 8/8, twistglobal_tan 8/8, adam 40/40, twistts 40/40, twistts_tan 40/40, gam 40/40, snaive 40/40, lgbm 40/40, rf 40/40, lr 40/40
+done in 2s; 2406 results; missing 0, failed 0
