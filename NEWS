@@ -1,3 +1,9 @@
+twist v0.35.1 (Release date: unreleased)
+=======
+
+Changes:
+* `docs/details.md` describes how training with `warp="power"` can stop at a kink of the warp, how often it was seen on simulated panels, and that it left accuracy unchanged there; no code changes.
+
 twist v0.35.0 (Release date: unreleased)
 =======
 

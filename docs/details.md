@@ -551,3 +551,7 @@ The decisions where the design was silent are in `verification/global_plan.md`
   parameters of every restart, the range of each phase, the floor hits under `z`, and the
   (`TwistTS`) largest phase change per time step, within a cycle, compared with `pi`. A change
   above `pi` means aliasing.
+
+### Stopping at a kink of the power warp
+
+With `warp="power"` the objective has a kink wherever an observation sits exactly on a cycle boundary of a term (a whole value of the shifted time). When a fitted shift lands on such a point, the line search of L-BFGS returns a zero step and training ends on its change tolerance although the gradient is not small (largest component about 1e-4 to 1e-2). This is an unfinished descent, not a flat direction. In a check on 100 simulated panels `TwistGlobal` stopped this way in 48, and in 12 of 20 series for `TwistTS`; with `warp="tan"` it happened in none of 100. Continuing the descent past the kinks changed the out-of-sample error by a factor of 0.9992 (interval 0.9975 to 1.0008, 90 panels), so training is left as it is. One consequence: on such fits the result depends on rounding, so the same panel with its rows in another order can give forecasts that differ (by more than 1e-6 in 18 of the 100 panels, up to about 1e-2). Compare such fits with a tolerance, not bit for bit.
