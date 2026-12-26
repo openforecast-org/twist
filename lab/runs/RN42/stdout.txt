@@ -1,0 +1,4 @@
+3120 tasks, 28 workers, process 34665
+progress: 3120/3120 tasks done, 0 running, 3s; tbats 120/120, dhr 120/120, adam 120/120, twistts 600/600, twistts_tan 600/600, gam 120/120, snaive 120/120, lgbm 600/600, rf 600/600, lr 120/120
+progress: 3120/3120 tasks done, 0 running, 3s; tbats 120/120, dhr 120/120, adam 120/120, twistts 600/600, twistts_tan 600/600, gam 120/120, snaive 120/120, lgbm 600/600, rf 600/600, lr 120/120
+done in 20s; 2414 results; missing 0, failed 0
