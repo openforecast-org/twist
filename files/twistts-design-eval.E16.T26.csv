@@ -1,0 +1,17 @@
+margin,method,pair,"power against tan: pooled over two sets: RMSSE, mean over the pairs","global against local: pooled over two sets: RMSSE, mean over the pairs"
+hourly,twistglobal,twistglobal against twistglobal_tan,1.741,
+hourly,twistglobal_tan,twistglobal against twistglobal_tan,1.723,
+daily,twistglobal,twistglobal against twistglobal_tan,1.329,
+daily,twistglobal_tan,twistglobal against twistglobal_tan,1.329,
+weekly,twistglobal,twistglobal against twistglobal_tan,1.387,
+weekly,twistglobal_tan,twistglobal against twistglobal_tan,1.376,
+monthly,twistglobal,twistglobal against twistglobal_tan,2.175,
+monthly,twistglobal_tan,twistglobal against twistglobal_tan,2.18,
+hourly,twistglobal,twistglobal against twistts,,1.741
+hourly,twistts,twistglobal against twistts,,1.725
+daily,twistglobal,twistglobal against twistts,,1.329
+daily,twistts,twistglobal against twistts,,1.331
+weekly,twistglobal,twistglobal against twistts,,1.387
+weekly,twistts,twistglobal against twistts,,1.376
+monthly,twistglobal,twistglobal against twistts,,2.175
+monthly,twistts,twistglobal against twistts,,2.187

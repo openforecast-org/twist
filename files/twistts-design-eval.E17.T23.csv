@@ -1,0 +1,17 @@
+frequency,horizon set,method,pair,"power against tan: RMSSE, mean over the pairs","global against local: RMSSE, mean over the pairs"
+hourly,weekly,twistglobal,twistglobal against twistglobal_tan,1.533,
+hourly,weekly,twistglobal_tan,twistglobal against twistglobal_tan,1.511,
+hourly,monthly,twistglobal,twistglobal against twistglobal_tan,2.641,
+hourly,monthly,twistglobal_tan,twistglobal against twistglobal_tan,2.642,
+daily,weekly,twistglobal,twistglobal against twistglobal_tan,1.241,
+daily,weekly,twistglobal_tan,twistglobal against twistglobal_tan,1.24,
+daily,monthly,twistglobal,twistglobal against twistglobal_tan,1.709,
+daily,monthly,twistglobal_tan,twistglobal against twistglobal_tan,1.717,
+hourly,weekly,twistglobal,twistglobal against twistts,,1.533
+hourly,weekly,twistts,twistglobal against twistts,,1.506
+hourly,monthly,twistglobal,twistglobal against twistts,,2.641
+hourly,monthly,twistts,twistglobal against twistts,,2.671
+daily,weekly,twistglobal,twistglobal against twistts,,1.241
+daily,weekly,twistts,twistglobal against twistts,,1.246
+daily,monthly,twistglobal,twistglobal against twistts,,1.709
+daily,monthly,twistts,twistglobal against twistts,,1.703

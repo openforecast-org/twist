@@ -1,0 +1,13 @@
+method,"RMSSE, mean over series, origins and the four sets","RMSSE, median over series, origins and the four sets","RMSSE, first quartile over series, origins and the four sets","RMSSE, third quartile over series, origins and the four sets","number of NA (no forecast from any seed) over series, origins and the four sets"
+adam,1.505,1.277,0.7926,1.918,0
+dhr,1.521,1.309,0.9304,1.83,0
+gam,2.039,1.682,1.187,2.502,0
+lgbm,1.643,1.372,0.8935,2.037,0
+lr,2.037,1.68,1.185,2.503,0
+rf,1.66,1.408,0.9416,2.082,0
+snaive,1.886,1.552,0.9679,2.309,0
+tbats,1.441,1.174,0.7378,1.768,0
+twistglobal,1.535,1.318,0.8438,1.944,0
+twistglobal_tan,1.526,1.314,0.8271,1.957,0
+twistts,1.528,1.302,0.8437,1.953,0
+twistts_tan,1.526,1.312,0.8232,1.955,0
