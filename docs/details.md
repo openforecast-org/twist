@@ -92,6 +92,29 @@ data (default 10) with random weights, and are trained by gradients with restart
   then ended at one wrong optimum, 2.4 to 4.1 times the noise variance). With `fix_exponents=True`
   the warp is held at `k = 1`, the identity. Results:
   `verification/smooth_warp.py`. The NumPy reference does not cover this warp yet.
+* **Centred waves with `warp="tan"`** (0.37.0; also in `TwistGlobal`). Under a warp the sines and
+  cosines of a cycle do not average to zero over it. With "tan" their mean has a closed form, and
+  the head's columns are the waves less this mean, so the cycles average to zero over whole cycles
+  and `c_0` is the mean level (of `y` less `level_` where a smoother is used; with
+  `smoother="twist"`, `c_0 + b t` is the trend without a part of the cycles). `exp(2 pi i w(u))`
+  is a Moebius map of `z = exp(2 pi i u)`, analytic inside the unit circle, with the value
+
+      rho = (k - 1) / (k + 1)
+
+  at `z = 0`; so `exp(2 pi i n w(u))` has the mean `rho^n`: `cos(2 pi n w)` has the mean `rho^n`
+  and `sin(2 pi n w)` the mean 0, whatever the shift (a shift only moves the start of the average
+  over the cycle). It is differentiated in training. A cross term `n_1 w_1 + n_2 w_2` has the mean
+  `rho_1^|n_1| rho_2^|n_2|` over independent phases of its clocks. When one period divides the
+  other (24 and 168) the phases are not independent: the mean over the longer cycle is still this
+  product when `n_1` and `n_2` have the same sign, but differs when the signs are opposite (by up
+  to 0.07 times the amplitude in the cases tried, k from 0.4 to 3), and `c_0` carries that
+  remainder. The waves of the trend clock are not centred. The ridge weights and the intercept,
+  which is not penalised, are as without centring, so it moves `c_0` (or the level), not the
+  minimum of the objective or its fitted values. With `warp="power"` nothing is centred and `c_0`
+  also carries minus the mean of the cycles. Coefficients `c0` saved under "tan" before 0.37.0
+  are on the old convention and are not converted. The search of `harmonics="auto"`
+  (`twist/search.py`) works with the waves as they are: its heads are centred by the sample and its
+  forecasts do not depend on the convention.
 * **harmonics="auto"** (`twist/search.py`). Terms are added one at a time, the one that lowers
   the in-sample MSE most first, with the warps trained so far ("warped") or without them
   ("plain"), and the way and number of terms with the lowest forecast MSE over four rolling
@@ -173,7 +196,9 @@ dropped. For series i,
   allowed the common shape inverted (alpha_i < 0). A series without the cycle flattens its
   seasonal part through delta_i alone, against the lambda shared by all series.
 * **Shared:** the multipliers, the warp exponents and the common head b. W_i(t) holds the sines
-  and cosines of the phases at the series' own clocks.
+  and cosines of the phases at the series' own clocks, with `warp="tan"` less their means over
+  whole cycles (as in `TwistTS`; the same for every series, since the shifts do not enter), so
+  c0_i is the mean of the standardised series.
 * **Heads.** Given the phases, the heads minimise the pooled sum of squared errors of
   z_i = (y_i - l_i) / s_i plus lambda * sum_i |delta_i|^2 (and the tiny `ridge` on b): one
   linear ridge problem, solved in closed form through the Schur complement of the per-series

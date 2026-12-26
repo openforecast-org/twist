@@ -104,6 +104,19 @@ class SeasonalNet(nn.Module):
     def forward(self, prep):
         return self.hidden_values(prep)[-1]
 
+    def cos_means(self):
+        """Mean of the cosine of every term over whole cycles, which the design subtracts with warp
+        "tan"; None with "power" (not centred). exp(2 pi i w(u)) is a Moebius map of exp(2 pi i u)
+        and analytic inside the unit circle, so its n-th power has the mean rho^|n|,
+        rho = (k - 1) / (k + 1), whatever the shift: the cosine has this mean, the sine 0. A cross
+        term has the product of the means of its clocks, its mean over independent phases. The
+        terms of the trend clock are not centred (0)."""
+        if self.warp != "tan":
+            return None
+        N = self.N[:, :len(self.m)]
+        rho = torch.tanh(self.delta / 2)                       # (k - 1) / (k + 1), k = exp(delta)
+        return torch.where((N != 0).any(dim=1), torch.prod(rho ** N.abs(), dim=1), torch.zeros((), dtype=DTYPE))
+
     def phase_steps(self, prep, create_graph=False):
         """Phase advance between consecutive time points, measured inside the current cycle
         (the 2 pi * n jumps at cycle boundaries are not aliasing and are excluded)."""
@@ -243,6 +256,10 @@ class TwistTS(_TwistBase):
         and shift t0 + m/2, so k and t0 are identified only up to that swap. Restarts of the
         tan warp start at k = 1/2 (at k = 1 they would all start at the same function; with
         fix_exponents=True the warp is held at k = 1); those of the power warp at d = 1. get_params gives the shape as "d" or "k" accordingly.
+        With 'tan' the waves of the cycles are centred (0.37.0): their mean over whole cycles,
+        rho ** n with rho = (k - 1) / (k + 1) for the cosine of harmonic n and 0 for the sine, is
+        subtracted, so c0 is the mean level and the cycles average to zero. With 'power' they are
+        not centred, and c0 also carries minus the mean of the cycles.
     shift_units : 'period' or 'time'
         The learned shift is phi with t0 = m * phi ('period', the default), so that the
         optimiser moves every clock's shift by the same fraction of its cycle; or t0 itself in
@@ -412,6 +429,9 @@ class TwistTS(_TwistBase):
         self._start = start
         return self._fit_with_level(t, y)
 
+    def _cos_means(self, net):
+        return net.cos_means()
+
     # ------------------------------------------------------------ features
     @staticmethod
     def _columns(X, t):
@@ -422,9 +442,9 @@ class TwistTS(_TwistBase):
         return X
 
     def _waves(self, t):
-        """Sines and cosines of the terms, the columns of the head."""
+        """Sines and cosines of the terms, the columns of the head (centred with warp="tan")."""
         with torch.no_grad():
-            return design(self.net_(self._prep(t))).numpy()[:, 1:]
+            return design(self.net_(self._prep(t)), cos_means=self._cos_means(self.net_)).numpy()[:, 1:]
 
     def _span_of(self, t, y):
         return None if self._method in (None, "diff") else self._default_span(t, y) if self.span is None else self.span

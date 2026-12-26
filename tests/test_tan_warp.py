@@ -13,7 +13,7 @@ from torch.func import functional_call
 
 from helpers import random_seasonal_params
 from twist import TwistGlobal, TwistTS
-from twist.ts import _warp_tan
+from twist.ts import SeasonalNet, _warp_tan
 
 TOL = 1e-10
 torch.set_num_threads(1)
@@ -180,3 +180,74 @@ def test_tan_restarts_start_away_from_the_identity():
                       lbfgs=False).fit(t, y)
     for r in m.diagnostics_["restarts"]:
         assert abs(r["exponents"][0] - 0.5) < 1e-12
+
+
+# ------------------------------------------------------------ centred waves (0.37.0)
+FINE = 4096                                   # points of the quadrature over a cycle
+
+
+@pytest.mark.parametrize("k", [0.2, 0.5, 1.0, 1.9, 5.0])
+@pytest.mark.parametrize("shift", [0.0, 3.7])
+def test_mean_of_the_waves_in_closed_form(k, shift):
+    """The mean over a cycle is rho^n for the cosine, rho = (k - 1) / (k + 1), and 0 for the sine,
+    whatever the shift; that of a cross term, over independent phases, is the product."""
+    N = [[1, 0], [2, 0], [5, 0], [0, 3], [1, 2], [2, -1]]
+    net = SeasonalNet([24.0, 10.0], N, warp="tan")
+    net.set_t0([shift, 2 * shift])
+    ks = np.array([k, 0.7])
+    with torch.no_grad():
+        net.delta.copy_(torch.log(torch.tensor(ks)))
+    at = np.arange(FINE) / FINE
+    one = []                                  # exp(2 pi i w) of each clock at its own fine grid
+    for c, m in enumerate((24.0, 10.0)):
+        one.append(np.exp(2j * np.pi * net.clocks(torch.tensor(at * m)).detach().numpy()[:, c]))
+    # exp(-2 pi i n w) has the conjugate mean
+    mean = [np.mean(one[0] ** a) * np.mean(one[1] ** b) for a, b in N]
+    rho = (ks - 1) / (ks + 1)
+    np.testing.assert_allclose(net.cos_means().detach().numpy(), np.real(mean), rtol=0, atol=1e-12)
+    np.testing.assert_allclose(np.imag(mean), 0.0, atol=1e-12)
+    np.testing.assert_allclose(net.cos_means().detach().numpy(), [rho[0] ** abs(a) * rho[1] ** abs(b) for a, b in N],
+                               rtol=0, atol=1e-14)
+    # differentiable in k, also at k = 1 (rho = 0)
+    slope = torch.autograd.grad(net.cos_means()[0], net.delta)[0].numpy()
+    np.testing.assert_allclose(slope, [2 * k / (k + 1) ** 2, 0.0], rtol=0, atol=1e-14)
+
+
+def _columns(model, t, linear=None):
+    """The head's columns without the ones (and the time of smoother="twist")."""
+    if isinstance(model, TwistTS):
+        return model._waves(t)
+    prep = {"t": torch.tensor(t), "series": torch.zeros(len(t), dtype=torch.long)}
+    if linear is not None:
+        prep["linear"] = torch.zeros(len(t), dtype=torch.float64)
+    return model._waves(prep).numpy()[:, 0 if linear is None else 1:]
+
+
+@pytest.mark.parametrize("smoother", [None, "twist"])
+@pytest.mark.parametrize("warp", ["tan", "power"])
+@pytest.mark.parametrize("cls", [TwistTS, TwistGlobal])
+def test_columns_of_the_cycles_average_to_zero_under_tan_only(cls, warp, smoother):
+    """With tan the cycle columns are the waves less their mean and average to zero over a cycle;
+    those of the trend clock, and all with power, are the plain sines and cosines."""
+    rng = np.random.default_rng(3)
+    t = np.arange(240.0)
+    y = 7 + np.sin(2 * np.pi * ((t % 24) / 24) ** 1.6) + 0.1 * rng.standard_normal(len(t))
+    harmonics = [2] if smoother is None else [2, 1]
+    kw = dict(periods=(24,), harmonics=harmonics, warp=warp, smoother=smoother)
+    model = (TwistTS(n_restarts=2, n_steps=50, **kw).fit(t, y) if cls is TwistTS
+             else TwistGlobal(**kw).fit(t, y, np.zeros(len(t), dtype=int)))
+    fine = np.arange(FINE) / FINE * 24.0
+    W = _columns(model, fine, None if smoother is None else True)
+    with torch.no_grad():
+        g = model.net_({"t": torch.tensor(fine), "series": torch.zeros(FINE, dtype=torch.long)})
+    trend = model.net_.N.numpy()[:, 1:].any(axis=1)
+    order = [~trend] if cls is TwistTS and smoother is None else [trend, ~trend] if cls is TwistGlobal else [trend | True]
+    plain = np.hstack([f(g[:, torch.as_tensor(on)]).numpy() for on in order for f in (torch.sin, torch.cos)])
+    cycle = np.hstack([np.tile(~trend[on], 2) for on in order])
+    np.testing.assert_array_equal(W[:, ~cycle], plain[:, ~cycle])
+    if warp == "power":
+        np.testing.assert_array_equal(W, plain)
+        assert np.abs(W[:, cycle].mean(0)).max() > 0.01
+    else:
+        assert np.abs(W[:, cycle].mean(0)).max() < 1e-12
+        assert np.abs(plain[:, cycle].mean(0)).max() > 0.01

@@ -9,7 +9,7 @@ For series i with level l_i and scale s_i,
     y_i(t) = l_i(t) + s_i * (c0_i + W_i(t) (b + delta_i)),
 
 W_i(t) the sines and cosines of the phases at the series' own clocks (shifts t0_i, warps and
-multipliers shared). The heads minimise, given the phases,
+multipliers shared), with warp="tan" less their means over whole cycles (SeasonalNet.cos_means). The heads minimise, given the phases,
 
     sum_i |z_i - c0_i - W_i (b + delta_i)|^2 + lambda * sum_i |delta_i|^2 + ridge * N |b|^2
 
@@ -463,7 +463,7 @@ class TwistGlobal(_TwistBase):
         S, lam = self.n_series_, self._lam()
         moved, lam_grid = 0, self._lam(math.inf, math.inf) if common else lam
         with torch.no_grad():
-            W = self._design(net(prep), prep)
+            W = self._design(net, prep)
             b = self._heads(W, prep, lam)["b"]
             grid = torch.arange(SHIFT_GRID, dtype=DTYPE) / SHIFT_GRID
             for c in range(len(self.periods)):
@@ -471,7 +471,7 @@ class TwistGlobal(_TwistBase):
                 loss = torch.empty(S, SHIFT_GRID + 1, dtype=DTYPE)
                 for k, v in enumerate([now] + [v.expand(S) for v in grid]):
                     net.phi[:, c] = v
-                    D, rows, _ = self._changes(self._design(net(prep), prep), prep)
+                    D, rows, _ = self._changes(self._design(net, prep), prep)
                     G, h, zz, n = moments(D, prep["y"], rows, S, prep.get("count"))
                     c0, delta = heads_given_b(G, h, lam_grid, b, self.r_, self.ridge)
                     if isinstance(lam_grid, dict):       # smoother='twist'
@@ -531,20 +531,23 @@ class TwistGlobal(_TwistBase):
         row with the end of its own series)."""
         return linear_time(t, {**self._trend, "end": self._trend["ends"][s]}, factor)
 
-    def _design(self, g, prep):
-        """The design without its column of ones: the sines and cosines of the phases g; with
+    def _design(self, net, prep):
+        """The design without its column of ones: the sines and cosines of the phases of net, the
+        waves of the cycles centred with warp="tan" (SeasonalNet.cos_means); with
         smoother='twist' first the time on the calendar clock (the column of b_i), the waves of
         the trend terms, then those of the seasonal terms."""
+        g, means = net(prep), net.cos_means()
         if self._trend is None:
-            return torch.cat([torch.sin(g), torch.cos(g)], dim=1)
-        T = self._trend_terms
+            return torch.cat([torch.sin(g), torch.cos(g) if means is None else torch.cos(g) - means], dim=1)
+        T = self._trend_terms                    # the trend waves are not centred
+        cosines = torch.cos(g[:, ~T])
         return torch.cat([prep["linear"][:, None], torch.sin(g[:, T]), torch.cos(g[:, T]),
-                          torch.sin(g[:, ~T]), torch.cos(g[:, ~T])], dim=1)
+                          torch.sin(g[:, ~T]), cosines if means is None else cosines - means[~T]], dim=1)
 
     def _objective(self, net, prep):
         """Pooled loss / N with the heads solved for the current phases. The heads are held
         fixed in the gradient: at the minimum over the heads their own gradient is zero."""
-        W = self._design(net(prep), prep)
+        W = self._design(net, prep)
         with torch.no_grad():
             heads = self._heads(W.detach(), prep, self._lam())
         D, rows, power = self._changes(W, prep)
@@ -764,7 +767,7 @@ class TwistGlobal(_TwistBase):
 
     def _waves(self, prep):
         with torch.no_grad():
-            return self._design(self.net_(prep), prep)
+            return self._design(self.net_, prep)
 
     def _smooth(self, t, z, H=None, extra=False):
         """(times, level at the times, level at t, slope of its forecasts) of one series; zeros

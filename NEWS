@@ -1,3 +1,15 @@
+twist v0.37.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistTS` and `TwistGlobal` centre the waves of the cycles under `warp="tan"` (the default): the head's columns are the sines and cosines less their mean over whole cycles, rho^n with rho = (k - 1) / (k + 1) for the cosine of harmonic n and 0 for the sine, whatever the shift; for a cross term the product of the means of its clocks. So `c0` is the mean level, and the cycles average to zero over whole cycles; before, `c0` (and `level_` with smoother="rw") also carried minus the mean of the cycles. The waves of the trend clock are not centred. `warp="power"` is unchanged, bit for bit. See `docs/details.md`.
+* No backward compatibility: `c0` of parameters saved under "tan" before 0.37.0 is on the old convention and is not converted, so forecasts from such parameters are off by the mean of the cycles. Fit again.
+* Cross terms: the product is the mean over independent phases. With periods where one divides the other (24 and 168) and multipliers of opposite signs it is not exactly the mean in time (difference up to 0.07 times the amplitude in the cases tried); `c0` carries the rest.
+* Fits are the same up to rounding. Against 0.36.2 on simulated series (4 seeds, 6 kinds of `TwistTS`, 5 of `TwistGlobal`, 2 fits with features), fitted values and forecasts moved by at most 1.2e-7 (5e-9 relative), except one fit of `TwistGlobal` with smoother="rw", which moved by 2.0e-3 (1.3e-4 relative). There training stops before it has converged, on a flat objective (1e-8 apart), so rounding moves the point where it stops: 0.36.2 itself moves by as much when its rows are given in another order, and at equal parameters the objective is the same and its gradient agrees to 1e-16.
+* `diagnostics_["kappa"]` of `TwistGlobal` is computed from the centred columns under "tan".
+* `test_recovers_a_smooth_trend_and_cycles` passes again, with no change to it. The tan case `ts3` of `tests/data/default_cases.npz` was regenerated: its c0 moved by 0.093, all else by rounding. New tests: the closed form against quadrature, and the columns of both models under both warps.
+* The tan arms of the recorded electricity study (`experiments/electricity`, code 5bf1c84) were run before this change.
+
 twist v0.36.2 (Release date: unreleased)
 =======
 
