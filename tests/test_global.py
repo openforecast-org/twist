@@ -58,8 +58,11 @@ def test_one_series_is_twistts(smoother):
     assert gl.scale_[0] == pytest.approx(ts.y_sd_, rel=1e-12)
     th = t[48:]
     assert np.max(np.abs(gl.predict(th, np.zeros(24)) - ts.predict(th))) < 1e-4 * scale[0]
-    assert gl.get_params()["d"] == pytest.approx(ts.get_params()["d"], rel=1e-4)
-    gap = np.remainder(gl.get_params()["t0"][0] - ts.get_params()["t0"] + 12, 24) - 12
+    k, k_ts, turn = gl.get_params()["k"], ts.get_params()["k"], 0.0
+    if (k[0] > 1) != (k_ts[0] > 1):                       # (k, t0) and (1/k, t0 + m/2) are the same warp
+        k, turn = 1 / k, 12.0
+    assert k == pytest.approx(k_ts, rel=1e-4)
+    gap = np.remainder(gl.get_params()["t0"][0] + turn - ts.get_params()["t0"] + 12, 24) - 12
     assert np.all(np.abs(gap) < 1e-3)
 
 

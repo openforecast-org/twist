@@ -156,11 +156,11 @@ def test_frozen_trend_clock():
 def test_trend_warp_is_fixed():
     n = 24 * 20
     t, _, y = series(n, seed=4)
-    model = TwistTS(periods=(24,), harmonics=[2, 3], smoother="twist", n_restarts=2, lambda_exponent=0.0).fit(t[:n], y[:n])
+    model = TwistTS(periods=(24,), warp="power", harmonics=[2, 3], smoother="twist", n_restarts=2, lambda_exponent=0.0).fit(t[:n], y[:n])
     assert model.level_["d"] == 1.0 and len(model.get_params()["d"]) == 1
     assert model.net_.delta.numel() == 1                          # no trained exponent for the trend clock
     T, Y, S, fit = global_panel([24 * 25, 24 * 30])
-    gl = TwistGlobal(periods=(24,), harmonics=[1, 2], smoother="twist").fit(*fit)
+    gl = TwistGlobal(periods=(24,), warp="power", harmonics=[1, 2], smoother="twist").fit(*fit)
     assert [p.numel() for p in gl.net_.exponent_params()] == [1]
     assert all(lv["d"] == 1.0 for lv in gl.level_)
 

@@ -32,7 +32,7 @@ def ragged_panel():
 def test_equal_ends_as_before():
     """Series of 10 and 20 days that end together: the numbers of version 0.33.2."""
     T, _, S, fit = global_panel([10 * DAY, 20 * DAY])
-    model = TwistGlobal(periods=(24,), harmonics=[2, 3], smoother="twist", trend_slope="half").fit(*fit)
+    model = TwistGlobal(periods=(24,), warp="power", harmonics=[2, 3], smoother="twist", trend_slope="half").fit(*fit)
     now = np.concatenate([model.predict(t, s) for t, s in zip(T, S)])[[239, 287, 767, 815]]   # ends and 48 ahead
     np.testing.assert_allclose(model.get_params()["d"], [1.0910428407152082], rtol=1e-10)
     np.testing.assert_allclose(model.own_, [[31.193640407993158, -8.486908389172692],

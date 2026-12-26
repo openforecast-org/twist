@@ -361,7 +361,7 @@ class TwistGlobal(_TwistBase):
 
     _merge = True                      # False: never merge rows (for the tests)
 
-    def __init__(self, periods=(24,), harmonics="auto", cross_terms=(), warp="power",
+    def __init__(self, periods=(24,), harmonics="auto", cross_terms=(), warp="tan",
                  smoother="theta", span=None, transform=None, trend_slope="full", trend_pooling=True,
                  **train_kw):
         super().__init__(**train_kw)
@@ -447,7 +447,7 @@ class TwistGlobal(_TwistBase):
         for c in start_shifts(self.periods, STARTS, self.seed, False, t):
             net = GlobalSeasonalNet(self.periods, self.multipliers, self.n_series_, self.warp, trend)
             net.set_t0(rel + c)
-            if self.warp == "tan":             # as TwistTS._build
+            if self.warp == "tan" and self.fix_exponents is not True:      # as TwistTS._build
                 with torch.no_grad():
                     net.delta.fill_(math.log(TAN_START_K))
             nets.append(net)

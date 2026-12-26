@@ -144,7 +144,7 @@ def fit_one(c, rep):
     ts.fit_level = logged
     try:
         start = time.perf_counter()
-        m = TwistTS(periods=PERIODS, harmonics=HARMONICS, smoother="theta_msoe").fit(t, y)   # theta of <= 0.30
+        m = TwistTS(periods=PERIODS, warp="power", harmonics=HARMONICS, smoother="theta_msoe").fit(t, y)   # theta of <= 0.30
         seconds = time.perf_counter() - start
     finally:
         ts.fit_level = original
@@ -169,7 +169,7 @@ def fit_twist_arm(task):
     tr, yr, th, yh = t[:N], y[:N], t[N:], y[N:]
     start = time.process_time()
     smoother, slope = smoother_of(arm, SES_ARMS if new else ARMS)
-    m = TwistTS(periods=PERIODS, harmonics={**ARMS, **FROZEN_ARMS, **SES_ARMS}[arm], smoother=smoother,
+    m = TwistTS(periods=PERIODS, warp="power", harmonics={**ARMS, **FROZEN_ARMS, **SES_ARMS}[arm], smoother=smoother,
                 trend_slope=slope).fit(tr, yr)
     fc = m.predict(th)
     seconds = time.process_time() - start

@@ -67,7 +67,7 @@ def fit(method, t, y, seed):
 
     from twist import TwistTS
     torch.set_num_threads(1)
-    return TwistTS(periods=[M], smoother=method, seed=seed).fit(t, y)
+    return TwistTS(periods=[M], warp="power", smoother=method, seed=seed).fit(t, y)
 
 
 def fitted_level(model, t):

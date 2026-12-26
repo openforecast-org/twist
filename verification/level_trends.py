@@ -100,7 +100,7 @@ def fit(method, t, y, seed):
         harmonics = [1, min(1, int(trend_clock(t, [M])[2]))] if smoother == "twist" else 1
     else:
         harmonics = "auto"
-    return TwistTS(periods=[M], smoother=smoother, harmonics=harmonics, trend_slope=slope, seed=seed).fit(t, y)
+    return TwistTS(periods=[M], warp="power", smoother=smoother, harmonics=harmonics, trend_slope=slope, seed=seed).fit(t, y)
 
 
 def level_alone(method, t, y):

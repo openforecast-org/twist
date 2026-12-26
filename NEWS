@@ -1,3 +1,13 @@
+twist v0.36.0 (Release date: unreleased)
+=======
+
+Changes:
+* The default `warp` of `TwistTS` and `TwistGlobal` is now "tan" (it was "power"); `warp="power"` gives the earlier fits. `report()["exponents"]` is then the shape k, and `get_params()` has "k" instead of "d". Parameters saved without a `warp` are still read as those of the power warp. `Twist` is unchanged.
+* This default was changed AFTER seeing results. In the electricity study (`experiments/electricity`) tan was never worse on regret (maximum regret of `TwistTS` 1.041 against 1.065 for power, of `TwistGlobal` 1.026 against 1.043) and was significantly better for `TwistGlobal` in the weekly horizon sets (about 2.7% hourly); for `TwistTS` the test of power against tan was inconclusive. In simulation, training under tan never stopped at a kink (0 of 100 fits, against 48 of 100 for power). Against the change: by the rule fixed before the simulation study `verification/warp.py`, tan would not have become the default of `TwistTS`: its maximum regret over the 34 cells was higher (1.0313 against 1.0198), its mean regret lower (1.0029 against 1.0034).
+* Bug fix: with `warp="tan"`, `fix_exponents=True` and given harmonics held the warp at the starting value of the restarts, k = 1/2, instead of at the identity, k = 1. It is now harmonic regression, as with "power" (new test).
+* The scripts of `experiments/` and `verification/` with recorded results, and the tests against stored numbers of the power warp, name `warp="power"`.
+* Known failures of the test suite under the new default, with no change to their settings. Data made with the power warp: `test_seasonal_recovers_warp` (looks for d = 1.8, gets k = 0.747), `test_rprop_in_the_seasonal_model_and_optimizer_names` (mse 5.6e-3, where power fits exactly), `test_auto_finds_the_harmonics_and_a_cross_term` (9 terms, at most 7 allowed) and `test_many_lagged_series_get_their_shifts` (one lag 1.03 hours off, limit 1). `test_recovers_a_smooth_trend_and_cycles`: the trend part is off by a constant of -0.34 (rmse 0.345, limit 0.05; 0.033 without the constant), because the warped waves of the cycle do not average to zero; its holdout RMSE is 0.200, within the limit of 0.3.
+
 twist v0.35.1 (Release date: unreleased)
 =======
 

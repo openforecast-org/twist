@@ -12,7 +12,7 @@ import torch
 from torch.func import functional_call
 
 from helpers import random_seasonal_params
-from twist import TwistTS
+from twist import TwistGlobal, TwistTS
 from twist.ts import _warp_tan
 
 TOL = 1e-10
@@ -148,8 +148,8 @@ def test_gradcheck_tan_including_boundary_points(draw):
     assert torch.autograd.gradcheck(f, tuple(values))
 
 
-def test_power_is_still_the_default_and_params_round_trip():
-    assert TwistTS().warp == "power"
+def test_tan_is_the_default_and_params_round_trip():
+    assert TwistTS().warp == TwistGlobal().warp == "tan"
     rng = np.random.default_rng(1)
     params = _tan_params(rng, [24.0, 168.0], [[1, 0], [0, 1]], 0.5)
     p = _model(params).get_params()
@@ -159,7 +159,17 @@ def test_power_is_still_the_default_and_params_round_trip():
     with pytest.raises(ValueError):
         TwistTS(warp="cubic")
     with pytest.raises(ValueError):
-        TwistTS(periods=[24.0, 168.0], harmonics=[[]] * 2)._net_from_params(params)
+        TwistTS(periods=[24.0, 168.0], harmonics=[[]] * 2, warp="power")._net_from_params(params)
+
+
+@pytest.mark.parametrize("model", [TwistTS, TwistGlobal])
+def test_fixed_exponents_hold_the_identity(model):
+    """fix_exponents=True holds k at 1 (not at the starting value 1/2 of the restarts)."""
+    t = np.arange(0.0, 24 * 7)
+    y = np.sin(2 * np.pi * t / 24) + 0.1 * np.random.default_rng(0).normal(size=len(t))
+    m = model(periods=[24], harmonics=2, smoother=None, fix_exponents=True)
+    m = m.fit(t, y) if model is TwistTS else m.fit(t, y, np.zeros(len(t)))
+    np.testing.assert_array_equal(m.get_params()["k"], [1.0])
 
 
 def test_tan_restarts_start_away_from_the_identity():

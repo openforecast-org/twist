@@ -234,15 +234,15 @@ class TwistTS(_TwistBase):
         the cycle, in an order q_c shuffled independently per clock (the first clock in
         order), so that several clocks are not moved in lockstep. off_grid=True moves any
         start that puts a sampled time exactly on a cycle boundary by half a sampling step.
-    warp : 'power' or 'tan'
-        The clock warp. 'power' (the default): w = u ** d, which has slope 0 or infinity at the
+    warp : 'tan' (the default since 0.36.0) or 'power'
+        The clock warp. 'power': w = u ** d, which has slope 0 or infinity at the
         start of a cycle and d at its end, so the fit has a kink at every cycle boundary for
         d != 1. 'tan': w = 1/2 + atan(k tan(pi (u - 1/2))) / pi, which is smooth across the
         boundary (slope 1/k at both ends, k in the middle); k < 1 stretches the middle of the
         cycle, k > 1 its ends. The warp with k and shift t0 fits exactly as the warp with 1/k
         and shift t0 + m/2, so k and t0 are identified only up to that swap. Restarts of the
-        tan warp start at k = 1/2 (at k = 1 they would all start at the same function); those
-        of the power warp at d = 1. get_params gives the shape as "d" or "k" accordingly.
+        tan warp start at k = 1/2 (at k = 1 they would all start at the same function; with
+        fix_exponents=True the warp is held at k = 1); those of the power warp at d = 1. get_params gives the shape as "d" or "k" accordingly.
     shift_units : 'period' or 'time'
         The learned shift is phi with t0 = m * phi ('period', the default), so that the
         optimiser moves every clock's shift by the same fraction of its cycle; or t0 itself in
@@ -305,7 +305,7 @@ class TwistTS(_TwistBase):
     """
 
     def __init__(self, periods=(24,), harmonics="auto", cross_terms=(), off_grid=False,
-                 shift_units="period", warp="power", screen_steps=200, n_finish=2,
+                 shift_units="period", warp="tan", screen_steps=200, n_finish=2,
                  smoother="theta", span=None, trend_slope="full", **train_kw):
         super().__init__(screen_steps=screen_steps, n_finish=n_finish, **train_kw)
         self._method, self.trend = resolve_level(smoother)
@@ -338,7 +338,7 @@ class TwistTS(_TwistBase):
             return self._net_from_params(self._start, self._trend_tuple())
         net = SeasonalNet(self.periods, self.multipliers, self.shift_units, self.warp, self._trend_tuple())
         net.set_t0(self.start_shifts(prep["t"].numpy())[restart])
-        if self.warp == "tan":
+        if self.warp == "tan" and self.fix_exponents is not True:       # held: at the identity, k = 1
             # At k = 1 the tan warp is the identity and the head absorbs any shift, so every
             # restart would start at the same function and, to first order, follow the same
             # path (log k and the shift act as polar coordinates of one first harmonic).

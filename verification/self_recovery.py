@@ -127,7 +127,7 @@ def run_model_job(name):
     else:
         params, X, cfg = seasonal_truth(name)
         y = TwistTS(periods=[1]).set_params(params).predict(X)
-        make = lambda **kw: TwistTS(smoother=None, **cfg, screen_steps=None, **kw)                              # noqa: E731
+        make = lambda **kw: TwistTS(smoother=None, warp="power", **cfg, screen_steps=None, **kw)                              # noqa: E731
         fit = lambda m, **kw: m.fit(X, y, **kw)                                     # noqa: E731
     d_true = true_exps(params)
     var_y = float(np.var(y))

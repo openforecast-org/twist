@@ -91,7 +91,7 @@ y = (np.sin(2 * np.pi * u_day ** d_day) + 0.5 * np.cos(4 * np.pi * u_day ** d_da
 
 sea = TwistTS(periods=[24, 168], harmonics=[3, 2], verbose=True).fit(t, y)
 srep = sea.report()
-print(f"seasonal: d = {srep['exponents']} (true daily {d_day}, weekly 1), t0 = {srep['t0']}")
+print(f"seasonal: k = {srep['exponents']} (data: power warp, daily d = {d_day}, weekly 1), t0 = {srep['t0']}")
 
 fig, axes = plt.subplots(2, 2, figsize=(11, 7), constrained_layout=True)
 ax = axes[0, 0]
@@ -101,9 +101,9 @@ ax.scatter(t[last], y[last], s=6, color=GREY, label="data (last week)")
 ax.plot(t_new, sea.predict(t_new), color=BLUE, lw=2, label="TWIST fit / forecast")
 ax.axvline(T - 0.5, color=INK, lw=0.8, ls=":")
 ax.legend(frameon=False, loc="lower left")
-ax.set(title=f"TwistTS: fitted daily d = {srep['exponents'][0]:.3f} (true {d_day})",
+ax.set(title=f"TwistTS: fitted daily k = {srep['exponents'][0]:.3f} (data: u^{d_day})",
        xlabel="hour", ylabel="y")
 diagnostics_panels([axes[0, 1], axes[1, 0], axes[1, 1]], sea, lambda r: r["exponents"][0])
-axes[1, 0].set_title("Fitted daily-clock exponent d by restart")
+axes[1, 0].set_title("Fitted daily-clock shape k by restart")
 fig.savefig(os.path.join(OUT, "twist_seasonal.png"), dpi=130)
 print("wrote", os.path.join(OUT, "twist_cross_section.png"), "and", os.path.join(OUT, "twist_seasonal.png"))

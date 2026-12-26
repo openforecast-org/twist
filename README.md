@@ -46,7 +46,7 @@ s = TwistTS(periods=[24, 168])
 s.fit(t, y)
 forecast = s.predict(np.arange(len(y), len(y) + 168))  # the week ahead
 s.term_labels                                          # the harmonics and cross terms chosen
-s.report()["exponents"]                                # one warp exponent per clock
+s.report()["exponents"]                                # one warp shape (k) per clock
 ```
 
 You choose the periods, in the units of `t`. The harmonics and cross terms are chosen for you by
@@ -180,14 +180,16 @@ cycles. The figure shows it on hourly data:
 ![How TwistTS works on hourly data](docs/twist_hourly_explainer.png)
 
 1. **Clocks.** Each cycle's position is `u_j = ((t + t0_j) mod m_j) / m_j`.
-2. **Hidden layer 1 (warps).** Each position is bent by a learned exponent, `w_j = u_j^d_j`.
+2. **Hidden layer 1 (warps).** Each position is bent by a learned shape `k_j`,
+   `w_j = 1/2 + atan(k_j tan(pi (u_j - 1/2))) / pi`, which is smooth where one cycle meets the next
+   (`warp="tan"`, the default). `warp="power"` uses a learned exponent, `w_j = u_j^d_j`, as in the figure.
 3. **Hidden layer 2 (phases).** `g_i = 2 pi * sum_j n_{i,j} * w_j`, with fixed whole numbers
    `n_{i,j}`. Whole numbers keep every cycle boundary seamless. A cross term uses more than
    one clock in the same phase.
 4. **Head.** The coefficients `c_0, c_{1,i}, c_{2,i}` are solved by least squares at every
    training step.
 
-With every `d_j = 1` this is exactly multiple-seasonal harmonic regression.
+With every `k_j = 1` (or `d_j = 1`) this is exactly multiple-seasonal harmonic regression.
 
 In the code the head coefficients are `c0`, `a` and `e`, and the multipliers `n_{i,j}` are
 `N`. All settings and the diagnostics
@@ -258,9 +260,9 @@ From verification runs on simulated data; the numbers are in
 * **Interpret `d` with care in `Twist`.** With several units many exponent
   combinations fit equally well, so `d` describes the fit, not the process.
 * **Leave the exponent penalty off** (`lambda_exponent=0`). It biases `d` towards 1.
-* **Seasonal start shifts can stick** where a sample sits exactly on a cycle boundary, because
+* **With `warp="power"`, seasonal start shifts can stick** where a sample sits exactly on a cycle boundary, because
   `u^d` has a kink there. It happens to weekly and yearly clocks alike; starting off the grid
-  did not help. `warp="tan"` is smooth across the boundary and no shift stuck with it, but it
+  did not help. `warp="tan"` (the default) is smooth across the boundary and no shift stuck with it, but it
   bends the cycle differently: on data from one warp the other fitted 1.7 to 4.7 times the
   noise variance out of sample. Try both and compare them on held-out data.
 

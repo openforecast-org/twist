@@ -111,7 +111,7 @@ def fit_global(series, transform, smoother="theta", harmonics="auto"):
     y = np.concatenate([s["y"] for s in series])
     lab = np.repeat(np.arange(len(series)), [len(s["t"]) for s in series])
     tic = time.perf_counter()
-    m = TwistGlobal(periods=[M], transform=transform, smoother=smoother, harmonics=harmonics).fit(t, y, lab)
+    m = TwistGlobal(periods=[M], warp="power", transform=transform, smoother=smoother, harmonics=harmonics).fit(t, y, lab)
     fc = [m.predict(s["th"], np.full(H, i)) for i, s in enumerate(series)]
     sec = time.perf_counter() - tic
     lam = m.diagnostics_["lambda"]
@@ -131,7 +131,7 @@ def task(spec):
         for s in series:
             seen = np.isfinite(s["y"])
             tic = time.perf_counter()
-            fc_t.append(TwistTS(periods=[M]).fit(s["t"][seen], s["y"][seen]).predict(s["th"]))
+            fc_t.append(TwistTS(periods=[M], warp="power").fit(s["t"][seen], s["y"][seen]).predict(s["th"]))
             sec_t += time.perf_counter() - tic
     rows = []
     for i, s in enumerate(series):

@@ -1,7 +1,7 @@
 # Copyright 2026 OpenForecast Ltd
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
-"""warp="tan" against warp="power" (the default) in TwistTS, all else default, on simulated series.
+"""warp="tan" against warp="power" (the default up to 0.35.1) in TwistTS, all else default, on simulated series.
 
 34 cells, those of A, B and C from earlier studies, with new series:
   A  the 18 cells of level_trends.py (level design x n; period 24), 50 series a cell; the

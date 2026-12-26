@@ -67,7 +67,7 @@ def job(spec):
     n, m = len(y), max(periods)
     t, th = np.arange(float(n)), np.arange(float(n), n + len(yh))
     H = 3
-    kw = dict(periods=periods, harmonics=H, n_restarts=10)
+    kw = dict(periods=periods, warp="power", harmonics=H, n_restarts=10)
     tic = time.time()
     if arm in ("none", "two fits", "diff"):
         f = TwistTS(smoother={"two fits": "lowess", "diff": "rw", "none": None}[arm], **kw).fit(t, y).predict(th)

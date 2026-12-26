@@ -47,7 +47,7 @@ def circ(a, b, m):
 def run(arm, kw):
     t, y = simulate()
     tic = time.time()
-    m = TwistTS(smoother=None, periods=PERIODS, harmonics=HARM, **{"screen_steps": None, **kw}).fit(t, y)
+    m = TwistTS(smoother=None, periods=PERIODS, harmonics=HARM, **{"screen_steps": None, "warp": "power", **kw}).fit(t, y)
     starts = m.start_shifts(t)
     rows = []
     for r, s in zip(m.diagnostics_["restarts"], starts):

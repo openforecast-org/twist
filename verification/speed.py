@@ -48,7 +48,7 @@ res, secs = {}, {}
 def ts(name, series, freq, k=-1, **kw):
     t, y, t_new = ts_case(series, freq, k)
     tic = time.time()
-    m = TwistTS(periods=kw.pop("periods", FREQS[freq]["periods"]), seed=0, **kw).fit(t, y)
+    m = TwistTS(periods=kw.pop("periods", FREQS[freq]["periods"]), seed=0, warp="power", **kw).fit(t, y)
     res[name], secs[name] = m.predict(t_new), time.time() - tic
 
 
@@ -61,7 +61,7 @@ def panel(name, freq, **kw):
     lab = np.concatenate([[p[0]] * len(p[1]) for p in parts])
     t_new = time_index(times[o["origin"]:o["origin"] + 1], freq)[0] + np.arange(o["H"])
     tic = time.time()
-    m = TwistGlobal(periods=FREQS[freq]["periods"], seed=0, **kw).fit(t, y, lab)
+    m = TwistGlobal(periods=FREQS[freq]["periods"], seed=0, warp="power", **kw).fit(t, y, lab)
     res[name] = np.array([m.predict(t_new, np.full(len(t_new), z)) for z in GEF17])
     secs[name] = time.time() - tic
 

@@ -72,7 +72,8 @@ data (default 10) with random weights, and are trained by gradients with restart
 
 ## Time-series model (`twist.TwistTS`)
 
-* `u_j = ((t + t0_j) mod m_j) / m_j`, `w_j = u_j^d_j` (exactly 0 at `u_j = 0`), and
+* `u_j = ((t + t0_j) mod m_j) / m_j`, `w_j = w(u_j)`, the warp (`warp="tan"`, the default since
+  0.36.0, below; or `warp="power"`, `w_j = u_j^d_j`, exactly 0 at `u_j = 0`), and
   `g_i = 2 pi * sum_j n_{i,j} w_j` with fixed whole numbers `n_{i,j}`.
 * Restart `r` of `R` starts clock `j` at `t0_j = m_j * (q + 0.5) / R`, evenly spread over the
   cycle in an order shuffled independently for each clock. `off_grid=True` moves any start
@@ -81,14 +82,15 @@ data (default 10) with random weights, and are trained by gradients with restart
   (`shift_units="period"`, the default), so the optimiser moves every clock by the same share
   of its cycle; with `"time"` a yearly shift could move only about 17 hours during Adam.
   `get_params` and `set_params` give `t0` in time units.
-* `warp="tan"` replaces `u^d` by `w(u) = 1/2 + atan(k tan(pi (u - 1/2))) / pi`, computed as
+* `warp="tan"` (the default; `"power"` until 0.35.1) replaces `u^d` by `w(u) = 1/2 + atan(k tan(pi (u - 1/2))) / pi`, computed as
   `1/2 + atan2(-k cos(pi u), sin(pi u)) / pi` so that `w(0) = 0` exactly. It equals `u` at
   `k = 1` and has slope `1/k` at both ends of the cycle (`k` in the middle), so the fit has no
   kink at cycle boundaries; `k < 1` stretches the middle of the cycle, `k > 1` its ends.
   `(k, t0)` and `(1/k, t0 + m/2)` give the same fit. Restarts start at `k = 1/2`: at `k = 1`
   the warp is the identity, the head absorbs any shift, and every restart would start at the
   same function and follow, to first order, the same path (on simulated data all 20 restarts
-  then ended at one wrong optimum, 2.4 to 4.1 times the noise variance). Results:
+  then ended at one wrong optimum, 2.4 to 4.1 times the noise variance). With `fix_exponents=True`
+  the warp is held at `k = 1`, the identity. Results:
   `verification/smooth_warp.py`. The NumPy reference does not cover this warp yet.
 * **harmonics="auto"** (`twist/search.py`). Terms are added one at a time, the one that lowers
   the in-sample MSE most first, with the warps trained so far ("warped") or without them
@@ -199,7 +201,7 @@ dropped. For series i,
      squares on a constant, sine and cosine), which puts the first harmonics of all series in
      phase with a positive amplitude;
   2. 10 starts: the aligned shifts plus a common shift spread over the cycle (as the starts of
-     `TwistTS`), the warps at d = 1 (k = 1/2 for "tan");
+     `TwistTS`), the warps at k = 1/2 (d = 1 for "power");
   3. in every start the shift of every series (one clock at a time) is chosen on a grid of 48
      points over the period, the shared shape (warps, multipliers, common head b) held and the
      series fitted by c0_i alone; then 20 iterations of L-BFGS;
@@ -554,4 +556,4 @@ The decisions where the design was silent are in `verification/global_plan.md`
 
 ### Stopping at a kink of the power warp
 
-With `warp="power"` the objective has a kink wherever an observation sits exactly on a cycle boundary of a term (a whole value of the shifted time). When a fitted shift lands on such a point, the line search of L-BFGS returns a zero step and training ends on its change tolerance although the gradient is not small (largest component about 1e-4 to 1e-2). This is an unfinished descent, not a flat direction. In a check on 100 simulated panels `TwistGlobal` stopped this way in 48, and in 12 of 20 series for `TwistTS`; with `warp="tan"` it happened in none of 100. Continuing the descent past the kinks changed the out-of-sample error by a factor of 0.9992 (interval 0.9975 to 1.0008, 90 panels), so training is left as it is. One consequence: on such fits the result depends on rounding, so the same panel with its rows in another order can give forecasts that differ (by more than 1e-6 in 18 of the 100 panels, up to about 1e-2). Compare such fits with a tolerance, not bit for bit.
+With `warp="power"` (not the default since 0.36.0) the objective has a kink wherever an observation sits exactly on a cycle boundary of a term (a whole value of the shifted time). When a fitted shift lands on such a point, the line search of L-BFGS returns a zero step and training ends on its change tolerance although the gradient is not small (largest component about 1e-4 to 1e-2). This is an unfinished descent, not a flat direction. In a check on 100 simulated panels `TwistGlobal` stopped this way in 48, and in 12 of 20 series for `TwistTS`; with `warp="tan"` it happened in none of 100. Continuing the descent past the kinks changed the out-of-sample error by a factor of 0.9992 (interval 0.9975 to 1.0008, 90 panels), so training is left as it is. One consequence: on such fits the result depends on rounding, so the same panel with its rows in another order can give forecasts that differ (by more than 1e-6 in 18 of the 100 panels, up to about 1e-2). Compare such fits with a tolerance, not bit for bit.

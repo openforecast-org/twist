@@ -90,7 +90,7 @@ def job(spec):
     torch.set_num_threads(1)
     case, s, arm = spec
     t, y, X, f, n, periods = data(case, s)
-    tic, m = time.time(), TwistTS(periods=periods)
+    tic, m = time.time(), TwistTS(periods=periods, warp="power")
     out = {"case": case, "s": s, "arm": arm}
     if arm == "features":
         p = m.fit(t[:n], y[:n], X[:n]).predict(t[n:], X[n:])

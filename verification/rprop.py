@@ -49,7 +49,7 @@ def job(spec):
     else:
         y, yh, periods = H.data(case, s)
         t = np.arange(float(len(y)))
-        m = TwistTS(periods=periods, harmonics=[[k for k in range(1, int(arm) + 1) if 2 * k <= p] for p in periods],
+        m = TwistTS(periods=periods, warp="power", harmonics=[[k for k in range(1, int(arm) + 1) if 2 * k <= p] for p in periods],
                     n_restarts=10, optimizer=opt).fit(t, y)
         e = (m.predict(np.arange(len(y), len(y) + len(yh))) - yh) / np.std(y)
     return {"kind": kind, "case": case, "s": s, "arm": arm, "opt": opt, "holdout": float(np.sqrt(np.mean(e ** 2))),

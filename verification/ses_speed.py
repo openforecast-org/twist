@@ -85,7 +85,7 @@ def main():
         t, y, n, periods, harmonics = make()
         out = {}
         for arm in ARMS:
-            m, sec = cpu(lambda: TwistTS(periods=periods, harmonics=harmonics, smoother=arm).fit(t[:n], y[:n]))
+            m, sec = cpu(lambda: TwistTS(periods=periods, warp="power", harmonics=harmonics, smoother=arm).fit(t[:n], y[:n]))
             rmse = float(np.sqrt(np.mean((m.predict(t[n:]) - y[n:]) ** 2)))
             out[arm] = sec
             lv = m.level_
@@ -106,7 +106,7 @@ def main():
     th, yh, sh = (a[:, n:].ravel() for a in (T, Y, L))
     out = {}
     for arm in ARMS:
-        g, sec = cpu(lambda: TwistGlobal(periods=(24, 168), harmonics="auto", smoother=arm).fit(tr, yr, sr))
+        g, sec = cpu(lambda: TwistGlobal(periods=(24, 168), warp="power", harmonics="auto", smoother=arm).fit(tr, yr, sr))
         rmse = float(np.sqrt(np.mean((g.predict(th, sh) - yh) ** 2)))
         out[arm] = sec
         lines.append(f"| TwistGlobal, 5 x 8 weeks | {arm} | {sec:.1f} | {{{arm}}} | {rmse:.3f} | | | |")

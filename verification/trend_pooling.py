@@ -65,7 +65,7 @@ def run(reps):
             fit = [np.concatenate([v[:-H] for v in w]) for w in (T, Y, S)]
             row = {}
             for pool in (True, False):
-                m = TwistGlobal(periods=(24,), smoother="twist", trend_pooling=pool).fit(*fit)
+                m = TwistGlobal(periods=(24,), warp="power", smoother="twist", trend_pooling=pool).fit(*fit)
                 row["pooled" if pool else "separate"] = {
                     "rmse": [float(np.sqrt(np.mean((m.predict(t[-H:], s[-H:]) - y[-H:]) ** 2)))
                              for t, y, s in zip(T, Y, S)],

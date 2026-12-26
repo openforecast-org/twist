@@ -64,7 +64,7 @@ def ablate(mode, cells, out):
             r = []
             for rep in range(50):
                 t, y, _, th, yh = L.series(c, rep)
-                m = TwistTS(periods=[24], smoother="twist", harmonics=h, seed=rep).fit(t, y)
+                m = TwistTS(periods=[24], warp="power", smoother="twist", harmonics=h, seed=rep).fit(t, y)
                 r.append(float(np.sqrt(np.mean((m.predict(th) - yh) ** 2)) / np.sqrt(np.mean(np.diff(y) ** 2))))
                 if v == "default" and mode == "auto":
                     print("  ", rep, round(r[-1], 2), m.term_labels, round(m.level_["d"], 2), flush=True)

@@ -123,7 +123,7 @@ class Search:
     def fit(self, start):
         h, x = split(self.terms, len(self.periods))
         kw = dict(n_restarts=10) if start is None else dict(n_restarts=1, n_steps=0, screen_steps=None)
-        self.m = TwistTS(periods=self.periods, harmonics=h, cross_terms=x, smoother=None, **kw)
+        self.m = TwistTS(periods=self.periods, warp="power", harmonics=h, cross_terms=x, smoother=None, **kw)
         if start is not None:       # the multipliers of the new model, the warps of the last one
             start = dict(start, N=np.array(self.m.multipliers))
         self.m.fit(self.t, self.rest, start=start)
@@ -205,7 +205,7 @@ def job(spec):
     t = np.arange(float(len(y)))
     tic = time.time()
     if arm == "auto":
-        m = TwistTS(periods=periods, harmonics="auto").fit(t, y)
+        m = TwistTS(periods=periods, warp="power", harmonics="auto").fit(t, y)
         return result(spec, y, yh, m, time.time() - tic, 0.0)
     if arm in FIXED:
         terms = [{c: k} for c, m in enumerate(periods) for k in range(1, int(arm) + 1) if 2 * k <= m]
@@ -213,7 +213,7 @@ def job(spec):
         terms = {"rolling": rolling, "limit": limit}[arm](t, y, periods)
     search = time.time() - tic
     h, x = split(terms, len(periods))
-    m = TwistTS(periods=periods, harmonics=h, cross_terms=x, n_restarts=10).fit(t, y)
+    m = TwistTS(periods=periods, warp="power", harmonics=h, cross_terms=x, n_restarts=10).fit(t, y)
     return result(spec, y, yh, m, search, time.time() - tic - search)
 
 

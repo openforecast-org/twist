@@ -8,6 +8,7 @@ version 0.28.0 (commit fd6985a), before smoother='twist' existed; those with har
 ts4, ts5) as run by 0.33.0, whose search trains with exact derivatives; gl0 and gl2 as run by 0.35.0,
 which merges rows (panel._merge_rows; with TwistGlobal._merge = False they are still those of 0.28.0
 and 0.33.0). test_twist_trend.py compares the current package with it.
+The cases use warp="power", the default of those versions, except ts3 (warp="tan").
 Regenerate only on purpose (a change that is meant to alter these fits), and say so in NEWS:
 
     PYTHONPATH=<checkout of the reference version> python tests/default_cases.py <out.npz>"""
@@ -30,7 +31,7 @@ def compute():
              dict(smoother="lowess", harmonics=[2, 1], warp="tan"), dict(smoother="theta_msoe", harmonics="auto"),
              dict(smoother=None, harmonics=["auto", 1], alias_penalty=0.1)]
     for i, kw in enumerate(cases):
-        m = TwistTS(periods=(24, 168), n_restarts=3, n_steps=150, screen_steps=50, **kw).fit(t, y)
+        m = TwistTS(periods=(24, 168), n_restarts=3, n_steps=150, screen_steps=50, **{"warp": "power", **kw}).fit(t, y)
         out[f"ts{i}"] = np.r_[m.predict(np.r_[t, h]), m.coef_.numpy()]
     ts, ys, ss = [], [], []
     for s in range(3):
@@ -42,7 +43,7 @@ def compute():
     T, Y, S = map(np.concatenate, (ts, ys, ss))
     for i, kw in enumerate([dict(smoother="theta_msoe", harmonics=[2, 1]), dict(smoother="rw", harmonics=[1, 1]),
                             dict(harmonics="auto", smoother=None)]):
-        g = TwistGlobal(periods=(24, 168), **kw).fit(T, Y, S)
+        g = TwistGlobal(periods=(24, 168), warp="power", **kw).fit(T, Y, S)
         out[f"gl{i}"] = g.predict(np.r_[T, h, h], np.r_[S, np.zeros(48), np.ones(48)])
     return out
 

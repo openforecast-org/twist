@@ -523,7 +523,7 @@ def heated(n=700, seed=0):
 @pytest.mark.parametrize("level", ["lowess", "supsmu", "rw"])
 def test_features_are_not_taken_over_by_the_level(level):
     t, y, X, f = heated()
-    kw = dict(periods=[24], harmonics=2, smoother=level, n_restarts=4)
+    kw = dict(periods=[24], warp="power", harmonics=2, smoother=level, n_restarts=4)     # by hand below: u ** d
     m = TwistTS(**kw).fit(t[:600], y[:600], X[:600])
     assert np.std(m.feature_effect(X[:600]) - f[:600]) < 0.15 * np.std(f[:600])
     p = m.predict(t[600:], X[600:])
