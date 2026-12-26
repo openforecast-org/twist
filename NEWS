@@ -1,3 +1,9 @@
+twist v0.36.2 (Release date: unreleased)
+=======
+
+Changes:
+* Results only; the package is unchanged. `experiments/electricity/results/computational_time.md` and `.csv` give the mean CPU seconds per fit of every method in the electricity experiment, by frequency and horizon set, taken from the deciding runs RN41 and RN38 of the study `twistts-design-eval`. The runs used 28 workers on 16 cores, so the times include contention.
+
 twist v0.36.1 (Release date: unreleased)
 =======
 
