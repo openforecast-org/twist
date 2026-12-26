@@ -126,7 +126,7 @@ def test_seasonal_recovers_warp():
     u = (t % 24) / 24
     d_true = 1.8
     y = np.sin(2 * np.pi * u ** d_true) + 0.5 * np.cos(4 * np.pi * u ** d_true) + 0.1 * rng.normal(size=t.size)
-    m = TwistTS(smoother=None, periods=[24], harmonics=3).fit(t, y)           # default settings
+    m = TwistTS(smoother=None, periods=[24], harmonics=3, warp="power").fit(t, y)           # default settings
     rep = m.report()
     print(f"\nseasonal: d={rep['exponents']}, t0={rep['t0']}, restarts="
           f"{[np.round(r['exponents'], 3).tolist() for r in rep['diagnostics']['restarts']]}")
@@ -279,7 +279,8 @@ def test_rprop_keeps_parameters_within_limits(positivity):
 def test_rprop_in_the_seasonal_model_and_optimizer_names():
     t = np.arange(24 * 20.0)
     y = np.sin(2 * np.pi * (((t + 3) % 24) / 24) ** 1.6)
-    m = TwistTS(smoother=None, periods=[24], harmonics=1, n_restarts=10, n_steps=400, optimizer="rprop").fit(t, y)
+    m = TwistTS(smoother=None, periods=[24], harmonics=1, n_restarts=10, n_steps=400, optimizer="rprop",
+                warp="power").fit(t, y)
     assert m.diagnostics_["mse"] < 1e-8 * np.var(y)
     with pytest.raises(ValueError, match="optimizer"):
         Twist(optimizer="sgd")
@@ -388,7 +389,7 @@ def daily_weekly(n=840, seed=0):
 
 def test_auto_finds_the_harmonics_and_a_cross_term():
     t, y = daily_weekly()
-    m = TwistTS(periods=[24, 168], harmonics="auto").fit(t, y)
+    m = TwistTS(periods=[24, 168], harmonics="auto", warp="power").fit(t, y)
     for term in ({0: 1}, {1: 1}, {0: 2}, {0: 1, 1: 1}):
         assert term in m.term_labels
     assert len(m.term_labels) <= 7
@@ -398,7 +399,7 @@ def test_auto_finds_the_harmonics_and_a_cross_term():
     again = TwistTS().set_params(m.get_params())
     np.testing.assert_allclose(again.predict(ahead), m.predict(ahead), rtol=1e-8)
     order = np.random.default_rng(1).permutation(840)            # the order of the rows does not matter
-    other = TwistTS(periods=[24, 168], harmonics="auto").fit(t[order], y[order])
+    other = TwistTS(periods=[24, 168], harmonics="auto", warp="power").fit(t[order], y[order])
     assert other.term_labels == m.term_labels
     np.testing.assert_allclose(other.predict(ahead), m.predict(ahead), atol=1e-3)
     terms = m.multipliers                                        # a second fit searches again

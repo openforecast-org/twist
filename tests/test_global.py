@@ -133,7 +133,7 @@ def test_many_lagged_series_get_their_shifts():
     t, Y, _ = _panel(20, 48, seed=8, lags=lags)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
-        gl = TwistGlobal(harmonics=1).fit(*_long(t, Y, 48))
+        gl = TwistGlobal(harmonics=1, warp="power").fit(*_long(t, Y, 48))
     t0 = gl.get_params()["t0"][:, 0]
     gap = np.remainder(t0 - lags, 24)
     found = np.remainder(gap - gap[0] + 12, 24) - 12

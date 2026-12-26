@@ -1,3 +1,10 @@
+twist v0.36.1 (Release date: unreleased)
+=======
+
+Changes:
+* Tests only; the package is unchanged. `test_seasonal_recovers_warp`, `test_rprop_in_the_seasonal_model_and_optimizer_names`, `test_auto_finds_the_harmonics_and_a_cross_term` and `test_many_lagged_series_get_their_shifts` now name `warp="power"`, because their data are made with a power warp. They pass with no other change.
+* One test still fails under the default `warp="tan"`, pending a decision: `test_recovers_a_smooth_trend_and_cycles` (trend rmse 0.345, limit 0.05). The cause is how the level is split between c0 and the cycle, not the fit: the warped waves of the cycle have a mean of 0.357, and c0 carries minus that. With this mean added to the trend its rmse is 0.035; fitted values and forecasts do not depend on the split. The power warp has the same property: on 21 simulated series the trend was off by more than 0.05 in 4 fits with power and in 10 with tan.
+
 twist v0.36.0 (Release date: unreleased)
 =======
 
