@@ -131,6 +131,64 @@ def time(d, out, name, where):
     plt.close(fig)
 
 
+def accuracy_time(d, out, name, where):
+    """Mean RMSSE against the time per series, one panel per set."""
+    t = d[d.variable == "CPU seconds per fit, mean"]
+    e = d[(d.variable == "RMSSE, mean over series and origins") & d.method.notna()]
+    fig, axes = plt.subplots(2, 2, figsize=(10.4, 7.8))
+    fig.subplots_adjust(left=0.07, right=0.97, top=0.86, bottom=0.07, hspace=0.22, wspace=0.16)
+    for ax, (freq, hset, title) in zip(axes.ravel(), SETS):
+        x = t[(t.frequency == freq) & (t["horizon set"] == hset)].set_index("method").value.copy()
+        x[x.index.str.startswith("twistglobal")] /= 10      # one fit covers the ten zones
+        y = e[(e.frequency == freq) & (e["horizon set"] == hset)].set_index("method").value
+        y = y[~y.index.duplicated()]
+        m = [k for k in x.index if k in y.index]
+        colours = [BLUE if k.startswith("twistts") else ORANGE if k.startswith("twistglobal") else GREY for k in m]
+        ax.scatter(x[m], y[m], s=52, color=colours, edgecolor="white", linewidth=1, zorder=3)
+        ax.set_xscale("log")
+        ax.set_xlim(x[m].min() / 3, x[m].max() * 60)
+        ax.margins(y=0.16)
+        family = [k for k in m if k.startswith("twist")]
+        labels = [(NAMES[k].replace(" with Fourier terms", " + Fourier"), x[k], y[k], False)
+                  for k in m if k not in family]
+        both = "TwistTS and TwistGlobal" if any(k.startswith("twistglobal") for k in family) else "TwistTS"
+        labels.append((both + ",\npower and tan", np.exp(np.log(x[family]).mean()), y[family].mean(), True))
+        fig.canvas.draw()
+        taken = [ax.transData.transform(np.c_[x[m], y[m]])]
+        boxes = []
+        for text, px, py, bold in sorted(labels, key=lambda r: r[3]):
+            for dx, dy, ha, va in ((8, 0, "left", "center"), (-8, 0, "right", "center"), (0, 9, "center", "bottom"),
+                                   (0, -9, "center", "top"), (8, 10, "left", "bottom"), (8, -10, "left", "top"),
+                                   (-8, 10, "right", "bottom"), (-8, -10, "right", "top"), (0, 22, "center", "bottom"),
+                                   (0, -22, "center", "top")):
+                note = ax.annotate(text, (px, py), xytext=(dx, dy), textcoords="offset points", fontsize=7.5,
+                                   color=INK, ha=ha, va=va, fontweight="bold" if bold else "normal",
+                                   linespacing=1.1)
+                box = note.get_window_extent(fig.canvas.get_renderer()).expanded(1.04, 1.15)
+                inside = box.x1 < ax.bbox.x1 + 60 and box.x0 > ax.bbox.x0
+                if inside and not any(box.overlaps(o) for o in boxes) and not any(box.contains(*q) for q in taken[0]):
+                    boxes.append(box)
+                    break
+                note.remove()
+            else:
+                boxes.append(ax.annotate(text, (px, py), xytext=(8, 0), textcoords="offset points", fontsize=7.5,
+                                         color=INK, va="center").get_window_extent(fig.canvas.get_renderer()))
+        ax.set_title(title)
+        clean(ax)
+        ax.grid(axis="y", color="#eeeeee", linewidth=0.8)
+        ax.tick_params(axis="y", colors=MUTED)
+    for ax in axes[1]:
+        ax.set_xlabel("CPU seconds per series (log scale)")
+    for ax in axes[:, 0]:
+        ax.set_ylabel("Mean RMSSE (lower is better)")
+    fig.suptitle(f"Accuracy against computing time on the {where}: better methods are lower, faster ones to the left\n"
+                 + ("Blue: TwistTS; orange: TwistGlobal (time of its one fit divided by ten); grey: the other methods.\n"
+                    if where == "ten zones" else "Blue: TwistTS; grey: the other methods.\n") +
+                 "28 workers on 16 cores, so times include contention. ARIMA + Fourier: ARIMA with Fourier terms.", x=0.01, ha="left", fontsize=10, color=INK)
+    fig.savefig(out / name, dpi=170)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     twelve, ten, out = read(sys.argv[1]), read(sys.argv[2]), Path(sys.argv[3])
     out.mkdir(parents=True, exist_ok=True)
@@ -140,3 +198,5 @@ if __name__ == "__main__":
           {"twistts": BLUE, "twistglobal": ORANGE})
     time(ten, out, "computing_time.png", "ten zones")
     time(twelve, out, "computing_time_twelve_series.png", "twelve series")
+    accuracy_time(twelve, out, "accuracy_time_twelve_series.png", "twelve series")
+    accuracy_time(ten, out, "accuracy_time_ten_zones.png", "ten zones")
