@@ -180,7 +180,7 @@ dropped. For series i,
 
     y_i(t) = l_i(t) + s_i * (c0_i + W_i(t) (b + delta_i)).
 
-* **Per series:** the level l_i (lowess, the span rule of `TwistTS`, smoothed again after the
+* **Per series:** the level l_i (by `smoother`, as in `TwistTS`, estimated again after the
   fit), the scale s_i (standard deviation of y_i - l_i, so that no series weighs more for its
   units), clock shifts t0_i (one per period), the intercept c0_i and a deviation delta_i
   from the common head. With `smoother="rw"` everything is fitted to the changes of every
@@ -341,7 +341,7 @@ The decisions where the design was silent are in `verification/global_plan.md`
   log-exponent (`lambda_exponent`, default 0), the layer ridges above, and an aliasing penalty
   (`alias_penalty`, in `TwistTS`). Because `y` is standardised, penalty weights do not depend on its units.
   Predictions and `diagnostics_["mse"]` are in the original units.
-* **Smoother** (`smoother`, `span`, in `TwistTS`; the level or trend as in STL). Values: `"theta"` (default; 0.31.0, see **SES level and theta** below), `"ses"`, `"theta_msoe"`, `"drift"`, `"local"`, `"whittaker"`, `"lowess"`, `"supsmu"`, `"ma"`, `"rw"`, `"twist"` (see **Trend clock** below) or `None`, listed in the README. With `"lowess"` or `"supsmu"`, `y = level + network`, the level
+* **Smoother** (`smoother`, `span`, in `TwistTS`; the level or trend as in STL). Values: `"theta"` (default; 0.31.0, see **SES level and theta** below), `"ses"`, `"theta_msoe"`, `"drift"`, `"local"`, `"whittaker"`, `"lowess"`, `"supsmu"`, `"ma"`, `"rw"`, `"twist"` (see **Trend clock** below) or `None`, listed in the [wiki](https://github.com/openforecast-org/twist/wiki/Smoother-options). With `"lowess"` or `"supsmu"`, `y = level + network`, the level
   with a coefficient of 1: smooth `y`, fit the network to the rest, smooth `y` less the network
   and solve the head again, which was as good
   as training again. Outside the sample the level is flat. `lowess` runs without its
@@ -358,7 +358,7 @@ The decisions where the design was silent are in `verification/global_plan.md`
   were worse on average than lowess.
   In-sample errors are not comparable
   between levels: a smoother sees both sides of every observation. See `verification/level.py`.
-  `"lowess"` is the default. With m the longest period, the window of `lowess`
+  With m the longest period, the window of `lowess`
   is that of the trend in R's `stl(s.window="periodic")`, the next odd number from 1.5 m, and
   that of `supsmu` is m. See `verification/seasonal_level.py`. The smoothers take the window
   as a share of the observations; it is the number of observations a span holds at the usual

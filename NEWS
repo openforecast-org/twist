@@ -1,3 +1,12 @@
+twist v0.37.3 (Release date: unreleased)
+=======
+
+Changes:
+* Documentation only; the package is unchanged.
+* `README.md` is rewritten around the three models `Twist`, `TwistTS` and `TwistGlobal`: for each, its purpose, formulas, an example that runs as it stands, the main arguments with their defaults, and the results of a fit. `TwistGlobal` now has its own section. The figure of `TwistTS` was checked against the code and is unchanged.
+* The table of smoothers, the rules for setting harmonics yourself and the notes on checking a fit moved from `README.md` to the wiki (pages "Smoother options", "Choosing harmonics" and "Checking a fit"). Accuracy and timing claims were dropped from `README.md`.
+* `docs/details.md` no longer says that "lowess" is the default smoother (it is "theta"), nor that `TwistGlobal` always takes its level from lowess.
+
 twist v0.37.2 (Release date: unreleased)
 =======
 

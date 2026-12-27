@@ -1,291 +1,285 @@
 # TWIST: Trainable Warps Inside Sinusoidal Terms
 
-TWIST is a research prototype of a neural network that models a response as a sum of
-sinusoids whose phases are learned, power-law functions of the inputs:
+TWIST is a Python package of regression and forecasting models that describe a response as a sum
+of sines and cosines whose phases are learned from the data. An ordinary Fourier model uses
+sinusoids of a fixed shape; TWIST also learns a *warp*, a smooth increasing curve that makes each
+sinusoid run faster in one part of its range and slower in another. The package is a research
+prototype, written in PyTorch with double precision, and has three models:
 
-    y_hat = c_0 + sum_i (c_{1,i} * sin(g_i) + c_{2,i} * cos(g_i))
+| Data | Model | `fit` and `predict` |
+|---|---|---|
+| Cross-sectional: features and a response, rows in any order | [`Twist`](#twist-regression-on-features) | `fit(X, y)`, `predict(X)` |
+| One time series with known cycles (day, week, year), with or without features | [`TwistTS`](#twistts-forecasting-one-time-series) | `fit(t, y, X=None)`, `predict(t, X=None)` |
+| Many time series with the same cycles, in long format | [`TwistGlobal`](#twistglobal-forecasting-many-time-series) | `fit(t, y, series)`, `predict(t, series)` |
 
-The hidden layers compute the phases `g_i`. Each hidden unit raises a positive weighted sum of
-its inputs to a learned power `d`: with `d > 1` the oscillation speeds up along the input,
-with `d < 1` it slows down, and with `d = 1` it is an ordinary sinusoid. With every `d = 1`
-the model is a Fourier-type model, and training starts there. Everything inside the hidden
-layers is positive, so the powers are always defined.
+## Installation
 
-The package uses PyTorch in double precision. It aims to be correct and readable, not fast.
-
-## Install
-
-From the root of the repository:
+TWIST needs Python 3.9 or later. From the root of a copy of this repository:
 
 ```
-pip install .                        # with torch, numpy and greybox
-pip install matplotlib pytest        # only for the example and the tests
+pip install .
 ```
 
-`python examples/example.py` fits both models to simulated data and plots the fits. `pytest -q`
-runs the tests (a few minutes on one core).
+This also installs the dependencies: `torch`, `numpy`, `scipy` and `greybox`.
 
-## Which model?
+## `Twist`: regression on features
 
-| Your data | Model |
-|---|---|
-| Cross-sectional: features and a response, rows in any order | `Twist` |
-| A regularly sampled series with known cycles (day, week, year), with or without features | `TwistTS` |
-| Many series with the same cycles, in long form (time, value, series label), sharing one seasonal shape | `TwistGlobal` |
+`Twist` predicts a response from numeric features. The effects can be non-linear and the features
+can interact.
 
-## How to use it
+### Model of `Twist`
 
-### `TwistTS`
+With the default settings, the network has one hidden layer. Hidden unit `i` computes a phase
+`g_i`, and the prediction is a linear function of the sines and cosines of the phases:
+
+```
+z_i   = sum_k p_ik x_k                                  weighted mean of the inputs
+g_i   = A_i z_i^d_i                                     phase
+y_hat = c_0 + sum_i (c_1i sin(g_i) + c_2i cos(g_i))     prediction
+```
+
+* `x_k` are the inputs. Each feature is scaled to between -1 and 1 and gives two inputs,
+  `arccos(feature) / pi` and `1 - arccos(feature) / pi`, both between 0 and 1.
+* `p_ik` are learned non-negative weights, which sum to 1 in each unit.
+* `A_i` is the learned amplitude of the phase, in radians.
+* `d_i` is the learned warp exponent. `d_i = 1` means no warp.
+* `c_0`, `c_1i` and `c_2i` are the head coefficients, solved by ridge least squares.
+
+### Example of `Twist`
+
+```python
+import numpy as np
+from twist import Twist
+
+rng = np.random.default_rng(0)
+X = rng.uniform(size=(300, 2))                       # 300 rows, 2 features
+y = np.sin(4 * X[:, 0] * X[:, 1]) + rng.normal(0, 0.1, 300)
+
+model = Twist()
+model.fit(X[:250], y[:250])
+prediction = model.predict(X[250:])                  # array of 50 predictions
+
+model.hidden                                         # number of hidden units chosen, as a tuple
+model.report()["exponents"]                          # warp exponents d_i, one array per hidden layer
+```
+
+`X` is an array or a pandas DataFrame of numbers, one row per observation and one column per
+feature, without missing values. Code a categorical feature as 0/1 columns. To use only some of the
+columns, give their positions or names: `fit(X, y, features=[0, 2])`.
+
+### Main arguments of `Twist`
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `hidden` | `"auto"` | `"auto"`: one hidden layer, with the number of units (0 to 30) chosen by five-fold cross-validation. A tuple such as `(16, 8)`: the widths of the hidden layers, trained by gradient descent from random starts. |
+| `ridge` | `1e-4` | Ridge penalty on the head coefficients, for a standardised response. |
+| `n_restarts` | `20` | Number of random starts. Not used with `hidden="auto"`. |
+| `seed` | `0` | Random seed of the cross-validation folds, or of the random starts. |
+
+### Limits of `Twist`
+
+* `Twist` does not extrapolate: a feature value outside its training range is replaced by the
+  nearest end of that range.
+* The cross-validation of `hidden="auto"` assumes that the rows are exchangeable. It is too
+  optimistic for rows that are ordered in time or grouped.
+* With `hidden="auto"`, `Twist` can choose zero units. The prediction is then the mean of `y`.
+
+## `TwistTS`: forecasting one time series
+
+`TwistTS` forecasts a regularly sampled time series with one or more cycles of known period, for
+example hourly data with a daily and a weekly cycle.
+
+### Model of `TwistTS`
+
+The forecast is the sum of a level, which can change over time, and a seasonal part. For cycle `j`
+of period `m_j` and phase `i`:
+
+```
+u_j     = ((t + t0_j) mod m_j) / m_j                               position in the cycle, 0 to 1
+w_j     = 1/2 + atan(k_j tan(pi (u_j - 1/2))) / pi                 warped position, 0 to 1
+g_i     = 2 pi sum_j n_ij w_j                                      phase
+s_t     = c_0 + sum_i (c_1i sin(g_i) + c_2i (cos(g_i) - r_i))      seasonal part
+y_hat_t = level_t + s_t                                            prediction
+```
+
+* `t0_j` is the learned shift of the cycle, in the units of `t`.
+* `k_j` is the learned warp shape. `k_j = 1` means no warp; with `k_j > 1` the cycle runs faster in
+  its middle and slower at its ends; with `k_j < 1` the reverse.
+* `n_ij` are fixed whole numbers. A phase that uses one cycle is a harmonic of that cycle; a phase
+  that uses two or more cycles is a cross term.
+* `r_i` is the mean of `cos(g_i)` over whole cycles. Subtracting `r_i` makes the cycles average to
+  zero, so `level_t + c_0` is the mean level of the series.
+* `c_0`, `c_1i` and `c_2i` are the head coefficients, solved by ridge least squares.
+
+With every `k_j = 1`, the seasonal part is an ordinary harmonic regression.
+
+The figure shows the model for hourly data with three cycles and three harmonics per cycle. Its
+values are an illustration, not a fit.
+
+![Structure of TwistTS for hourly data, from left to right: the time t; one clock per cycle (day, week, year) giving the position u_j; the warp of each position with shape k_j, giving w_j; the phases g_i; the head, a weighted sum of sines and centred cosines, giving s_t; and the output, level_t plus s_t](docs/twist_hourly_explainer.png)
+
+### Example of `TwistTS`
 
 ```python
 import numpy as np
 from twist import TwistTS
 
-t = np.arange(len(y))                                  # hours
-s = TwistTS(periods=[24, 168])
-s.fit(t, y)
-forecast = s.predict(np.arange(len(y), len(y) + 168))  # the week ahead
-s.term_labels                                          # the harmonics and cross terms chosen
-s.report()["exponents"]                                # one warp shape (k) per clock
+rng = np.random.default_rng(0)
+t = np.arange(24 * 7 * 6)                            # six weeks, in hours
+y = (50 + 10 * np.sin(2 * np.pi * t / 24) + 4 * np.cos(2 * np.pi * t / 168)
+     + rng.normal(0, 1, len(t)))
+
+model = TwistTS(periods=[24, 168])                   # a day and a week, in hours
+model.fit(t[:-168], y[:-168])
+forecast = model.predict(t[-168:])                   # the last week
+
+model.term_labels                                    # terms chosen, as {position in periods: multiplier}
+model.report()["exponents"]                          # warp shapes k_j, one per period
 ```
 
-You choose the periods, in the units of `t`. The harmonics and cross terms are chosen for you by
-how well they forecast (`harmonics="auto"`, see
-[Choosing the cycles and harmonics](#choosing-the-cycles-and-harmonics)). The defaults are the
-recommended settings.
-By default a changing level is taken out by the theta method in state-space form, simple exponential smoothing with
-half its drift (`smoother="theta"`, see
-[The smoother](#the-smoother-level-or-trend)).
+The periods have to be in the same unit as `t`. Missing values of `y` (`NaN`) are dropped. At times
+inside the training sample, `predict` gives fitted values.
 
-**With features**, such as temperature and holidays, one row per time:
+### Features in `TwistTS`
+
+`fit` takes optional features, one row per time. Their effect, which can be non-linear, is added to
+the level and the seasonal part. Forecasts then need the values of the features at the forecast
+times.
 
 ```python
-s = TwistTS(periods=[24, 168])
-s.fit(t, y, X)
-forecast = s.predict(t_new, X_new)                     # needs the features at the new times
-s.feature_effect(X)                                    # what they add, up to a constant
+import numpy as np
+from twist import TwistTS
+
+rng = np.random.default_rng(0)
+t = np.arange(24 * 7 * 4)                            # four weeks, in hours
+temperature = 15 + 5 * np.sin(2 * np.pi * t / 400) + rng.normal(0, 2, len(t))
+X = temperature[:, None]                             # one column per feature
+y = 50 + 10 * np.sin(2 * np.pi * t / 24) + 0.2 * (X[:, 0] - 15) ** 2 + rng.normal(0, 1, len(t))
+
+model = TwistTS(periods=[24])
+model.fit(t[:-24], y[:-24], X[:-24])
+forecast = model.predict(t[-24:], X[-24:])           # needs the features at these times
+effect = model.feature_effect(X)                     # the effect of the features, up to a constant
 ```
 
-Their effect is added to the level and the cycles. It can be non-linear, with interactions, and
-units are added as long as they improve the forecasts; there may be none. A feature does not change
-the shape of a cycle. On electricity demand in Victoria, temperature and holidays cut the
-error by 31% (hourly) and 50% (daily) when they were known in advance; with forecasts of the temperature
-the gain will be smaller. Leave out features that merely wander or trend and have no reason to
-matter: they can look useful by chance.
+### Main arguments of `TwistTS`
 
-### `Twist`
+| Argument | Default | Meaning |
+|---|---|---|
+| `periods` | `(24,)` | Periods of the cycles, in the units of `t`. |
+| `harmonics` | `"auto"` | `"auto"`: `fit` chooses the harmonics and cross terms by their forecasts from four rolling origins inside the training sample. A whole number `K`: harmonics 1 to `K` of every cycle. A list: one entry per period, each a whole number, a list of harmonics or `"auto"`. |
+| `cross_terms` | `()` | Cross terms that are always in the model, given as `{position in periods: multiplier}`, with positions counted from 0. For example, `[{0: 1, 1: 1}]` adds the phase `2 pi (w_j + w_l)` of the first period `j` and the second period `l`. |
+| `warp` | `"tan"` | `"tan"`: the warp above. `"power"`: `w_j = u_j^d_j` with a learned exponent `d_j`, and without `r_i`. |
+| `smoother` | `"theta"` | How the level is estimated and forecast. `"theta"`: simple exponential smoothing (SES) with drift; the forecasts continue with half of the drift. `"ses"`: SES without drift; the forecasts of the level are flat. `None`: no level. The wiki describes the [other options](https://github.com/openforecast-org/twist/wiki/Smoother-options). |
+| `ridge` | `1e-6` | Ridge penalty on the head coefficients, for a standardised response. |
+| `n_restarts` | `20` | Number of starting values of the shifts `t0_j`. Not used when `harmonics` contains `"auto"`. |
+| `seed` | `0` | Random seed of the starting values. |
+
+`harmonics="auto"` needs more than three full cycles of every period in the training sample;
+otherwise `fit` raises a `ValueError`. Give the harmonics of a longer cycle yourself, for example
+`TwistTS(periods=[24, 168, 8766], harmonics=["auto", "auto", 3])` for two years of hourly data. See
+[Choosing harmonics](https://github.com/openforecast-org/twist/wiki/Choosing-harmonics) in the wiki.
+
+## `TwistGlobal`: forecasting many time series
+
+`TwistGlobal` fits one model to many time series that have the same time unit and the same periods.
+The series share the shape of the seasonal part, so a short or noisy series borrows information from
+the others. `TwistGlobal` does not take features.
+
+### Model of `TwistGlobal`
+
+For series `q`:
+
+```
+y_hat_q(t) = level_q(t) + scale_q (c0_q + W_q(t) (b + delta_q))
+```
+
+* `W_q(t)` is the row of the terms `sin(g_i)` and `cos(g_i) - r_i`, defined as in `TwistTS`.
+* Shared by all series: the warp shapes `k_j`, the multipliers `n_ij` and the common head
+  coefficients `b`.
+* Separate for each series: `level_q(t)`, `scale_q`, the shifts `t0_j`, the intercept `c0_q` and the
+  deviation `delta_q` from the common head coefficients.
+* A ridge penalty `lambda` shrinks every `delta_q` towards zero. `fit` chooses `lambda` by generalised
+  cross-validation. A large `lambda` gives all series the same seasonal shape; `lambda = 0` gives each
+  series its own head coefficients.
+
+### Example of `TwistGlobal`
+
+The data are in long format: one row per observation, with its time, its value and the label of its
+series.
 
 ```python
-from twist import Twist
+import numpy as np
+from twist import TwistGlobal
 
-m = Twist()
-m.fit(X, y)                                            # X: one column per feature
-prediction = m.predict(X_new)                          # the same columns as X
-m.hidden                                               # the number of units chosen
-m.report()["exponents"]                                # one warp exponent per unit
+rng = np.random.default_rng(0)
+n = 24 * 14                                          # two weeks, in hours
+t = np.tile(np.arange(n), 3)
+series = np.repeat(["a", "b", "c"], n)
+size = np.repeat([10.0, 20.0, 40.0], n)
+y = size * (5 + np.sin(2 * np.pi * t / 24) + rng.normal(0, 0.1, len(t)))
+
+model = TwistGlobal(periods=[24])
+model.fit(t, y, series)
+
+t_new = np.tile(np.arange(n, n + 24), 3)             # the next day for each series
+series_new = np.repeat(["a", "b", "c"], 24)
+forecast = model.predict(t_new, series_new)          # one forecast per row
+
+model.lambda_                                        # the penalty chosen
+model.get_params()["k"]                              # shared warp shapes k_j, one per period
 ```
 
-`X` can be an array or a pandas DataFrame of numbers; `features=[0, 2]` or
-`features=["price", "size"]` uses only these columns. Code categories as numbers yourself, e.g.
-one 0/1 column each.
+The rows can be in any order. The series can differ in length, start and end, and can have gaps;
+rows with a missing `y` are dropped. `predict` works only for series that were in `fit`.
 
-The defaults are the recommended settings. The network has one hidden layer that grows unit by
-unit, and five-fold cross-validation chooses the number of units (`hidden="auto"`). It may
-choose none, which means that the features did not help and the prediction is the mean.
+### Main arguments of `TwistGlobal`
 
-* **It is fast**: up to about 10 seconds with 200 to 1,500 observations on one core, without restarts.
-* **How good is it?** On eight real data sets it was about as good as a GAM and a random forest (4%
-  and 8% lower error on average, within the uncertainty). It was clearly better where features
-  interact smoothly, in simulations. A random forest was better on three of the real sets. See
-  [`docs/details.md`](docs/details.md).
-* **Predictions do not extrapolate.** A feature outside its training range is moved to the end of it.
-* **The rows have to be exchangeable.** With a time order or groups, cross-validation is too
-  optimistic.
-* **Setting the layers yourself**, e.g. `hidden=(16, 8)`, trains a network of that size by
-  gradients from 20 random starts. It takes longer, and on 15 data sets the default was better
-  on all of them than `(16, 8)`. Other depths have not been compared with it.
+`periods`, `harmonics`, `cross_terms`, `warp`, `smoother` and `ridge` have the same meaning and
+defaults as in `TwistTS`. With `harmonics="auto"`, the forecast errors are pooled over the series, and at
+least one series needs more than three full cycles of every period.
 
-### After the fit
+| Argument | Default | Meaning |
+|---|---|---|
+| `transform` | `None` | `None`: the model is fitted to `y`. `"log"`: the model is fitted to `log(y)`, which needs positive `y`, and the forecasts are transformed back without a bias correction. |
 
-Both models have the same methods:
+## Results of a fit
 
-| Method | What it does |
-|---|---|
-| `predict()` | fitted values and forecasts, including the level |
-| `report()` | parameters, exponents, head coefficients and diagnostics |
-| `diagnostics_["restarts"]` | the objective and exponents of every restart |
-| `get_params()`, `set_params()` | save the parameters and load them into another model |
-| `refit_head()` | update the head coefficients on new data, without training (not with `smoother="rw"`) |
+`fit` returns the fitted model itself, so `model = TwistTS(periods=[24]).fit(t, y)` also works.
+`predict` returns a NumPy array of point forecasts in the units of `y`; the package does not give
+prediction intervals. A fitted model also has:
 
-## The smoother: level or trend
+| Method or attribute | Models | Content |
+|---|---|---|
+| `get_params()` | all | Dictionary of the fitted parameters. |
+| `diagnostics_` | all | Dictionary of training diagnostics, including the in-sample mean squared error `"mse"`. |
+| `report()` | `Twist`, `TwistTS` | The parameters, the exponents or warp shapes, and the diagnostics in one dictionary. |
+| `set_params(params)` | `Twist`, `TwistTS` | Loads parameters saved by `get_params()`. |
+| `refit_head(...)` | `Twist`, `TwistTS` | Solves the head coefficients again on new data, given as in `fit`; all other parameters stay as they are. Not available with `smoother="rw"`. |
+| `term_labels` | `TwistTS`, `TwistGlobal` | The harmonics and cross terms in the model. |
+| `level_` | `TwistTS`, `TwistGlobal` | The estimated level; a list with one entry per series in `TwistGlobal`. |
+| `labels_` | `TwistGlobal` | The labels of the series, in the order of the parameters of the series. |
 
-A sum of sinusoids moves around a constant, so a level that wanders, such as a random
-walk, needs its own term. The argument `smoother` sets how the non-seasonal component (the level
-or trend, as in STL) is estimated and extrapolated: `y = level + network`. The level never
-enters the phases, and forecasts keep its last value, except for the smoothers with a drift or
-slope (`"theta"`, `"theta_msoe"`, `"drift"`, `"local"`). `TwistGlobal` takes the same values.
+In `get_params()` of `Twist` and `TwistTS`, `c_0`, `c_1i` and `c_2i` are named `c0`, `a` and `e`. In
+`TwistTS` and `TwistGlobal`, the periods `m_j` are `m`, the shifts `t0_j` are `t0`, the warp shapes `k_j`
+are `k` (`d` with `warp="power"`) and the multipliers `n_ij` are `N`.
 
-| `smoother` | What it does |
-|---|---|
-| `"theta"` (default) | SES with drift (ETS(A,N,N) with the drift and harmonic columns as regressors, single source of error); forecasts with half the drift (Hyndman & Billah 2003). |
-| `"ses"` | the same without the drift: flat forecasts |
-| `"theta_msoe"` | the default before 0.31.0: Whittaker level (Kalman smoother of the local level model with drift, lambda by REML); forecasts with half the GLS drift |
-| `"drift"` | the Whittaker level of `"theta_msoe"`; forecasts with the full GLS drift |
-| `"local"` | Harvey's local linear trend; forecasts with the smoothed last slope |
-| `"whittaker"` | flat; local level model smoother, lambda by REML |
-| `"lowess"` | lowess smoother of the greybox package |
-| `"supsmu"` | Friedman's super smoother of the greybox package |
-| `"ma"` | centred moving average of one period |
-| `"rw"` | random walk: the level is the last observation; the changes of `y` are fitted by the changes of the network (in `TwistGlobal` within every series) |
-| `"twist"` | no smoother: `a + b t` and a trend clock of period twice the sample, harmonics up to a Rayleigh limit, fitted with the cycles, frozen at the end of the sample (forecasts continue the line; `trend_slope="half"` halves its slope; not with features `X`; docs/details.md, "Trend clock") |
-| `None` | no non-seasonal component |
+## Further reading
 
-```python
-s = TwistTS(periods=[24, 168])                              # theta
-s = TwistTS(periods=[24, 168], smoother="lowess")              # lowess
-s = TwistTS(periods=[24, 168], smoother=None)                  # no level
-```
+* [`docs/details.md`](docs/details.md): full description of the models, the training and all settings.
+* [Wiki](https://github.com/openforecast-org/twist/wiki): guides on the
+  [smoother options](https://github.com/openforecast-org/twist/wiki/Smoother-options),
+  [choosing harmonics](https://github.com/openforecast-org/twist/wiki/Choosing-harmonics) and
+  [checking a fit](https://github.com/openforecast-org/twist/wiki/Checking-a-fit).
+* [`NEWS`](NEWS): changes in each version.
+* [`examples/example.py`](examples/example.py): fits `Twist` and `TwistTS` to simulated data and plots
+  the results (needs `matplotlib`).
+* [`verification/`](verification/) and [`experiments/`](experiments/): checks on simulated data and
+  applications to real data, with their results.
 
-**How lowess is used.** `y` is smoothed, the network is fitted to the rest, and then `y` less the
-network is smoothed again, because a part of the cycles stays in the first level, above all at
-the end of the sample. Then the head is solved again.
+## Citation and licence
 
-**The window (`span`).** It is in the units of the time index and has to be wider than the
-longest cycle, or the level takes over a part of that cycle.
-
-* For `"lowess"` it comes from the longest period, as the trend window of R's
-  `stl(s.window="periodic")`: the next odd number of observations from 1.5 periods, e.g. 253 for
-  168. With a yearly cycle the window is 1.5 years, so the level can only follow slow changes;
-  set `span` yourself if it has to be faster.
-* For `"supsmu"` it is the longest period.
-
-**Does it help?** Lowess cut the holdout error by about half on average over
-simulated series and Taylor's electricity demand, and cost almost nothing when the level was
-constant. Differences were worse than lowess on average, but were the best for the first day of
-Taylor's demand.
-
-With `"rw"`, the first observation has no fitted value (`NaN`).
-
-## How it works
-
-**Cross-sectional model (`Twist`).** A feature is scaled to `[-1, 1]` and enters as two angles,
-`arccos(x)` and its mirror, so that positive weights can express both increasing and decreasing
-effects. Each unit bends a weighted mix of these inputs with its own exponent, which gives a phase
-`g_i`. With more than one layer, the units of the first feed the next, and the last one gives the
-phases.
-
-**Time-series model (`TwistTS`).** It is for regularly sampled series with fixed calendar
-cycles. The figure shows it on hourly data, with the default warp and level (the shapes `k_j` and
-the output are an illustration, not a fit):
-
-![How TwistTS works on hourly data](docs/twist_hourly_explainer.png)
-
-1. **Clocks.** Each cycle's position is `u_j = ((t + t0_j) mod m_j) / m_j`.
-2. **Hidden layer 1 (warps).** Each position is bent by a learned shape `k_j`,
-   `w_j = 1/2 + atan(k_j tan(pi (u_j - 1/2))) / pi`, which is smooth where one cycle meets the next
-   (`warp="tan"`, the default). The slope is `k_j` in the middle of the cycle and `1/k_j` at its ends;
-   `k_j = 1` is no warp. `warp="power"` uses a learned exponent instead, `w_j = u_j^d_j`.
-3. **Hidden layer 2 (phases).** `g_i = 2 pi * sum_j n_{i,j} * w_j`, with fixed whole numbers
-   `n_{i,j}`. Whole numbers keep every cycle boundary seamless. A cross term uses more than
-   one clock in the same phase.
-4. **Head.** The coefficients `c_0, c_{1,i}, c_{2,i}` are solved by least squares at every
-   training step. With the tan warp each cosine enters less its mean over the cycle (`r_i` in the
-   figure), so every cycle averages to zero.
-
-By default the level is taken out of the data before the cycles are fitted, estimated once more after, and
-added back in the output ([The smoother](#the-smoother-level-or-trend)).
-
-With every `k_j = 1` (or `d_j = 1`) this is exactly multiple-seasonal harmonic regression.
-
-In the code the head coefficients are `c0`, `a` and `e`, and the multipliers `n_{i,j}` are
-`N`. All settings and the diagnostics
-are described in [`docs/details.md`](docs/details.md); the figure is drawn by
-`docs/twist_hourly_explainer.py`, which writes `docs/twist_hourly_explainer.svg`.
-
-## Choosing the cycles and harmonics
-
-For `TwistTS`. **With `harmonics="auto"`** (the default), terms are added one at a time, the most useful
-first: the next harmonics of each cycle, and cross terms of two cycles. Their number is the one
-with the lowest average MSE when the next longest cycle is forecast from four rolling origins.
-
-* It needs more than three of every cycle it searches; with fewer, `fit` raises an error. Give
-  the harmonics of such a cycle yourself and search the others, e.g.
-  `harmonics=["auto", "auto", 3]` for periods `(24, 168, 8766)` on two years of hourly data.
-* It chooses a model that forecasts well, not necessarily the true structure: in simulations it
-  found exactly the right terms in about two thirds of the series, and otherwise mostly added a few.
-* It costs little: 1 to 2 seconds with 1,000 hourly observations. With a cycle that is not a
-  whole number of observations, or a very long one, it takes longer.
-* `diagnostics_["search"]` has the validation MSE for every number of terms.
-
-**If you set the harmonics yourself**, e.g. `harmonics=[3, 2], cross_terms=[{0: 1, 1: 1}]`:
-
-> These rules come from reasoning about the design. They have not yet been tested on data.
-
-* **Size.** Layer 1 has one warp per cycle (two if one bend cannot describe the cycle's shape;
-  repeat the period, `periods=[24, 24, 168]`). Layer 2 has one phase per harmonic plus one per
-  cross term, and each phase gives the head a sine and a cosine.
-* **Harmonics per clock.** At least one, and at most half the observations per cycle. Stay
-  well below that ceiling: near it, the harmonics fit any cycle shape and the exponent is no
-  longer identified.
-* **Nested cycles.** When one period is a whole multiple of another (168 = 7 × 24), drop the
-  longer cycle's harmonics at multiples of the ratio (weekly 7, 14, …); they duplicate the
-  shorter cycle's.
-* **Long cycles.** Include a cycle only if the data cover at least two repetitions of it, and
-  keep its harmonics few.
-* **Cross terms.** Add one when a cycle's shape changes with another, for example a daily
-  profile that differs by weekday: `cross_terms=[{0: 1, 1: 1}]`.
-* **Choosing.** Start at the minimum design and add phases one at a time, keeping those that
-  improve rolling-origin validation.
-
-| Data | Cycles (observations per cycle) | Minimum design | Ceiling on harmonics per cycle |
-|---|---|---|---|
-| Hourly | day 24, week 168, year 8,766 | 3-3 | 12; 72 (after dropping duplicates); limited by data |
-| Daily | week 7, year 365.25 | 2-2 | 3; limited by data |
-| Weekly | year 52.18 | 1-1 | 26 |
-| Monthly | year 12 | 1-1 | 6 |
-| Quarterly | year 4 | 1-1 | 2 |
-
-Periods need not be whole numbers; only the multipliers must be. The top harmonic of an even
-period (the 12th daily one) has nearly collinear sine and cosine, so keep the head's `ridge`
-above zero if you use it.
-
-```python
-TwistTS(periods=[24, 168, 8766], harmonics=1)                 # minimum hourly design
-TwistTS(periods=[24, 168, 8766],
-              harmonics=[range(1, 5), [h for h in range(1, 10) if h % 7], [1, 2]],
-              cross_terms=[{0: 1, 1: 1}])
-```
-
-## Practical notes
-
-From verification runs on simulated data; the numbers are in
-[`verification/results/summary.md`](verification/results/summary.md).
-
-* **If you set the harmonics or layers yourself, compare the restarts** (`diagnostics_["restarts"]`).
-  They often disagree, and failed ones can end at extreme exponents.
-* **Interpret `d` with care in `Twist`.** With several units many exponent
-  combinations fit equally well, so `d` describes the fit, not the process.
-* **Leave the exponent penalty off** (`lambda_exponent=0`). It biases `d` towards 1.
-* **With `warp="power"`, seasonal start shifts can stick** where a sample sits exactly on a cycle boundary, because
-  `u^d` has a kink there. It happens to weekly and yearly clocks alike; starting off the grid
-  did not help. `warp="tan"` (the default) is smooth across the boundary and no shift stuck with it, but it
-  bends the cycle differently: on data from one warp the other fitted 1.7 to 4.7 times the
-  noise variance out of sample. Try both and compare them on held-out data.
-
-## Verification
-
-The models are checked against an independent NumPy implementation written only from
-[`tests/REFERENCE_SPEC.md`](tests/REFERENCE_SPEC.md), by `torch.autograd.gradcheck` on the
-full objective, and by identities that must hold exactly (layer collapse, permutation,
-seasonal periodicity and continuity). `verification/self_recovery.py` refits data simulated
-from known TWIST models (it needs version 0.16.0, which had a time index in `Twist`).
-
-## How to cite
-
-If you use TWIST in academic work, please cite it as described in
-[`CITATION.cff`](CITATION.cff), or use GitHub's "Cite this repository" button.
-
-## Licence
+To cite TWIST, use [`CITATION.cff`](CITATION.cff) or the "Cite this repository" button on GitHub.
 
 Copyright 2026 OpenForecast Ltd. Licensed under the Apache License, Version 2.0; see
 [`LICENSE`](LICENSE).
