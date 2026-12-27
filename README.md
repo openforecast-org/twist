@@ -175,26 +175,32 @@ effects. Each unit bends a weighted mix of these inputs with its own exponent, w
 phases.
 
 **Time-series model (`TwistTS`).** It is for regularly sampled series with fixed calendar
-cycles. The figure shows it on hourly data:
+cycles. The figure shows it on hourly data, with the default warp and level (the shapes `k_j` and
+the output are an illustration, not a fit):
 
 ![How TwistTS works on hourly data](docs/twist_hourly_explainer.png)
 
 1. **Clocks.** Each cycle's position is `u_j = ((t + t0_j) mod m_j) / m_j`.
 2. **Hidden layer 1 (warps).** Each position is bent by a learned shape `k_j`,
    `w_j = 1/2 + atan(k_j tan(pi (u_j - 1/2))) / pi`, which is smooth where one cycle meets the next
-   (`warp="tan"`, the default). `warp="power"` uses a learned exponent, `w_j = u_j^d_j`, as in the figure.
+   (`warp="tan"`, the default). The slope is `k_j` in the middle of the cycle and `1/k_j` at its ends;
+   `k_j = 1` is no warp. `warp="power"` uses a learned exponent instead, `w_j = u_j^d_j`.
 3. **Hidden layer 2 (phases).** `g_i = 2 pi * sum_j n_{i,j} * w_j`, with fixed whole numbers
    `n_{i,j}`. Whole numbers keep every cycle boundary seamless. A cross term uses more than
    one clock in the same phase.
 4. **Head.** The coefficients `c_0, c_{1,i}, c_{2,i}` are solved by least squares at every
-   training step.
+   training step. With the tan warp each cosine enters less its mean over the cycle (`r_i` in the
+   figure), so every cycle averages to zero.
+
+By default the level is taken out of the data before the cycles are fitted, estimated once more after, and
+added back in the output ([The smoother](#the-smoother-level-or-trend)).
 
 With every `k_j = 1` (or `d_j = 1`) this is exactly multiple-seasonal harmonic regression.
 
 In the code the head coefficients are `c0`, `a` and `e`, and the multipliers `n_{i,j}` are
 `N`. All settings and the diagnostics
-are described in [`docs/details.md`](docs/details.md); an editable figure is in
-`docs/twist_hourly_explainer.svg`.
+are described in [`docs/details.md`](docs/details.md); the figure is drawn by
+`docs/twist_hourly_explainer.py`, which writes `docs/twist_hourly_explainer.svg`.
 
 ## Choosing the cycles and harmonics
 

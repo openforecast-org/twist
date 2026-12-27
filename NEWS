@@ -1,3 +1,11 @@
+twist v0.37.1 (Release date: unreleased)
+=======
+
+Changes:
+* Documentation and experiment figures only; the package is unchanged.
+* The figure of `TwistTS` on hourly data in `README.md` (`docs/twist_hourly_explainer.svg` and `.png`) shows the current defaults: the tan warp with learned shapes k (it showed the power warp), the centred cosines in the head, and the level (SES with drift) taken out first and added back in the output. It is now drawn by the new script `docs/twist_hourly_explainer.py`, with the curves computed from the formulas; the shapes and the output are an illustration, not a fit.
+* New script `experiments/electricity/figures.py`: draws four figures of the electricity study from results on record (the warps, the mean ranks on the twelve series and on the ten zones, and the computing time). It reads no data files.
+
 twist v0.37.0 (Release date: unreleased)
 =======
 
