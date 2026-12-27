@@ -6,7 +6,8 @@
     .venv/bin/python experiments/electricity/figures.py RN41_results.csv RN38_results.csv OUT_DIR
 
 RN41: the run on the twelve series; RN38: the run on the ten zones (results.csv of each).
-Writes warps.png, ranks_twelve_series.png, ranks_ten_zones.png and computing_time.png.
+Writes warps.png, ranks_twelve_series.png, ranks_ten_zones.png, computing_time.png (ten zones) and
+computing_time_twelve_series.png.
 """
 import json
 import sys
@@ -102,7 +103,7 @@ def ranks(d, out, name, heading, accents):
     plt.close(fig)
 
 
-def time(d, out):
+def time(d, out, name, where):
     t = d[d.variable == "CPU seconds per fit, mean"]
     fig, axes = plt.subplots(1, 2, figsize=(9.6, 4.3), sharex=True)
     for ax, freq in zip(axes, ("hourly", "daily")):
@@ -120,12 +121,13 @@ def time(d, out):
         ax.set_title(f"{freq.capitalize()} data")
         ax.set_xlabel("CPU seconds per series (log scale)")
         clean(ax)
-    fig.suptitle("Mean computing time per series, run on the ten zones (28 workers on 16 cores, so times include contention)\n"
-                 "TwistGlobal: the time of its one fit of the ten zones, divided by ten. "
+    fig.suptitle(f"Mean computing time per series, run on the {where} (28 workers on 16 cores, so times include contention)\n"
+                 + ("TwistGlobal: the time of its one fit of the ten zones, divided by ten. "
+                    if where == "ten zones" else "") +
                  "Dot: geometric mean of the two horizon sets; line: their range",
                  x=0.01, ha="left", fontsize=10, color=INK)
     fig.tight_layout()
-    fig.savefig(out / "computing_time.png", dpi=170)
+    fig.savefig(out / name, dpi=170)
     plt.close(fig)
 
 
@@ -136,4 +138,5 @@ if __name__ == "__main__":
     ranks(twelve, out, "ranks_twelve_series.png", "Mean ranks of nine methods on the twelve series", {"twistts": BLUE})
     ranks(ten, out, "ranks_ten_zones.png", "Mean ranks of ten methods on the ten zones",
           {"twistts": BLUE, "twistglobal": ORANGE})
-    time(ten, out)
+    time(ten, out, "computing_time.png", "ten zones")
+    time(twelve, out, "computing_time_twelve_series.png", "twelve series")

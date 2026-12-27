@@ -3,6 +3,7 @@ twist v0.37.2 (Release date: unreleased)
 
 Changes:
 * Results only; the package is unchanged. The computational time table of the electricity experiment (`experiments/electricity/results/computational_time.md` and `.csv`) and the time figure of `experiments/electricity/figures.py` now give the time per series: the time of one TwistGlobal fit of the ten zones is divided by ten. The `.csv` keeps the time per fit as well.
+* `experiments/electricity/figures.py` also draws the time figure of the twelve series (`computing_time_twelve_series.png`).
 
 twist v0.37.1 (Release date: unreleased)
 =======
