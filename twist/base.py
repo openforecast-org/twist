@@ -4,13 +4,15 @@
 """Training shared by both TWIST models: standardised y, two-stage Adam, L-BFGS polish,
 restarts and diagnostics."""
 
-import copy
 import math
 
 import numpy as np
 import torch
 
 from .layers import DTYPE, FloorCounter, design, ridge_head
+
+
+FIRST_STEP = {"adam": 0.01, "rprop": 1e-4}      # default lr
 
 
 class _TwistBase:
@@ -22,9 +24,13 @@ class _TwistBase:
         _restart_summary(net) -> dict
     """
 
-    def __init__(self, ridge=1e-6, lr=0.01, n_steps=2000, stage1_fraction=0.25, clip=10.0,
+    def __init__(self, ridge=1e-6, lr=None, n_steps=2000, stage1_fraction=0.25, clip=10.0,
                  n_restarts=20, lambda_exponent=0.0, alias_penalty=0.0, fix_exponents=False,
-                 lbfgs=True, lbfgs_iter=200, seed=0, verbose=False):
+                 lbfgs=True, lbfgs_iter=200, seed=0, verbose=False,
+                 screen_steps=None, n_finish=2, optimizer="adam"):
+        if optimizer not in FIRST_STEP:
+            raise ValueError("optimizer must be 'adam' or 'rprop'")
+        self.optimizer = optimizer
         self.ridge = ridge
         self.lr = lr
         self.n_steps = n_steps
@@ -38,6 +44,8 @@ class _TwistBase:
         self.lbfgs_iter = lbfgs_iter
         self.seed = seed
         self.verbose = verbose
+        self.screen_steps = screen_steps
+        self.n_finish = n_finish
         self.counter = FloorCounter()
 
     def _fixed_exponent_params(self, net):
@@ -52,10 +60,14 @@ class _TwistBase:
     def _extra_penalty(self, net):
         return torch.zeros((), dtype=DTYPE)
 
+    def _cos_means(self, net):
+        """The means subtracted from the cosines of the head's design; None: none."""
+        return None
+
     def _objective(self, net, prep):
         """Objective on standardised y: MSE + penalties. Returns (objective, mse, coef)."""
-        g = net(prep)
-        c, fitted = ridge_head(g, prep["y"], self.ridge)
+        c, fitted = ridge_head(net(prep), prep["y"], self.ridge, prep.get("pairs"), prep.get("linear"),
+                               self._cos_means(net))
         mse = torch.mean((prep["y"] - fitted) ** 2)
         obj = mse + self._extra_penalty(net)
         if self.lambda_exponent > 0:
@@ -67,47 +79,99 @@ class _TwistBase:
         return obj, mse, c
 
     # ------------------------------------------------------------ one restart
+    @staticmethod
+    @torch.no_grad()
+    def _save(net, into=None):
+        """Copy of the parameters, written over the copy `into` if given. The buffers of a
+        network never change in training."""
+        if into is None:
+            return [p.detach().clone() for p in net.parameters()]
+        for kept, p in zip(into, net.parameters()):
+            kept.copy_(p)
+        return into
+
+    @staticmethod
+    @torch.no_grad()
+    def _restore(net, saved):
+        for p, kept in zip(net.parameters(), saved):
+            p.copy_(kept)
+
     def _train_one(self, net, prep):
+        """A complete run: all Adam steps, then the L-BFGS polish."""
+        st = self._start_training(net)
+        self._advance(st, prep, self.n_steps)
+        return self._finish(st, prep)
+
+    def _start_training(self, net):
+        """Optimiser and bookkeeping of one restart, to be advanced in pieces."""
         exp_params = net.exponent_params()
         for p in self._fixed_exponent_params(net):
             p.requires_grad_(False)
-        stage1_frozen = {id(p) for p in exp_params + net.shift_params()}
+        frozen = {id(p) for p in exp_params + net.shift_params()}
         params = [p for p in net.parameters() if p.requires_grad]
         n1 = int(round(self.stage1_fraction * self.n_steps))
-        opt = torch.optim.Adam(params, lr=self.lr)
-        path_mse, path_obj = [], []
-        best = (math.inf, None)
-        nonfinite = False
-        for step in range(self.n_steps):
+        if all(id(p) in frozen for p in params):
+            n1 = 0      # stage 1 would freeze everything (e.g. TwistTS): skip it, so
+            #             all n_steps are active
+        return dict(net=net, params=params, stage1_frozen=frozen, stage1_steps=n1,
+                    opt=self._optimiser(params), step=0, best=(math.inf, None),
+                    path_mse=[], path_obj=[], nonfinite=False)
+
+    def _optimiser(self, params):
+        lr = FIRST_STEP[self.optimizer] if self.lr is None else self.lr
+        if self.optimizer == "adam":
+            return torch.optim.Adam(params, lr=lr)
+        # the loss uses all the data, so the sign of a gradient is not noisy and can set the step
+        return torch.optim.Rprop(params, lr=lr, etas=(0.5, 1.2), step_sizes=(1e-9, 1.0))
+
+    def _project(self, net, prep):
+        """Back to the allowed values after a step. Rprop's steps grow while a sign lasts, so a
+        parameter that hardly matters would run away without limits."""
+        net.project_()
+        if self.optimizer == "rprop":
+            net.limit_(len(prep["y"]))
+
+    def _advance(self, st, prep, until):
+        """Adam steps until step `until` (or a non-finite objective or gradient)."""
+        net, params, opt = st["net"], st["params"], st["opt"]
+        while st["step"] < until and not st["nonfinite"]:
             opt.zero_grad()
             obj, mse, _ = self._objective(net, prep)
             if not torch.isfinite(obj):
-                nonfinite = True
+                st["nonfinite"] = True
                 break
-            path_mse.append(mse.item())
-            path_obj.append(obj.item())
-            if obj.item() < best[0]:   # keep the best iterate, not the last one
-                best = (obj.item(), copy.deepcopy(net.state_dict()))
+            st["path_mse"].append(mse.item())
+            st["path_obj"].append(obj.item())
+            if obj.item() < st["best"][0]:   # keep the best iterate, not the last one
+                st["best"] = (obj.item(), self._save(net, st["best"][1]))
             obj.backward()
-            if step < n1:              # stage 1: exponents and shifts held fixed
+            if st["step"] < st["stage1_steps"]:   # stage 1: exponents and shifts held fixed
                 for p in params:
-                    if id(p) in stage1_frozen:
+                    if id(p) in st["stage1_frozen"]:
                         p.grad = None
             live = [p for p in params if p.grad is not None]
             if not all(torch.isfinite(p.grad).all() for p in live):
-                nonfinite = True
+                st["nonfinite"] = True
                 break
             torch.nn.utils.clip_grad_norm_(live, self.clip)
             opt.step()
-            net.project_()
-        if best[1] is not None:
-            net.load_state_dict(best[1])
-        lbfgs_gain = self._polish(net, prep, params) if self.lbfgs and params else 0.0
+            self._project(net, prep)
+            st["step"] += 1
+
+    def _finish(self, st, prep, polish=True):
+        """Best iterate, L-BFGS polish (if polish) and the final objective."""
+        net, params = st["net"], st["params"]
+        if st["best"][1] is not None:
+            self._restore(net, st["best"][1])
+        before_polish = self._restart_summary(net)       # state after Adam, for diagnostics
+        lbfgs_gain = self._polish(net, prep, params) if polish and self.lbfgs and params else 0.0
         with torch.set_grad_enabled(self.alias_penalty > 0):   # the alias term needs dg/dt
             obj, mse, c = self._objective(net, prep)
         return dict(net=net, coef_std=c.detach(), objective=obj.item(), mse_std=mse.item(),
-                    loss_path=np.array(path_mse), objective_path=np.array(path_obj),
-                    nonfinite=nonfinite, lbfgs_gain=lbfgs_gain, stage1_steps=n1)
+                    loss_path=np.array(st["path_mse"]), objective_path=np.array(st["path_obj"]),
+                    nonfinite=st["nonfinite"], lbfgs_gain=lbfgs_gain,
+                    stage1_steps=st["stage1_steps"], before_polish=before_polish,
+                    finished=polish)
 
     def _polish(self, net, prep, params):
         """L-BFGS on the same objective; kept only if the objective improved."""
@@ -115,7 +179,7 @@ class _TwistBase:
             return self._objective(net, prep)[0]
         with torch.set_grad_enabled(self.alias_penalty > 0):
             before = value().item()
-        saved = copy.deepcopy(net.state_dict())
+        saved = self._save(net)
         opt = torch.optim.LBFGS(params, lr=1.0, max_iter=self.lbfgs_iter, history_size=20,
                                 line_search_fn="strong_wolfe", tolerance_grad=1e-12,
                                 tolerance_change=1e-15)
@@ -127,14 +191,19 @@ class _TwistBase:
             return obj
         try:
             opt.step(closure)
-            net.project_()
+            self._project(net, prep)
             after = value().item()
         except RuntimeError:          # e.g. a singular solve on a wild line-search step
             after = math.nan
         if np.isfinite(after) and after < before:
             return before - after
-        net.load_state_dict(saved)
+        self._restore(net, saved)
         return 0.0
+
+    def _fit_to(self, prep, y):
+        prep["y"] = self._standardise(y)
+        self._prep_train = prep
+        return self._fit_prepared(prep)
 
     # ------------------------------------------------------------ restarts
     def _standardise(self, y):
@@ -145,19 +214,33 @@ class _TwistBase:
 
     def _fit_prepared(self, prep):
         self.counter.reset()
-        runs = []
+        screen = (self.screen_steps is not None and 0 < self.screen_steps < self.n_steps
+                  and 0 < self.n_finish < self.n_restarts)
+        runs, states = [], []
         for r in range(self.n_restarts):
             torch.manual_seed(self.seed + r)
             rng = np.random.default_rng(self.seed + r)
             net = self._build(rng, prep, restart=r)
-            run = self._train_one(net, prep)
+            if screen:                 # a short run of every restart, then finish the best
+                st = self._start_training(net)
+                self._advance(st, prep, self.screen_steps)
+                states.append(st)
+            else:
+                runs.append(self._train_one(net, prep))
+        if screen:
+            order = np.argsort([st["best"][0] for st in states], kind="stable")
+            keep = set(order[:self.n_finish].tolist())
+            for r, st in enumerate(states):
+                if r in keep:
+                    self._advance(st, prep, self.n_steps)
+                runs.append(self._finish(st, prep, polish=r in keep))
+        for r, run in enumerate(runs):
             run["restart"] = r
             run["mse"] = run["mse_std"] * self.y_sd_ ** 2
-            run["summary"] = self._restart_summary(net)
-            runs.append(run)
+            run["summary"] = self._restart_summary(run["net"])
             if self.verbose:
                 print(f"restart {r}: mse={run['mse']:.6g} objective={run['objective']:.6g} "
-                      f"lbfgs gain={run['lbfgs_gain']:.3g}")
+                      f"lbfgs gain={run['lbfgs_gain']:.3g} finished={run['finished']}")
         training_floor_hits = self.counter.hits
         best = min(runs, key=lambda d: d["objective"] if np.isfinite(d["objective"]) else math.inf)
         self.net_ = best["net"]
@@ -183,7 +266,9 @@ class _TwistBase:
             "floor_hits_final": final_floor_hits,
             "restarts": [dict(restart=r["restart"], mse=r["mse"], objective=r["objective"],
                               nonfinite=r["nonfinite"], lbfgs_gain=r["lbfgs_gain"],
-                              loss_path=r["loss_path"], **r["summary"]) for r in runs],
+                              finished=r["finished"],
+                              loss_path=r["loss_path"], before_polish=r["before_polish"],
+                              **r["summary"]) for r in runs],
         }
         if steps is not None:
             per_unit = steps.detach().abs().max(0).values.numpy()
@@ -202,13 +287,23 @@ class _TwistBase:
 
     def _predict_prepared(self, prep):
         with torch.no_grad():
-            return (design(self.net_(prep)) @ self.coef_).numpy()
+            return (design(self.net_(prep), linear=prep.get("linear"), cos_means=self._cos_means(self.net_))
+                    @ self.coef_).numpy()
 
     def _refit_head_prepared(self, prep, y):
-        """Re-solve the head for the current hidden parameters on (inputs, y)."""
-        ys = torch.tensor(np.asarray(y, dtype=float).ravel(), dtype=DTYPE)
+        """Re-solve the head for the current hidden parameters on (inputs, y).
+
+        As in fit, the solve is on y standardised by its own mean and sd, then converted back.
+        The scaling cancels: it multiplies the squared error and the ridge term alike, and the
+        unpenalised intercept takes the mean. It only limits rounding error, and the new data's
+        own values do that best and exist after set_params too."""
+        y = np.asarray(y, dtype=float).ravel()
+        mean, sd = float(y.mean()), float(y.std()) or 1.0
         with torch.no_grad():
-            c, _ = ridge_head(self.net_(prep), ys, self.ridge)
+            c = ridge_head(self.net_(prep), torch.tensor((y - mean) / sd, dtype=DTYPE), self.ridge,
+                           linear=prep.get("linear"), cos_means=self._cos_means(self.net_))[0]
+            c = c * sd
+            c[0] += mean
         self.coef_ = c
         return self
 

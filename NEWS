@@ -1,3 +1,448 @@
+twist v0.37.2 (Release date: unreleased)
+=======
+
+Changes:
+* Results only; the package is unchanged. The computational time table of the electricity experiment (`experiments/electricity/results/computational_time.md` and `.csv`) and the time figure of `experiments/electricity/figures.py` now give the time per series: the time of one TwistGlobal fit of the ten zones is divided by ten. The `.csv` keeps the time per fit as well.
+* `experiments/electricity/figures.py` also draws the time figure of the twelve series (`computing_time_twelve_series.png`), and mean RMSSE against the time per series for each set (`accuracy_time_twelve_series.png`, `accuracy_time_ten_zones.png`).
+
+twist v0.37.1 (Release date: unreleased)
+=======
+
+Changes:
+* Documentation and experiment figures only; the package is unchanged.
+* The figure of `TwistTS` on hourly data in `README.md` (`docs/twist_hourly_explainer.svg` and `.png`) shows the current defaults: the tan warp with learned shapes k (it showed the power warp), the centred cosines in the head, and the level (SES with drift) taken out first and added back in the output. It is now drawn by the new script `docs/twist_hourly_explainer.py`, with the curves computed from the formulas; the shapes and the output are an illustration, not a fit.
+* New script `experiments/electricity/figures.py`: draws four figures of the electricity study from results on record (the warps, the mean ranks on the twelve series and on the ten zones, and the computing time). It reads no data files.
+
+twist v0.37.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistTS` and `TwistGlobal` centre the waves of the cycles under `warp="tan"` (the default): the head's columns are the sines and cosines less their mean over whole cycles, rho^n with rho = (k - 1) / (k + 1) for the cosine of harmonic n and 0 for the sine, whatever the shift; for a cross term the product of the means of its clocks. So `c0` is the mean level, and the cycles average to zero over whole cycles; before, `c0` (and `level_` with smoother="rw") also carried minus the mean of the cycles. The waves of the trend clock are not centred. `warp="power"` is unchanged, bit for bit. See `docs/details.md`.
+* No backward compatibility: `c0` of parameters saved under "tan" before 0.37.0 is on the old convention and is not converted, so forecasts from such parameters are off by the mean of the cycles. Fit again.
+* Cross terms: the product is the mean over independent phases. With periods where one divides the other (24 and 168) and multipliers of opposite signs it is not exactly the mean in time (difference up to 0.07 times the amplitude in the cases tried); `c0` carries the rest.
+* Fits are the same up to rounding. Against 0.36.2 on simulated series (4 seeds, 6 kinds of `TwistTS`, 5 of `TwistGlobal`, 2 fits with features), fitted values and forecasts moved by at most 1.2e-7 (5e-9 relative), except one fit of `TwistGlobal` with smoother="rw", which moved by 2.0e-3 (1.3e-4 relative). There training stops before it has converged, on a flat objective (1e-8 apart), so rounding moves the point where it stops: 0.36.2 itself moves by as much when its rows are given in another order, and at equal parameters the objective is the same and its gradient agrees to 1e-16.
+* `diagnostics_["kappa"]` of `TwistGlobal` is computed from the centred columns under "tan".
+* `test_recovers_a_smooth_trend_and_cycles` passes again, with no change to it. The tan case `ts3` of `tests/data/default_cases.npz` was regenerated: its c0 moved by 0.093, all else by rounding. New tests: the closed form against quadrature, and the columns of both models under both warps.
+* The tan arms of the recorded electricity study (`experiments/electricity`, code 5bf1c84) were run before this change.
+
+twist v0.36.2 (Release date: unreleased)
+=======
+
+Changes:
+* Results only; the package is unchanged. `experiments/electricity/results/computational_time.md` and `.csv` give the mean CPU seconds per fit of every method in the electricity experiment, by frequency and horizon set, taken from the deciding runs RN41 and RN38 of the study `twistts-design-eval`. The runs used 28 workers on 16 cores, so the times include contention.
+
+twist v0.36.1 (Release date: unreleased)
+=======
+
+Changes:
+* Tests only; the package is unchanged. `test_seasonal_recovers_warp`, `test_rprop_in_the_seasonal_model_and_optimizer_names`, `test_auto_finds_the_harmonics_and_a_cross_term` and `test_many_lagged_series_get_their_shifts` now name `warp="power"`, because their data are made with a power warp. They pass with no other change.
+* One test still fails under the default `warp="tan"`, pending a decision: `test_recovers_a_smooth_trend_and_cycles` (trend rmse 0.345, limit 0.05). The cause is how the level is split between c0 and the cycle, not the fit: the warped waves of the cycle have a mean of 0.357, and c0 carries minus that. With this mean added to the trend its rmse is 0.035; fitted values and forecasts do not depend on the split. The power warp has the same property: on 21 simulated series the trend was off by more than 0.05 in 4 fits with power and in 10 with tan.
+
+twist v0.36.0 (Release date: unreleased)
+=======
+
+Changes:
+* The default `warp` of `TwistTS` and `TwistGlobal` is now "tan" (it was "power"); `warp="power"` gives the earlier fits. `report()["exponents"]` is then the shape k, and `get_params()` has "k" instead of "d". Parameters saved without a `warp` are still read as those of the power warp. `Twist` is unchanged.
+* This default was changed AFTER seeing results. In the electricity study (`experiments/electricity`) tan was never worse on regret (maximum regret of `TwistTS` 1.041 against 1.065 for power, of `TwistGlobal` 1.026 against 1.043) and was significantly better for `TwistGlobal` in the weekly horizon sets (about 2.7% hourly); for `TwistTS` the test of power against tan was inconclusive. In simulation, training under tan never stopped at a kink (0 of 100 fits, against 48 of 100 for power). Against the change: by the rule fixed before the simulation study `verification/warp.py`, tan would not have become the default of `TwistTS`: its maximum regret over the 34 cells was higher (1.0313 against 1.0198), its mean regret lower (1.0029 against 1.0034).
+* Bug fix: with `warp="tan"`, `fix_exponents=True` and given harmonics held the warp at the starting value of the restarts, k = 1/2, instead of at the identity, k = 1. It is now harmonic regression, as with "power" (new test).
+* The scripts of `experiments/` and `verification/` with recorded results, and the tests against stored numbers of the power warp, name `warp="power"`.
+* Known failures of the test suite under the new default, with no change to their settings. Data made with the power warp: `test_seasonal_recovers_warp` (looks for d = 1.8, gets k = 0.747), `test_rprop_in_the_seasonal_model_and_optimizer_names` (mse 5.6e-3, where power fits exactly), `test_auto_finds_the_harmonics_and_a_cross_term` (9 terms, at most 7 allowed) and `test_many_lagged_series_get_their_shifts` (one lag 1.03 hours off, limit 1). `test_recovers_a_smooth_trend_and_cycles`: the trend part is off by a constant of -0.34 (rmse 0.345, limit 0.05; 0.033 without the constant), because the warped waves of the cycle do not average to zero; its holdout RMSE is 0.200, within the limit of 0.3.
+
+twist v0.35.1 (Release date: unreleased)
+=======
+
+Changes:
+* `docs/details.md` describes how training with `warp="power"` can stop at a kink of the warp, how often it was seen on simulated panels, and that it left accuracy unchanged there; no code changes.
+
+twist v0.35.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistGlobal` is faster on long series: the grid of the shifts, the training and GCV use one row per series and position of the cycles (equal t mod m for every period m), with its mean and count, instead of all observations. Ten hourly series of two years with periods 24 and 168 need 1,680 rows instead of 175,200. This applies with periods that are whole numbers and every smoother except "rw" and "twist"; other fits, and `TwistTS`, are bit for bit as before. The problem is the same: at equal parameters the objective, its gradient, the heads and GCV agree with those of all rows to 1e-10 or better (new test).
+* Fits of `TwistGlobal` with merged rows are not bit for bit those of 0.34.6. Two pinned references in `tests/data/default_cases.npz` were regenerated for this: `gl0` (theta_msoe, given harmonics) moved by at most 2.7e-10 and `gl2` (no smoother, harmonics="auto") by at most 8.6e-3, relative to the forecasts; the other seven are unchanged. The reason for `gl2` is that its training stops before it has converged, so rounding moves the point where it stops: 0.34.6 itself moves by up to 1.1e-2 on this panel when its rows are given in another order. A synthetic panel with harmonics="auto" moved by 3.3e-4, and by as much under reordering in 0.34.6; the electricity data by 1.8e-12.
+
+twist v0.34.6 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `experiments/electricity`: the tasks of `dhr` (auto.arima) start only when the tasks of all other methods of the run have finished.
+* Experiment `experiments/electricity`: `run_experiment.py` can be paused. The file `PAUSE` in the cache directory, SIGTERM or SIGINT stop new fits, let those in flight finish and end the script with exit code 75, without evaluation or results; a further signal kills the fits in flight. The same command resumes, removing the `PAUSE` file. Progress is printed every five minutes, per method. Only one run at a time can use a cache.
+* Bug fixes, experiment `experiments/electricity`: a killed worker made the script wait forever, and an R process killed from outside left its forecasts missing in the evaluation; such a task is now tried again, and if it is killed twice the script exits with code 1 without evaluating. A forecast file that is not a complete record is computed again (it stopped the evaluation). Worker and R processes no longer outlive the script. The forecasts, the evaluation and the package are unchanged.
+
+twist v0.34.5 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `experiments/electricity`: the RMSSE summaries, the Friedman-Nemenyi ranking and, in `power_tan.py`, the difference and equivalence tests with their estimates are also computed per frequency (hourly, daily: both horizon sets pooled) and per horizon set (weekly, monthly: both frequencies pooled), with Holm adjustment over these four margins. The new results are named "pooled over two sets: ..." and have the condition `margin`. They are descriptive: the pooled pairs and blocks are more dependent than those of one set. All earlier results, the numbers of sets included, and the package are unchanged.
+
+twist v0.34.4 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `experiments/electricity`: the default pairing unit of the Wilcoxon signed-rank test in `power_tan.py` is one pair per series and origin (`PAIR_UNIT = "cell"`); it was one pair per origin. Pairs of the same origin are dependent (the series share the weather), so the p-values are likely too small; the unit was chosen knowing this.
+* Experiment `experiments/electricity`: `power_tan.py` also tests the equivalence of the two methods within 1% of RMSSE (`EQUIVALENCE_MARGIN`): two one-sided Wilcoxon signed-rank tests per frequency and horizon set, on the pairs of the difference test. The larger p-value is compared with 0.01 without adjustment, since the claim requires all four sets. The Hodges-Lehmann estimate of the RMSSE ratio is reported next to it. The difference test and the package are unchanged.
+
+twist v0.34.3 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `experiments/electricity`: mean, median and quartiles of the RMSSE over series and origins for every method run, the warp="tan" methods included, per frequency and horizon set and pooled over the four sets, with the number of NA. `--question Q2` gives them on the 12 series, `--question Q3` on the ten GEFCom2017-D zones (condition `zone` = "all ten").
+* Experiment `experiments/electricity`: `--question Q3` also ranks the methods on the ten zones (Friedman test with Nemenyi comparisons, the rules of Q2) when three or more methods without warp="tan" are named in `--methods`. The ranking of nine methods on 12 series is unchanged. The comparison of `twistts` with `twistts_tan` in a run of Q3 has the condition `zone` = "all ten".
+* Bug fix, experiment `experiments/electricity`: `--question Q2` without `--series` stopped with a KeyError. The package is unchanged.
+
+twist v0.34.2 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `experiments/electricity`: a fit without a forecast is recorded as NA; it was replaced by the seasonal naive forecast. Means skip NA (the seed mean is over the seeds that ran) and the number of NA is reported per method, frequency and horizon set. The Friedman test uses the blocks where every ranked method has a forecast and reports the number dropped.
+* Experiment `experiments/electricity`: the Wilcoxon signed-rank test (two-sided, Holm adjustment over the four sets) replaces the Diebold-Mariano test in `power_tan.py`, with the Hodges-Lehmann estimate of the difference and the share of pairs where the first method is better. Pairs are origins, or series and origins with `PAIR_UNIT = "cell"`. New comparison of `twistglobal` with `twistts` ("global against local"). The package is unchanged.
+
+twist v0.34.1 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `experiments/electricity`: new method `twistglobal_tan` (TwistGlobal with warp="tan"), run only when named in `--methods`. The methods with warp="tan" are left out of the Friedman test and compared with their warp="power" version in a separate analysis (`power_tan.py`): regret over series, frequencies and horizon sets, and a Diebold-Mariano test per frequency and horizon set (Newey-West variance over the origins with overlapping forecast windows, Harvey-Leybourne-Newbold factor, Holm adjustment). The other results and the package are unchanged.
+
+twist v0.34.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistGlobal(smoother="twist")` accepts series that end at different times (it raised NotImplementedError). The trend clock stays on the panel's calendar, with the same pooling and per-series band, and is frozen for every series at its own last observed time: beyond it the trend waves are constant and the line continues with the slope of `trend_slope`. `level_[i]["end"]` is the series' own end. The shared parameters are still fitted to all the data of the panel. Fits and forecasts of panels whose series end together are unchanged. See `docs/details.md`, "Global model".
+
+twist v0.33.2 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `experiments/electricity`: new method `twistts_tan` (TwistTS with warp="tan"), run only when named in `--methods`; the default methods are unchanged. The package is unchanged.
+
+twist v0.33.1 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `verification/warp.py`: warp="tan" against warp="power" on 34 simulated designs by regret, with the time of the fits and their stability to rounding. The package is unchanged.
+
+twist v0.33.0 (Release date: unreleased)
+=======
+
+Changes (faster fits again; the same model and criteria):
+* The search of harmonics="auto" trains the warps with exact derivatives: variable projection (Golub & Pereyra 1973, SIAM J. Numer. Anal. 10(2)) with the ridge of the head, in place of forward differences (`Path.train`). Not with smoother="rw", which keeps the differences. Tested against central differences for both warps, with and without the trend clock.
+* Smoothers `"theta"` and `"ses"`: on evenly spaced times the start, the drift and the seasonal part at the chosen alpha come from the kept basis and the transfer function of the filter (`_ses_line`), not from a last least squares problem with all columns. Tested against that problem.
+* Forecasts are not those of 0.32.0 digit for digit (the optimiser ends at slightly different points and the search amplifies it). Over 40 simulated daily series the holdout RMSE is 0.994 of that of 0.32.0 (standard error 0.004), the in-sample MSE 1.0005: `verification/results/ses_rounding.md`.
+* The search sorts the rows by time first, so the order of the rows cannot change the chosen terms (it could, by rounding).
+* Exact against difference derivatives from the same starts and terms (24 simulated series, 2,579 and 2,521 starts): with the power warp the objective reached is lower by over 0.1% in 10.0% of starts and higher in 10.4%, with the tan warp in 0.8% and 0.5%. On 48 simulated series with "auto" the RMSE against the true signal is 1.015 (standard error 0.025, no level), 1.030 (0.020, "theta") and 1.000 (0.009, no level, tan warp) of that of 0.32.0.
+* `tests/data/default_cases.npz` replaces `default_cases_0.28.0.npz`: the four cases with harmonics="auto" are those of this version; the five with given harmonics are unchanged since 0.28.0, bit for bit.
+
+twist v0.32.0 (Release date: unreleased)
+=======
+
+Changes (about three times faster fits of long series with smoother="theta" or "ses"; the same model and criterion):
+* The profile of alpha in the first pass of `"theta"` and `"ses"` (`twist/level.py`, `_first_pass`, `_ses_mse`): on evenly spaced times the filtered sines and cosines span, with the start-up term, the same space for every alpha, so one orthonormal basis is computed per sample and kept, and each alpha costs one filter of y instead of a least squares problem with all columns. The one-step MSE equals that of the full regression to rounding (tested). With gaps the full regression is solved as before.
+* The search of harmonics="auto" computes the clocks, and the waves of terms of one clock, once per distinct position in the cycle (`Path._waves_by_place`), bit-identical in the 12 daily series compared.
+* Forecasts are not those of 0.31.0 digit for digit: the search amplifies rounding. In 12 simulated daily series the terms were the same in 6 and forecasts moved by up to 0.18 (noise sd 1); 0.31.0 itself, with y changed by 1e-10, kept the terms in 8 and moved by up to 0.24. The RMSE over the holdout did not change systematically (geometric mean ratio 0.999). See `verification/results/ses_speed.md` and `ses_rounding.md`.
+
+twist v0.31.0 (Release date: unreleased)
+=======
+
+Changes (the default smoother changes its results):
+* `smoother="theta"`, the default of `TwistTS` and `TwistGlobal`, is now the theta method in single-source-of-error form (Hyndman & Billah 2003, IJF 19(2)): SES with drift, ETS(A,N,N) with the drift column and harmonic columns as regressors (Hyndman et al. 2008; before the warps are learned harmonics 1 ... min(floor(m_1 / 2), m_j / 2) of every period m_j, m_1 the shortest period (the fixed effects of the REML of "theta_msoe"; AC1's choice), so that the level does not absorb cycles the network has not yet learned; after training the model's own waves); for a given alpha the one-step errors are linear in the start, drift and coefficients (one linear filter of y and the columns, then least squares, the GLS given alpha), alpha by Brent on the one-step MSE; forecasts with half the drift. `level_["alpha"]`, `level_["drift"]`, `level_["slope"]` (half the drift). The default's forecasts change; the rationale of the default (design choice DC6 of the study twistts-design-eval) moves from the multiple-source-of-error local level model to the SSOE form. Decided by the supervisor (2026-12-22).
+* New `smoother="ses"`: the same without the drift (flat forecasts from the last SES level).
+* New `smoother="theta_msoe"`: the `"theta"` of 0.30.x and before (Whittaker local level with drift, lambda by REML, half the GLS drift), bit-identical to it where the cap of the REML harmonics below does not change (tests/data/default_cases_0.28.0.npz, now computed with "theta_msoe" where the cases had "theta").
+* The fixed effects of the REML of the Whittaker smoothers (`"theta_msoe"`, `"whittaker"`, `"drift"`, `"local"`) and the first-pass columns of `"ses"` and `"theta"` are harmonics 1 ... min(floor(m_1 / 2), m_j / 2) of every period m_j, m_1 the shortest period in usual steps, in place of min(12, m_j / 2) (a general fix decided by the supervisor, AC2, 2026-12-22). Results are unchanged where the cap does not bind differently, as with hourly data whose shortest period is 24 (all of tests/data/default_cases_0.28.0.npz, which were not regenerated); they change where m_1 / 2 < 12 with longer periods (daily data with a week: 3 harmonics of every period) or m_1 > 25 steps. `twist.level.SEASONAL_HARMONICS` is removed. `test_reml_with_harmonics_is_that_of_harville` counts the columns of the new rule (periods 24 and 7: 12 columns, was 29).
+* `"ses"` and `"theta"`: at a missing time (a gap, or a missing y dropped by `fit`) there is no error and the level net of the drift does not move, so SES runs over the observed times with the drift column the time itself; repeated times raise a ValueError. `span` is not used with them.
+* Features (`fit(t, y, X)`): with `"ses"` and `"theta"` the smoother is the SES level with alpha held at that of the fit of the cycles (the estimator of Robinson and Speckman is then the ETS regression at that alpha).
+* Why the first pass of `"ses"` and `"theta"` uses the REML set (AC1's design choice): with the model's own unwarped columns the level took in the cycles the network had not yet learned, lagged by the causal filter (in `tests/test_global.py::test_many_lagged_series_get_their_shifts` lags found to 1.71 h, limit 1.0; `test_auto_finds_the_harmonics_and_a_cross_term` 8 terms, limit 7); with the REML set 0.87 h and 5 terms. After training, the model's own waves are the regressors.
+* Experiments: `verification/level_trends.py confirm-ses` and `verification/level_lambda.py confirm-ses` (arms "theta", "theta_msoe", "ses"); in their other modes the arm "whittaker+theta" / "theta" is fitted with `smoother="theta_msoe"`, as run before. `verification/ses_speed.py` (CPU time of the three).
+* New tests `tests/test_level_ses.py` (against the recursion over time with all parameters by a general optimiser, the linear map, half the drift, forecasts, TwistGlobal).
+
+twist v0.30.1 (Release date: unreleased)
+=======
+
+Changes:
+* New experiments, simulated data only, the frozen trend clock of 0.30.0 with `trend_slope` "full" and "half" against the default "theta" (claimset study twistts-design-eval): `verification/level_trends.py confirm-frozen WORKERS --master-seed S` (the 18 cells; at n = 48, where "auto" raises, one harmonic per seasonal clock and the trend clock min(1, K_max of the series)) and `verification/level_lambda.py confirm-frozen WORKERS --master-seed S` (the four cells, harmonics ["auto", "auto", 3] and the trend entry "auto"). Regret of each arm relative to the best of the three in each cell. `LEVEL_TRENDS_REPS` (fewer series per cell) only to rehearse the timing. `confirm-twist` unchanged. No change to the package.
+
+twist v0.30.0 (Release date: unreleased)
+=======
+
+Changes (smoother="twist" only; it replaces the behaviour of 0.29.x, there is no flag for the old one):
+* Frozen trend clock (`TwistTS`, `TwistGlobal`): the trend clock stops at the last training time (at every rolling origin of the search, that origin's last training time). Forecasts are the trend waves at their last value plus `a + b t` continued. The diagnosis of 0.29.2 found that continuing the waves is polynomial extrapolation (forecast sd from the noise alone at n = 48: 0.48 noise sds for a line, 2.7 with one trend harmonic, 47 with two). `level_` holds `end`.
+* The trend clock is no longer warped: d = 1, not trained (it was free and in effect unregularised, 0.01 to 4.7, with cancelling coefficients of size 120). `level_["d"]` is 1. A trained warp may be revisited later.
+* New argument `trend_slope` ("full", the default, or "half") of `TwistTS` and `TwistGlobal`: the slope b in the forecasts times 1 or 1/2 (theta-style, Hyndman & Billah 2003, IJF 19(2)); the fit is unchanged, the search's origins forecast with it too.
+* `TwistGlobal(smoother="twist")`: the trend clock is on the panel's calendar (start at the panel's first time, M = 2 x the panel's span, frozen at the panel's end). Every series must end at the panel's end (NotImplementedError otherwise). a_i, b_i per series, unpenalised. New `trend_pooling` (True, default): trend coefficients `beta_ + trend_delta_` (`trend_coef_`), beta shared in the units of the standardised series, the deviations under a lambda of their own, `lambda_trend_`, chosen by GCV coordinatewise with the seasonal `lambda_` (partial pooling, Gelman & Hill 2007, ch. 12); `b_` and `delta_` keep the seasonal terms only. `trend_pooling=False`: per-series trend coefficients (ridge * n_i). The trend harmonics are limited by the panel's K_max (no longer by the shortest series); a series estimates its own trend coefficient for harmonic k only within the band of its own span, 1 <= k M_i / M <= K_max_i, and follows beta outside it. In the pooled search a trend harmonic is added only to the series that resolve it.
+* Simulations (`verification/trend_pooling.py`, `verification/results/trend_pooling.md`, 10 panels each): with a common trend, pooling lowered the short series' forecast RMSE in 7 of 10 panels but raised its mean (0.443 against 0.417; two panels where beta is set by the short series alone); with unrelated trends it did not hurt the long series (0.364 against 0.362). The test that pooling helps the short series is marked xfail for that reason.
+* All other smoothers and defaults are bit-identical (tests/data/default_cases_0.28.0.npz).
+* Internal: `twist.search.linear_time`, `slope_factor`; `twist.panel.head_spec` (per-column lambdas and coefficients fixed at 0 for `solve_heads`, `heads_given_b`, `head_edf`); `GlobalSeasonalNet` has no `trend_delta`; `SeasonalNet(trend=(M, start, end))` has no exponent for the trend clock.
+
+twist v0.29.3 (Release date: unreleased)
+=======
+
+Changes:
+* `verification/global_sim.py confirm-twist`: where `harmonics="auto"` raises (n = 48, two cycles of 24), one harmonic per clock, the rule of `level_trends.py confirm-twist` (PL5): `harmonics=1` for "theta", `harmonics=[1, 1]` (the cycle and the trend clock) for "twist"; "auto" elsewhere (n = 240). RN17 failed at the first n = 48 replication without it. No change to the package.
+
+twist v0.29.2 (Release date: unreleased)
+=======
+
+Bug fixes:
+* `harmonics="auto"` with three or fewer cycles in the sample: with `smoother="twist"` the error message suggested `harmonics=[3]`, which leaves the trend clock "auto" and raises again; it now suggests `harmonics=[3, K]` with K from 0 to K_max of the sample (or the trend entry given), and keeps the harmonics of clocks that are not searched. No result changes.
+
+Changes:
+* New diagnosis, simulated data only: `verification/trend_clock_diagnosis.py` and `verification/results/trend_clock_diagnosis.md`, why `smoother="twist"` loses to "theta" in RN15. Not a bug: the trend harmonics are extrapolated from half a cycle of the trend clock with d free and a negligible ridge (forecast sd of the mean from noise alone at n = 48: 0.48 noise sds for a + b t, 2.7 with one trend harmonic, 47 with two); without trend harmonics the maximum regret at n = 48 falls from 7.61 to 1.28. No change to the model.
+
+twist v0.29.1 (Release date: unreleased)
+=======
+
+Changes:
+* New experiments, simulated data only, `smoother="twist"` against the default "theta" (claimset study twistts-design-eval): `verification/level_trends.py confirm-twist WORKERS --master-seed S` (the 18 cells; with three or fewer cycles in the sample, n = 48, one harmonic per clock, the fallback of 0.27 that RN1 and RN14 used, also for the other smoothers since 0.28.0 raises there; the trend clock then gets one harmonic too), `verification/level_lambda.py confirm-twist WORKERS --master-seed S` (the four cells, 168-hour forecasts, RMSSE and the RMSE of the fitted level) and `verification/global_sim.py confirm-twist WORKERS --master-seed S` (`TwistGlobal`, the 36 cells and the 6 log cells of scenario 6). `verification/level_methods.level_estimate`: the fitted level defined alike for every smoother (the forecast less the cycles plus their mean). No change to the package.
+
+twist v0.29.0 (Release date: unreleased)
+=======
+
+Changes:
+* New `smoother="twist"` for `TwistTS` and `TwistGlobal`: no smoother; the level is `a + b t` (unpenalised columns of the head) plus a trend clock, a TWIST clock of period M = 2 n (n the length of the sample in time units; of each training sample in the search) anchored at the first time, not wrapped, warped by `u ** d` with d trained (the power warp also with `warp="tan"`: the trend clock never crosses a cycle boundary, and the tan warp is symmetric about the end of the sample). Its harmonics 1..K enter the same head. With `harmonics="auto"` (or "auto" in a list) they are candidates in the growth search; the list form takes one more entry for the trend clock (a number, 0 for none, or "auto"; "auto" when left out). K is at most K_max = floor(2 n / max(periods) - 2), the Rayleigh resolution (Priestley 1981, section 6.1); a larger number is a ValueError, K_max = 0 leaves `a + b t`. Forecasts continue the line and the trend clock. Not with features `X` (ValueError). `level_` holds start, M, K_max and d; `get_params()` has "b". `twist.search.trend_clock` computes (start, M, K_max).
+* `TwistGlobal(smoother="twist")`: per series a_i, b_i, its own trend clock (M_i = 2 n_i, start_i, warp d_i per series) and trend coefficients (`own_`, `slope_`), in the per-series blocks of the closed-form head; the shared head acts on the seasonal terms only. K is shared in number and at most min_i K_max_i. The scale is the sd of y less its least-squares line. Design and reasons in docs/details.md ("Global model").
+* All other smoothers and defaults are bit-identical to 0.28.0: `tests/test_twist_trend.py` compares six `TwistTS` and three `TwistGlobal` fits on simulated data with `tests/data/default_cases_0.28.0.npz`, made by 0.28.0 (np.array_equal).
+* Internal: `twist.layers.design` and `ridge_head` take an optional unpenalised `linear` column; `solve_heads`, `heads_given_b` and `head_edf` of `twist.panel` take the number r of per-series columns.
+
+twist v0.28.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistTS` and `TwistGlobal`: `harmonics` also takes one entry per clock mixing numbers (or lists of numbers) and "auto", e.g. `["auto", "auto", 3]` for periods (24, 168, 8766). The "auto" clocks are searched as with `harmonics="auto"`; the given harmonics (and the given cross terms) are in every fit of the search, at every origin, and in the final fit. The rolling origins come from the longest searched cycle. Cross terms are searched among the searched clocks only (none with a clock whose harmonics are given). In the REML of the Whittaker level the given harmonics, up to the 12th, are fixed effects as before (all harmonics 1 ... min(12, m / 2) of every period are).
+* API change: when a searched period repeats three times or fewer in the sample (3 cycles plus 3 steps are needed for the rolling origins), `fit` raises a ValueError naming the periods, how many times they repeat, and the list form that fixes it, instead of falling back to one harmonic per clock with a warning (`diagnostics_["search"]["mse"]` None). With two years of hourly data and an annual cycle, `harmonics="auto"` now raises: give the annual harmonics. `TwistGlobal` raises when no series has enough cycles (series with too few still take no part). With all entries "auto" or all numbers, fits are bit-identical to 0.27.4 (simulated TwistTS and TwistGlobal cases; np.array_equal).
+
+twist v0.27.5 (Release date: unreleased)
+=======
+
+Changes:
+* New diagnostic `verification/level_lambda.py` (simulated data only; record `verification/results/level_lambda.md`): the REML lambda of the default "theta" Whittaker level of TwistTS on two years of hourly series with cycles 24, 168 and 8766 (harmonics [2, 1, 3]), a constant or random-walk level, and white or AR(1) (phi = 0.9) errors, 10 series per cell. Under white noise REML finds the truth (a flat level at the upper bound in 8 of 10 fits; median lambda 406 against 400 for the walk). Under AR(1) errors it undersmooths by orders of magnitude (median lambda 0.05 to 0.06, level edf about 15,700 of 17,532, level RMSE about the error sd), without reaching the lower bound. The package is unchanged.
+
+twist v0.27.4 (Release date: unreleased)
+=======
+
+Changes:
+* The confirmatory mode of `verification/level_trends.py` and `verification/harmonics.py` reports, instead of paired Wilcoxon tests, the regret of each method in each design cell (its mean loss over the cell's series divided by the lowest of the compared methods in that cell; Savage 1951), its maximum and mean over the cells, and the Monte Carlo standard error of each mean (`verification/regret.py`, which replaces `verification/paired_test.py`). In `harmonics.py` the compared arms are auto, 3 harmonics and the best fixed count of each design in hindsight, now chosen by the lowest mean (not geometric-mean) holdout RMSE. The package is unchanged.
+
+twist v0.27.3 (Release date: unreleased)
+=======
+
+Changes:
+* Faster fits with bit-identical results: the REML of the Whittaker smoothers keeps, per (weights, gaps, fixed effects), what does not depend on y at its grid of lambdas and solves only the column of y there; `fit_level` keeps its last 64 results (harmonics="auto" smooths the same series several times); `seasonal_columns` keeps its SVD; `panel.moments` forms the outer products by blocks of rows. Hourly electricity fits: TwistTS 1.8x, TwistGlobal 1.9x faster; forecasts equal (np.array_equal) for TwistTS and TwistGlobal with all smoothers tried (`verification/speed.py`, `verification/results/speed.md`). The record also lists result-changing speed-ups and why harmonics="auto" cannot search an annual cycle on two years of hourly data.
+
+twist v0.27.2 (Release date: unreleased)
+=======
+
+Changes:
+* New experiment `experiments/electricity/` (questions Q2 and Q3 of the claimset study twistts-design-eval): point forecasts of the mean of hourly and daily electricity demand (GEFCom2014-L, the ten GEFCom2017-D zones, vic_elec) by TwistTS, seasonal naive, TBATS (smooth::tbats), dynamic harmonic regression (forecast::auto.arima with Fourier terms), ADAM ETS with several seasonal cycles, LightGBM, a random forest, linear regression and a GAM on time-series features only, and TwistGlobal on the ten zones; rolling origin (52 weekly origins, h = 48 hours or 14 days; 12 monthly origins as in GEFCom), two-year moving training window, RMSSE. `export_raw.R` and `prepare_data.py` build the series from the public sources (data gitignored, hashes in `data/manifest.json`); `run_experiment.py` runs and evaluates (resumable per forecast). The package is unchanged.
+
+twist v0.27.1 (Release date: unreleased)
+=======
+
+Changes:
+* `verification/level_trends.py` and `verification/harmonics.py` have a confirmatory mode, `confirm WORKERS [--master-seed S] [--reuse FILE]`: `--master-seed` draws new simulated series (seeded by `SeedSequence([S, ...])` instead of the original seeds), `--reuse` takes fits already made on the same draws. It reports per-series paired tests: one-sided Wilcoxon signed-rank tests on log error ratios with Holm's correction (`verification/paired_test.py`), of the theta smoother against each other smoother (RMSSE) and of `harmonics="auto"` against 3 harmonics and against the best fixed count in hindsight (holdout RMSE). The original draws and the existing modes are unchanged; the package is unchanged.
+
+twist v0.27.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistGlobal()`: `smoother="rw"` is now accepted. As in `TwistTS`, the network is fitted to the changes y(t) - y(t-1) = drift + g(t) - g(t-1) between observations one time step apart, here within every series only (never across series): the scale of a series is the standard deviation of its changes, the starts, the grid of the shifts, the rounds and the GCV choice of lambda work on the changes, the drift c0_i is estimated and then left out (`c0_` is 0), and the ridge on b weighs every unit by its mean power in the pooled changes (as `ridge_head` does with pairs). Forecasts start from each series' last observation; in-sample, the first observation of a series has no fitted value (NaN). Every series needs three changes one step apart. With `transform="log"` the changes are those of log y. `harmonics="auto"` searches on y without a level, as `TwistTS` does with "rw".
+* `panel.solve_heads()` and `panel.head_edf()` take the ridge weights `power` (default None: 1). Fits with the other smoothers are bit-identical to 0.26.0.
+* Tests: `TwistGlobal(smoother="rw")` is accepted (`tests/test_level_trends.py` no longer expects it to be rejected); with one series it matches `TwistTS(smoother="rw")` (the tolerances of the existing one-series test); a random-walk panel with series of different lengths and gaps; missing values; log transform.
+
+twist v0.26.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistTS()`, `TwistGlobal()`: one argument `smoother` sets how the non-seasonal component (the level or trend, as in STL) is estimated and extrapolated; it replaces `level` and `trend` (breaking: `level=` and `trend=` raise TypeError). `smoother` takes "theta", "drift", "local" (the Whittaker level with that trend), "whittaker" (flat), "lowess", "supsmu", "ma", "rw" (TwistTS only) or None; the mapping to the internal (method, trend) pair is `twist.level.SMOOTHERS`. Fits are bit-identical to the old pairs.
+* The old `level="diff"` is now `smoother="rw"` (random walk: the level is the last observation); "diff" is no longer accepted.
+* The default is now `smoother="theta"`: the Whittaker level with half the GLS drift in forecasts, chosen from `verification/results/level_trends.md` (best mean/median RMSSE, 0.935/0.880 over 18 cells, about 0.84 s per fit against 0.52 s for lowess). Pass `smoother="lowess"` for the old default.
+* `level="whittaker", trend="drift"` is now `smoother="drift"`, and so for "theta" and "local"; `trend=None` is `smoother="whittaker"`.
+
+twist v0.25.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistTS()`, `TwistGlobal()`: new argument `trend` for `level="whittaker"` (default None, the level of 0.24.0, flat in forecasts). `"drift"`: the local level model with drift, the time a fixed effect beside the harmonics (GLS, REML of lambda as before); forecasts the last level plus the drift times the time ahead. `"theta"`: the same level, forecasts with half the drift. `"local"`: the local linear trend model (Harvey 1989), level and slope states smoothed in one banded (pentadiagonal) Cholesky solve; (lambda, lambda2) by REML on a 7 x 7 grid with the boundary lambda2 = infinity (the drift model), then Nelder-Mead or Brent; forecasts the last level plus the smoothed last slope. `level_` gains `"trend"`, `"slope"` (per unit of t) and, for local, `"lambda2"`. The forecasts of the harmonic search, the features' rolling origins and `refit_head` carry the slope too. Defaults unchanged; fits with lowess, ma and whittaker without a trend are bit-identical to 0.24.0.
+* `twist.level`: `whittaker_trend()`, `fit_level()`, `extend()`, `llt_criterion()`, `reml_local()`, `trend_smoother()`; `smoother()` takes `trend` (the map gets a `slope` attribute). `search.Path` takes a level function that returns the level and its slope; `features.Joint.forecast()` takes the times.
+* Tests `tests/test_level_trends.py`: for fixed lambdas the levels and forecast slopes equal an independent NumPy Kalman filter and disturbance smoother of the local linear trend (and, with no slope changes, of the local level with drift), diffuse start and harmonics by de Jong's augmented filter, with regular, irregular, gapped (NaN) and repeated times; the REML criteria equal its diffuse likelihood up to one constant and REML maximises it; the drift criterion is the limit of the local one; the operator form equals the smoother; forecasts extend with the drift (full or half) or the last slope.
+* Experiment `verification/level_trends.py` (second experiment of `verification/level_plan.md`, 6 level settings x 3 lengths x 50 series, 7 methods): against whittaker, drift, theta and local are 8-26% better on trends and slope breaks; on two-cycle series without a trend drift and theta are 4-11% worse, local 9-40% (steps taken for slopes). Averaged over the cells theta has the lowest RMSSE (0.935 against 0.962 for whittaker, 0.981 for lowess); local takes about twice as long (1.8 s against 0.8 s). Results in `verification/results/level_trends.md` and the plan.
+
+twist v0.24.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistTS()`, `TwistGlobal()`: two new levels. `level="whittaker"`: the Kalman smoother of the local level model (random walk plus noise, diffuse start), as the penalised least squares of Whittaker with the gaps between times, one banded Cholesky solve; lambda = var(noise) / var(level step) by REML (banded log-determinants, a grid and Brent's search over [1e-4, 1e8]), with the harmonics of the periods as fixed effects so that the cycle is not taken for the level; `level_["lambda"]` records it. `level="ma"`: the centred moving average of one period (2 x m for even m), the mean of the first or last period at the ends. Both are linear in y and work with features (lambda held fixed there). `span` with `level="whittaker"` is an error. Defaults unchanged (lowess); fits with lowess are bit-identical.
+* `twist.level`: `whittaker()`, `reml_lambda()`, `reml_criterion()`, `seasonal_columns()`, `ma_matrix()`; `smooth()` and `smoother()` take `lam` and `periods`.
+* Tests `tests/test_level_whittaker.py`: the level equals an independent NumPy Kalman filter and smoother (exact diffuse start) for fixed lambda with regular, irregular, gapped (NaN) and repeated times; the REML criterion equals the diffuse likelihood up to a constant and that of Harville's dense REML with the harmonics; the moving average is that of classical decomposition.
+* Experiment `verification/level_methods.py` (plan `verification/level_plan.md`): lowess, ma, supsmu and whittaker in TwistTS on simulated levels.
+
+twist v0.23.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistGlobal()`: the head is now c0_i + W_i (b + delta_i), without the amplitude alpha_i per series (before: alpha_i b + delta_i). With the per-series shift, alpha_i and delta_i were redundant: shifts were not identified at small lambda, the common shape could be fitted inverted (alpha < 0), the heads needed alternating least squares with a balancing of the scale of alpha and b, and GCV was conditional on alpha. The head given the phases is now one linear ridge problem, solved in closed form (Schur complement for b); lambda = inf gives b common to all series, lambda = 0 local heads. `alpha_`, `get_params()["alpha"]` and `diagnostics_["als_sweeps_most"]` are gone; `diagnostics_["kappa"]` is now sum_j n_j / n_i; GCV's edf is the trace of the hat matrix alone. Training (lambda 1, starts, grid of the shifts) and the GCV grid are unchanged. On fresh simulated sets (28 sets, 400 series) RMSE new / 0.22: 0.998 [0.991, 1.004], fits about 2.3 times faster (1.62 s to 0.70 s at K = 10, n = 48); in the seasonal/non-seasonal mix 1.013 [0.999, 1.026] (a series without the cycle keeps about half the seasonal amplitude at the lambda chosen). Details in `verification/global_plan.md` ("Changes after results"); script `verification/global_head_check.py`.
+* `tests/test_global.py`: `test_lags_are_recovered_as_shifts` passes again (the default fit forecasts the shape better than TwistTS; the pooled fit, lambda = inf, recovers the lags as shifts); the alpha test is replaced by one on the seasonal amplitude of a non-seasonal series.
+
+twist v0.22.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistGlobal()`: new training, without restarts of Adam. The series are aligned by the phase of their first harmonics; 10 starts add a common shift spread over the cycle; in each, every series' shift is chosen on a grid of 48 points over the period with the shared shape held, then 20 iterations of L-BFGS; the best `n_finish` are trained by L-BFGS and the grid in turn until the grid moves no series, and again at the lambda chosen by GCV. Before, series could keep the common shape inverted (alpha < 0, shift half a cycle off): six of the ten worst series of the simulation. Fits are 2 to 16 times faster (K = 2, n = 48: 15 s to 1 s; K = 50, n = 240: 61 s to 30 s). On fresh simulated sets RMSE is unchanged overall (0.22 / 0.21: 1.004 [0.998, 1.012]) but about 1% worse in the scenarios where all series have one shift; no series left inverted in the lagged scenario. `n_restarts`, `n_steps` (unless `lbfgs=False`), `screen_steps`, `lr` and `optimizer` are no longer used by `TwistGlobal`; `diagnostics_` gains `"starts"` and `"shift_moves"`. Details in `verification/global_plan.md` ("Changes after results").
+* `tests/test_global.py`: `test_lags_are_recovered_as_shifts` is an expected failure: the training objective at lambda = 1 prefers one series inverted (0.3754 against 0.3817 at its lag); the training lambda is left to a decision. Two new tests of the shifts.
+
+twist v0.21.1 (Release date: unreleased)
+=======
+
+Changes:
+* Experiment `verification/global_sim.py`: the simulation of `verification/global_plan.md` (six scenarios, K in {2, 10, 50}, n in {48, 240}, 10 replications). TwistGlobal beats TwistTS per series by 1 to 6% (geometric mean RMSE) with many series of one shape, lags, or starts and gaps; loses about 3% with different shapes on short series; is 1.7 to 71 times slower. Its largest losses come from per-series clock shifts stuck in a wrong optimum. Results and their reading in the plan's "Results"; package code unchanged.
+
+twist v0.21.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistGlobal()`: lambda is chosen over a grid with both ends, local heads (lambda = 0) and one common head times alpha (delta = 0, lambda infinite), and with 10^-3 ... 10^6 between them; before, the grid stopped at 10^3, which GCV chose on 6 of 10 simulated sets. `diagnostics_["weight"]` gives the weight w = lambda / (1 + lambda) of the penalty in (1 - w) loss + w penalty.
+
+twist v0.20.0 (Release date: unreleased)
+=======
+
+Changes:
+* New `TwistGlobal()`: one model for many series with the same periods, data in long form (`fit(t, y, series)`, `predict(t, series)`; series may differ in length and start, have gaps and missing values). The warps, multipliers and a common head are shared; every series has its own level, scale, clock shifts, amplitude of the common head and a ridge-penalised deviation from it, with the penalty chosen by GCV. `harmonics="auto"` pools the rolling-origin error over the standardised series; `transform="log"` is available. With one series it agrees with `TwistTS()` to about 1e-5 of the scale. Design and implementation decisions in `verification/global_plan.md`; the simulation there is not run yet.
+* `twist/search.py` and `twist/ts.py`: small refactors for it (`start_shifts`, `default_span`, `Path.gains`); `TwistTS` results are unchanged (bit-identical on five fits).
+
+twist v0.19.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistTS()`: the window of the level is now the number of observations the span holds at the usual spacing (the median step between times), not a share of the whole time range. Without gaps nothing changes; with gaps, the window was narrower than the span (by the share of time the gaps take), and now it is not.
+* `TwistTS.fit()` and `refit_head()` drop missing values of `y` (NaN), together with their rows of `X`.
+
+twist v0.18.1 (Release date: unreleased)
+=======
+
+Changes:
+* New experiment `verification/rprop.py`: Rprop against Adam where Adam is the default. The holdout RMSE is 2% lower on average with Rprop for `Twist(hidden=(16, 8))` over 15 data sets (95% interval 7% lower to 4% higher; 31% higher on mpg, 16 to 19% lower on Boston and airquality), at 21% more time per fit, and the same within 0.3% for `TwistTS` with 3 or 6 harmonics, at 2 to 3% more time. Adam stays the default; `optimizer="rprop"` is an option in both models.
+
+twist v0.18.0 (Release date: unreleased)
+=======
+
+Changes:
+* `TwistTS()` takes features: `fit(t, y, X)` and `predict(t, X)`. Their effect is added to the level and the cycles, as units grown as in `Twist()`, with the number of units (possibly none) chosen by forecasts from four rolling origins. The features go through the same smoother (or differences) as `y`, so that the level does not take their slow effects over. `feature_effect(X)` gives the effect. With features known over the holdout, its RMSE is 31% lower than without them on hourly and 50% lower on daily demand for electricity in Victoria (temperature and holidays, ten origins each), and 3% lower to 7% higher, depending on the series, than when the true effect is known on six kinds of simulated series. Irrelevant features that wander like the level are the weak point: units were added in five of ten series, with a 7% higher error on average (47% at worst). Features did not help on the six origins of UK road casualties (8% higher, 45% at worst).
+* `start` is now the fourth argument of `TwistTS.fit()`.
+
+twist v0.17.0 (Release date: unreleased)
+=======
+
+Changes:
+* `Twist()` is for cross-sectional data only. The arguments `time` (of `fit()` and `set_params()`), `level`, `span`, `init`, `init_shift` and `alias_penalty` are gone; use `TwistTS()` for time series. Fits with features only and given widths are unchanged. Parameters saved from a model with a time index are refused.
+* `Twist()` has `hidden="auto"` by default: one layer, grown unit by unit, with the number of units chosen by five-fold cross-validation. `hidden=(16, 8)` gives the previous default. Over 15 data sets (8 real, 7 simulated, ten random splits each) the holdout RMSE is 30% lower on average than with the previous default and 9% lower than with `unit_penalty=1`, and lower than both on every set. A fit took 0.4 to 9 seconds on average per set instead of 27 to 66. On the 8 real sets it was 4% lower than with a GAM and 8% lower than with a random forest, which is within the uncertainty.
+* `unit_penalty` is gone, replaced by `hidden="auto"`, and so is `units_on` in `report()`.
+* The scripts in `verification/` that give `Twist()` a time index or `unit_penalty` (auto_start, design_checks, duplicates, growth, level, network_size, self_recovery, switch_off) need version 0.16.0.
+
+twist v0.16.0 (Release date: unreleased)
+=======
+
+Changes:
+* `SeasonalTwist()` is now `TwistTS()`: the model for time series, next to `Twist()`. The old name is gone. Its module is `twist/ts.py`. Nothing else has changed.
+
+twist v0.15.0 (Release date: unreleased)
+=======
+
+Changes:
+* `SeasonalTwist()` has `harmonics="auto"` by default. `harmonics=3` gives the previous default.
+* `harmonics="auto"` works with `level="diff"` (the number of terms is then chosen less reliably, because every forecast starts from one noisy observation), takes the structure of `start` in `fit(start=...)`, and warns when the sample is too short for it.
+
+twist v0.14.0 (Release date: unreleased)
+=======
+
+Changes:
+* `SeasonalTwist(harmonics="auto")` chooses the harmonics and cross terms. Terms are added one at a time, and their number is the one with the best forecasts of the next longest cycle from four rolling origins. The holdout error on 20 new draws of eight simulated series is 2% lower on average than with the best of 1, 2, 3 and 6 harmonics per cycle (chosen with hindsight; at most 1% higher on any series), and 5% lower than with the default of 3; on Taylor's demand it is 13% and 36% lower. A whole fit took 1 to 2 seconds with 1000 observations, less than a fit with three harmonics. It needs more than three of the longest cycles. The default is still 3.
+* scipy is now a required package (greybox already needed it).
+
+twist v0.13.0 (Release date: unreleased)
+=======
+
+Changes:
+* `unit_penalty` in `Twist()` drops units that the others can replace, such as duplicates. After training, units are removed one at a time while the MSE rises by less than what the largest chance peak of a periodogram of white noise explains. Over eight series and five origins the holdout error is 0.9% lower on average and at most 0.1% higher on any series, with about half the units on three series and none dropped on Taylor's demand in levels. At single origins it was up to 9% higher.
+
+twist v0.12.0 (Release date: unreleased)
+=======
+
+Changes:
+* `SeasonalTwist()` has `level="lowess"` by default: a level from lowess with the trend window of R's `stl()`, which is smoothed once more after the fit. `level=None` gives the previous default. greybox is now a required package.
+* `level="diff"` differences the network as well: the changes of `y` are fitted by the changes of the network, not by the network itself. A feature that acts on the level of `y` now enters by its changes. Forecasts start from the last observation and no longer need every time step up to the horizon. The ridge and `unit_penalty` act on the amplitude of the changes, so that slow cycles are not shrunk more than fast ones. Over seven series and five origins the holdout error of `Twist()` with differences is 38% lower than before (89% on the series where a feature acts on the level of `y`, 2 to 68% on four others, 4 and 28% higher on two). It is still 51% higher than without a level and 30% higher than with lowess. In `SeasonalTwist()` it is 29% higher than with the new default.
+
+twist v0.11.0 (Release date: unreleased)
+=======
+
+Changes:
+* `SeasonalTwist(level="lowess")` takes the window from the longest period as R's `stl()` does for its trend with `s.window="periodic"` (the next odd number from 1.5 periods) and trains the network once: after the second smoothing only the head is solved again. The forecasts are as good as before (holdout error 1% lower on average over 30 simulated series and five origins of Taylor's demand) and a level costs no extra time (it took 36% longer). Without the second smoothing the error would be 23% higher, because at the end of the sample a part of the cycle stays in the level. `Twist()` is unchanged.
+
+twist v0.10.0 (Release date: unreleased)
+=======
+
+Changes:
+* `level` in `Twist()` and `SeasonalTwist()`, for `y` whose level changes over time: `"lowess"` or `"supsmu"` (of the greybox package: `pip install twist[level]`) add a smooth level to the network, `"diff"` fits the network to the differences of `y`. The level never enters the clocks, and forecasts keep the last one. The default is `None`, no level. Over seven series and five origins lowess had 19% lower holdout errors on average with a random walk and with Taylor's demand on time alone, but was better at only 3 of 5 origins in each, and a level did harm with most series whose level does not change. Use it only where it is needed.
+* `span`: the width of the smoother's window, in units of the time index. By default it follows the longest cycle: the longest period in `SeasonalTwist()`, the longest cycle found in `y` in `Twist()`. A long cycle on top of a random walk is easily missed, and is then partly taken for the level; set `span` if the longest cycle is known. The window of lowess is 1.75 cycles wide, because with one cycle 45% of the cycle stays in the level; that of supsmu is one cycle wide.
+
+twist v0.9.0 (Release date: unreleased)
+=======
+
+Changes:
+* `unit_penalty=1` in `Twist()` (with `optimizer="rprop"`) penalises the amplitude of every unit, so that units which do not beat the largest chance peak of a periodogram of white noise switch off. The rest are refitted without the penalty. The noise level need not be known. The default is 0, no penalty. With one layer of 16 units, the holdout error over eight series and five origins was 26% lower on average than that of the default model, and at most 4% higher on any series. A network of the best size, chosen with hindsight, was still about twice as good on two short, smooth series. Identical units share one amplitude at no cost, so more of them stay on than are needed.
+* `report()` has `units_on`, the units with non-zero head coefficients.
+
+twist v0.8.0 (Release date: unreleased)
+=======
+
+Changes:
+* `optimizer="rprop"` in both models trains with Rprop instead of Adam, which stays the default. Rprop takes a step size per parameter from the signs of the gradients, and in `Twist()` the parameters are kept within wide limits (exponents between 0.1 and 10), without which it could forecast NaN. It fits `Twist()` more closely, in particular with fast cycles, but with the default network it overfits: the holdout error was 43% higher over nine cases and five origins. In `SeasonalTwist()` it makes little difference.
+* `lr=None` (the default) means 0.01 for Adam, as before, and a first step of 1e-4 for Rprop.
+
+twist v0.7.2 (Release date: unreleased)
+=======
+
+Changes:
+* The best iterate is copied into a preallocated buffer instead of a deep copy of the whole state. The copies took 8 to 9% of the fitting time in the smallest models (1 and 4-2 units) and take under 2% now; in larger models they were already negligible. Fits are identical.
+
+twist v0.7.1 (Release date: unreleased)
+=======
+
+Changes:
+* `refit_head()` solves on y standardised by its own mean and standard deviation, as `fit()` does, and converts the coefficients back. Results are the same up to rounding: scaling y multiplies the squared error and the ridge term alike, so the ridge already meant the same in both.
+
+twist v0.7.0 (Release date: unreleased)
+=======
+
+Changes:
+* Bug fix: one missing row, duplicate time or clock change made `Twist(init="auto")` fall back silently to the spread start, which misses fast cycles (in-sample RMSE 0.83 against 0.39 standard deviations on simulated hourly data). The periodogram is now computed on a regular grid that tolerates gaps and duplicates, so `"auto"` uses it for any time index with at least four distinct times.
+* Bug fix: with time alone and two or more hidden layers, the later layers mixed the starting frequencies. Each frequency now passes through them unmixed. On Taylor's demand with 16-8 the in-sample RMSE falls from 0.61 to 0.24 standard deviations on levels and from 0.92 to 0.37 on differences. One wide hidden layer still fits better.
+* The default `ridge` of `Twist()` is 1e-4 instead of 1e-6. It was chosen by a rule fixed in advance, the largest of four values with a median in-sample RMSE at most 2% higher in each of seven cases. The largest sum of head amplitudes falls from 84 to 15 standard deviations, and the recovery of known exponents is unchanged. The worst holdout RMSE over restarts fell in five cases and rose in two. `SeasonalTwist()` keeps 1e-6.
+
+twist v0.6.0 (Release date: unreleased)
+=======
+
+Changes:
+* `Twist(init="auto")` uses the periodogram start also next to features, when the time index is regularly sampled: the peaks of y less a rough additive effect of the features start units that see almost only time and pass through the later layers unmixed. Cycles far above `max_cycles` are now found (45 of 60 restarts on simulated hourly data, against none). On a noise-free recovery case without fast cycles fewer restarts succeed (4 of 20 against 15); `init="spread"` gives the previous start.
+* Bug fix: `Twist().fit(X, y, time=j)` without `features` silently ignored every other column of X; they are now the features. `features=[]` fits the time index alone.
+
+twist v0.5.0 (Release date: unreleased)
+=======
+
+Changes:
+* `SeasonalTwist()` screens its restarts: all run for `screen_steps` (200) Adam steps, then only the `n_finish` (2) with the lowest objective are finished. Fits are 5 to 7.5 times faster, and the same as before in 26 of 27 comparisons; in the other one the MSE was 3% higher. `screen_steps=None` gives the previous behaviour. `Twist()` has the same arguments, off by default. `diagnostics_["restarts"]` marks finished restarts with `finished`.
+
+twist v0.4.0 (Release date: unreleased)
+=======
+
+Changes:
+* `SeasonalTwist(warp="tan")`: a clock warp that is smooth across cycle boundaries, w(u) = 1/2 + atan(k tan(pi (u - 1/2))) / pi, as an option; `warp="power"` (u^d) stays the default. With it no start shift stuck on the sampling grid (0 of 20 restarts, against 16 of 20 with u^d), but neither warp fits data from the other well (1.7 to 4.7 times the noise variance out of sample, against 0.9 to 1.3 for the matching warp). Its restarts start at k = 1/2, because at k = 1 every restart starts at the same function. `get_params()` gives the shape as `k` and the warp as `warp`; the NumPy reference does not cover it yet.
+
+twist v0.3.0 (Release date: unreleased)
+=======
+
+Changes:
+* `SeasonalTwist()` learns each start shift as a fraction of its period, t0 = m * phi (`shift_units="period"`, the default; `"time"` keeps the shift in time units). With the shift in hours, Adam moved a yearly shift by at most 17 hours, and only the L-BFGS polish moved it further; as a fraction of the period, 11 of 20 restarts recovered a known yearly shift instead of 6, with the same best restart.
+* Stage 1 is skipped when holding the exponents and shifts fixed would leave nothing to train. That is always the case in `SeasonalTwist()`, whose only trained parameters are the exponents and shifts (the head is solved): its first 25% of Adam steps changed nothing. All `n_steps` steps are now active there, and `stage1_fraction` is ignored. Because stage 1 left the optimiser's state untouched, the old fits were the new ones cut off after 75% of the steps: on the recovery runs only the 3 of 20 restarts whose best iterate came later changed, all failed restarts, and every summary is unchanged.
+* `experiments/taylor/`: TWIST, Fourier, one-layer MLPs and seasonal naive on Taylor's half-hourly electricity demand, on levels and first differences, with a parameter curve along the matched harmonic cut-off.
+
 twist v0.2.0 (Release date: unreleased)
 =======
 

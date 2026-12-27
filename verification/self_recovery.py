@@ -21,7 +21,7 @@ import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from twist import SeasonalTwist, Twist  # noqa: E402
+from twist import TwistTS, Twist  # noqa: E402
 
 torch.set_num_threads(1)
 OUT = os.path.join(os.path.dirname(__file__), "results")
@@ -120,12 +120,14 @@ def run_model_job(name):
         params, X, cols, hidden = general_truth(name)
         y = Twist(hidden=hidden, sharing=None).set_params(params, **{k: v for k, v in cols.items()}).predict(X)
         fixed = {"fix_exponents": [1]} if name == "gen3" else {}
+        if name != "gen1":
+            fixed["init"] = "spread"    # the default with features when the results were saved
         make = lambda **kw: Twist(hidden=hidden, **fixed, **kw)                    # noqa: E731
         fit = lambda m, **kw: m.fit(X, y, **cols, **kw)                             # noqa: E731
     else:
         params, X, cfg = seasonal_truth(name)
-        y = SeasonalTwist(periods=[1]).set_params(params).predict(X)
-        make = lambda **kw: SeasonalTwist(**cfg, **kw)                              # noqa: E731
+        y = TwistTS(periods=[1]).set_params(params).predict(X)
+        make = lambda **kw: TwistTS(smoother=None, warp="power", **cfg, screen_steps=None, **kw)                              # noqa: E731
         fit = lambda m, **kw: m.fit(X, y, **kw)                                     # noqa: E731
     d_true = true_exps(params)
     var_y = float(np.var(y))
@@ -176,7 +178,7 @@ def summary():
              "restarts reaching true d (|err|<0.05) | d range over restarts | best-restart d |",
              "|---|---|---|---|---|---|"]
     for f in sorted(os.listdir(OUT)):
-        if not f.endswith(".json") or f.startswith("kink"):
+        if f[:3] not in ("gen", "sea", "sig") or "_" in f:    # results of the other scripts
             continue
         r = json.load(open(os.path.join(OUT, f)))
         rows = r["restarts"]

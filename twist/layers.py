@@ -5,6 +5,7 @@
 
 import math
 
+import numpy as np
 import torch
 from torch import nn
 
@@ -122,29 +123,35 @@ class _Offsets(nn.Module):
             self.b.clamp_(min=0.0)
 
 
+# ---------------------------------------------------------------- features
+def angles(x, lo, hi, eps):
+    """Two inputs in (0, 1) per feature, next to each other: theta / pi and (pi - theta) / pi,
+    theta the arccosine of the feature scaled by its training minimum and maximum to
+    [-(1 - eps), 1 - eps] and clipped there (a constant feature: 0)."""
+    s = np.where(hi > lo, (x - lo) / np.where(hi > lo, hi - lo, 1.0), 0.5)
+    a = np.arccos(np.clip((1 - eps) * (2 * s - 1), eps - 1, 1 - eps)) / math.pi
+    return np.stack([a, 1 - a], 2).reshape(len(x), -1)
+
+
 # ---------------------------------------------------------------- first hidden layer
 class FirstLayer(_Exponents, _Offsets):
     """h_j = A_j * z_j ** d_j + b_j,  z_j = sum_i p_ji x_i,  sum_i p_ji = 1, p > 0.
 
-    Every input x_i lies in (0, 1] on the training data: angles / pi, and for the time
-    input (tau + s_j) / (1 + s_j), with tau in [0, 1] and an origin shift s_j > 0 per unit.
+    Every input x_i lies in (0, 1] on the training data: angles / pi.
     So z_j <= 1 on the training data, A_j is the largest phase the unit reaches there, and
     d_j only bends the curve. p_ji = pos(raw)/sum(pos(raw)) (a softmax with 'exp').
     """
 
     def __init__(self, n_in, n_out, exponent="individual", bias="nonneg", positivity="exp",
-                 time_input=False, floor=1e-300, counter=None):
+                 floor=1e-300, counter=None):
         super().__init__()
         self.n_in, self.n_out = n_in, n_out
         self.pos = get_positivity(positivity)
-        self.time_input = time_input
         self.floor, self.counter = floor, counter
         self.raw_p = nn.Parameter(torch.zeros(n_out, n_in, dtype=DTYPE))
         self.raw_A = nn.Parameter(torch.zeros(n_out, dtype=DTYPE))
         self._init_exponents(n_out, exponent)
         self._init_offsets(n_out, bias)
-        if time_input:
-            self.raw_s = nn.Parameter(torch.zeros(n_out, dtype=DTYPE))
 
     def mixing(self):
         q = self.pos(self.raw_p)
@@ -153,23 +160,12 @@ class FirstLayer(_Exponents, _Offsets):
     def amplitudes(self):
         return self.pos(self.raw_A)
 
-    def shifts(self):
-        return self.pos(self.raw_s) if self.time_input else None
-
-    def shift_params(self):
-        return [self.raw_s] if self.time_input else []
-
-    def linear(self, x, t=None):
+    def linear(self, x):
         """z_j = sum_i p_ji x_i, where x holds the angle inputs (already / pi)."""
-        p = self.mixing()
-        if not self.time_input:
-            return x @ p.T
-        s = self.shifts()
-        z = (x @ p[:, :-1].T) if x.shape[1] > 0 else torch.zeros(t.shape[0], self.n_out, dtype=DTYPE)
-        return z + p[:, -1] * (t[:, None] + s) / (1 + s)
+        return x @ self.mixing().T
 
-    def forward(self, x, t=None):
-        z = self.linear(x, t)
+    def forward(self, x):
+        z = self.linear(x)
         return self.amplitudes() * safe_power(z, self.exponents(), self.floor, self.counter) + self.b
 
 
@@ -190,9 +186,6 @@ class PowerLayer(_Exponents, _Offsets):
     def weights(self):
         return self.pos(self.raw_w)
 
-    def shift_params(self):
-        return []
-
     def linear(self, x):
         return x @ self.weights().T
 
@@ -201,22 +194,41 @@ class PowerLayer(_Exponents, _Offsets):
 
 
 # ---------------------------------------------------------------- least-squares head
-def design(phases):
-    """[1, sin(g_1..K), cos(g_1..K)]."""
-    return torch.cat([torch.ones(phases.shape[0], 1, dtype=DTYPE),
-                      torch.sin(phases), torch.cos(phases)], dim=1)
+def design(phases, pairs=None, linear=None, cos_means=None):
+    """[1, sin(g_1..K), cos(g_1..K)]. cos_means: the means subtracted from the cosines (warp="tan",
+    SeasonalNet.cos_means); None: the waves as they are. pairs = (rows, rows before them): the sines and cosines
+    of the first less those of the second. linear (smoother="twist"): one more column at the
+    end, the time on the trend clock, (t - start) / M."""
+    cosines = torch.cos(phases) if cos_means is None else torch.cos(phases) - cos_means
+    waves = torch.cat([torch.sin(phases), cosines], dim=1)
+    if pairs is not None:
+        waves = waves[pairs[0]] - waves[pairs[1]]
+    X = torch.cat([torch.ones(len(waves), 1, dtype=DTYPE), waves], dim=1)
+    return X if linear is None else torch.cat([X, linear[:, None]], dim=1)
 
 
-def ridge_head(phases, y, ridge):
-    """Solve min mean((y - X c)^2) + ridge * sum_k (a_k^2 + e_k^2), differentiably.
+def wave_power(X):
+    """Mean of sin^2 + cos^2 for every unit of a design: 1, or less for differences, where it is
+    small for slow units. The penalties multiply r_k^2 by it, so they act on what a unit adds
+    to the fitted y (or to its changes) and not on how slow the unit is."""
+    sines, cosines = (X[:, 1:] ** 2).mean(0).chunk(2)
+    return (sines + cosines).clamp(min=1e-24)
 
-    X = [1, sin g, cos g]; c = (c_0, a_1..K, e_1..K); the intercept is not penalised.
+
+def ridge_head(phases, y, ridge, pairs=None, linear=None, cos_means=None):
+    """Solve min mean((y - X c)^2) + ridge * sum_k v_k (a_k^2 + e_k^2), differentiably.
+
+    X = [1, sin g, cos g]; c = (c_0, a_1..K, e_1..K); the intercept is not penalised; v_k = 1,
+    or wave_power(X) with pairs. With linear (smoother="twist", no pairs): X = [1, sin g, cos g,
+    linear] and c ends with its coefficient b, which is not penalised either. cos_means: as in
+    design; v_k stays 1, so it moves c_0 only, not the fitted values.
     Returns (c, fitted values).
     """
-    X = design(phases)
+    X = design(phases, pairs, linear, cos_means)
     n, p = X.shape
-    P = torch.eye(p, dtype=DTYPE)
-    P[0, 0] = 0.0
-    A = X.T @ X / n + ridge * P
+    v = torch.ones(p - 1, dtype=DTYPE) if pairs is None else wave_power(X).repeat(2)
+    if linear is not None:
+        v[-1] = 0.0
+    A = X.T @ X / n + ridge * torch.diag(torch.cat([torch.zeros(1, dtype=DTYPE), v]))
     c = torch.linalg.solve(A, X.T @ y / n)
     return c, X @ c

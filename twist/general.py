@@ -1,7 +1,7 @@
 # Copyright 2026 OpenForecast Ltd
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
-"""The general TWIST model: features (arccos-encoded) and/or a time index."""
+"""TWIST for cross-sectional data: features, encoded by their arccosines."""
 
 import math
 
@@ -10,29 +10,30 @@ import torch
 from torch import nn
 
 from .base import _TwistBase
-from .layers import DTYPE, FirstLayer, PowerLayer, get_positivity
+from .growth import choose_units
+from .layers import DTYPE, FirstLayer, PowerLayer, angles, get_positivity
+
 
 
 class TwistNet(nn.Module):
     """First layer h = A z^d + b over inputs in (0, 1]; later layers h = (W h)^d + b.
     The last hidden layer has no offset; its outputs are the phases g (n x K)."""
 
-    def __init__(self, n_feat_inputs, has_time, hidden, sharing, positivity, floor, counter):
+    def __init__(self, n_inputs, hidden, sharing, positivity, floor, counter):
         super().__init__()
         L = len(hidden)
-        layers = [FirstLayer(n_feat_inputs + (1 if has_time else 0), hidden[0], exponent=sharing[0],
+        layers = [FirstLayer(n_inputs, hidden[0], exponent=sharing[0],
                              bias="none" if L == 1 else "nonneg", positivity=positivity,
-                             time_input=has_time, floor=floor, counter=counter)]
+                             floor=floor, counter=counter)]
         for i in range(1, L):
             layers.append(PowerLayer(hidden[i - 1], hidden[i], exponent=sharing[i],
                                      bias="none" if i == L - 1 else "nonneg",
                                      positivity=positivity, floor=floor, counter=counter))
         self.layers = nn.ModuleList(layers)
-        self.has_time = has_time
 
     def hidden_values(self, prep):
         """All hidden-layer outputs, first to last (the last one is the phases)."""
-        h = self.layers[0](prep["x"], prep.get("t"))
+        h = self.layers[0](prep["x"])
         out = [h]
         for layer in self.layers[1:]:
             h = layer(h)
@@ -43,43 +44,38 @@ class TwistNet(nn.Module):
         return self.hidden_values(prep)[-1]
 
     def phase_steps(self, prep, create_graph=False):
-        """|dg/dt| (time alone, features held fixed) times the gap to the next time point."""
-        if not self.has_time:
-            return None
-        with torch.enable_grad():
-            t = prep["t"].detach().clone().requires_grad_(True)
-            g = self.forward(dict(prep, t=t))
-            dg = torch.stack([torch.autograd.grad(g[:, k].sum(), t, create_graph=create_graph,
-                                                  retain_graph=True)[0]
-                              for k in range(g.shape[1])], 1)
-        return dg * prep["dtau"][:, None]
+        return None                    # aliasing is a matter of time
 
     def project_(self):
         for layer in self.layers:
             layer.project_()
 
+    @torch.no_grad()
+    def limit_(self, n):
+        """Limits that no sensible fit on n observations needs to cross: exponents in [0.1, 10],
+        mixing weights from 1e-9, weights in [1e-9, 1e3] and amplitudes
+        in [1e-3, 2 pi n], far above the fastest visible cycle."""
+        def bound(raw, pos, low, high):
+            raw.copy_(pos.inverse(pos(raw).clamp(low, high)))
+        low, high = math.log(0.1), math.log(10.0)
+        for layer in self.layers:
+            if layer.mu.requires_grad:                 # not held fixed
+                layer.mu.clamp_(low, high)
+                layer.dev.copy_((layer.mu + layer.dev).clamp(low, high) - layer.mu)
+        first = self.layers[0]
+        first.raw_p.copy_(first.pos.inverse(first.mixing().clamp(min=1e-9)))
+        bound(first.raw_A, first.pos, 1e-3, 2 * math.pi * n)
+        for layer in self.layers[1:]:
+            bound(layer.raw_w, layer.pos, 1e-9, 1e3)
+
     def exponent_params(self):
         return [p for layer in self.layers for p in layer.exponent_params()]
 
     def shift_params(self):
-        return [p for layer in self.layers for p in layer.shift_params()]
+        return []
 
     def log_exponents_all(self):
         return torch.cat([layer.log_exponents() for layer in self.layers])
-
-
-def periodogram_cycles(y, n_units):
-    """Cycles over the sample span of the n_units largest periodogram peaks of y
-    (regularly spaced y, in time order). Fewer peaks than units -> shorter array."""
-    n = len(y)
-    power = np.abs(np.fft.rfft(y - y.mean())) ** 2
-    k = np.arange(len(power))
-    inner = np.arange(1, len(power))
-    left = power[inner] > power[inner - 1]
-    right = np.append(power[inner[:-1]] >= power[inner[:-1] + 1], True)
-    peaks = inner[left & right]
-    peaks = peaks[np.argsort(power[peaks])[::-1]][:n_units]
-    return k[peaks] * (n - 1) / n, peaks
 
 
 class Twist(_TwistBase):
@@ -87,20 +83,21 @@ class Twist(_TwistBase):
 
     Parameters
     ----------
-    hidden : sequence of int
-        Hidden layer widths; the last one is K, the number of phases.
+    hidden : 'auto' or sequence of int
+        'auto' (default): one hidden layer, grown unit by unit. A new unit starts as the pattern
+        that explains most of the residuals, then all units are trained again by
+        Levenberg-Marquardt; their number, up to 30, is the one with the lowest MSE in five-fold
+        cross-validation, see twist/growth.py. The trace is in diagnostics_["search"]. There is
+        no random start, and only ridge, eps and seed (the folds) apply of the settings below.
+        Otherwise the hidden layer widths; the last one is K, the number of phases.
     sharing : sequence of {'individual', 'shared'} or None
         Exponent mode per layer. Default: individual in layer 1, shared afterwards.
     positivity : 'exp', 'softplus' or a twist.Positivity
-        Map for amplitudes, mixing weights (normalised), weights and origin shifts.
+        Map for amplitudes, mixing weights (normalised) and weights.
     eps : float
         Features are scaled to [-(1 - eps), 1 - eps] before arccos.
-    init : 'auto', 'spread' or 'periodogram'
-        Starting amplitudes of the first layer. 'spread': phase ranges stratified log-uniform
-        in [0.5, max_cycles] cycles. 'periodogram': the largest periodogram peaks of y (time
-        index as the only input, regularly sampled). 'auto': periodogram when it applies.
-    init_shift : float
-        Initial origin shift s_j (scaled-time units).
+    max_cycles : float
+        Units start with phase ranges between 0.5 and max_cycles cycles over the data.
     lambda_exponent : float
         Ridge on every unit's log-exponent (default 0; the loss is on standardised y).
     lambda_mu, lambda_dev : float
@@ -108,24 +105,36 @@ class Twist(_TwistBase):
     fix_exponents : bool or list of int
         Hold the exponents at their starting values (1 unless fit(start=...) is used): every
         layer (True), none (False), or the listed hidden layers, e.g. [1].
-    ridge, lr, n_steps, stage1_fraction, clip, n_restarts, seed, alias_penalty,
+    ridge : float
+        Ridge on the head coefficients (y standardised).
+    optimizer : 'adam' or 'rprop'
+        Rprop steps by the signs of the gradients, with a step size per parameter, and keeps
+        the parameters within wide limits. In tests on time series it overfitted more easily.
+    lr : float or None
+        Adam's learning rate (default 0.01) or Rprop's first step (default 1e-4).
+    n_steps, stage1_fraction, clip, n_restarts, seed,
     lbfgs, lbfgs_iter : training settings, see README.
     """
 
-    def __init__(self, hidden=(16, 8), sharing=None, positivity="exp", eps=0.01, init="auto",
-                 max_cycles=10.0, init_shift=0.02, lambda_mu=0.0, lambda_dev=0.0,
-                 floor=1e-300, **train_kw):
-        super().__init__(**train_kw)
-        self.hidden = tuple(int(h) for h in hidden)
+    def __init__(self, hidden="auto", sharing=None, positivity="exp", eps=0.01,
+                 max_cycles=10.0, lambda_mu=0.0, lambda_dev=0.0,
+                 floor=1e-300, ridge=1e-4, **train_kw):
+        super().__init__(ridge=ridge, **train_kw)
+        if self.alias_penalty:
+            raise ValueError("alias_penalty is for time series (TwistTS)")
+        self.auto = isinstance(hidden, str)
+        if self.auto and hidden != "auto":
+            raise ValueError("hidden must be 'auto' or the widths of the hidden layers")
+        if self.auto and (sharing is not None or self.fix_exponents or lambda_mu or lambda_dev
+                          or self.lambda_exponent):
+            raise ValueError("hidden='auto' has one exponent per unit, free and without penalties: "
+                             "set the widths to use sharing, fix_exponents or lambda_*")
+        self.hidden = (0,) if self.auto else tuple(int(h) for h in hidden)
         self.sharing = list(sharing) if sharing is not None else None
         self._check_sharing()
         self.positivity = get_positivity(positivity)
-        if init not in ("auto", "spread", "periodogram"):
-            raise ValueError("init must be 'auto', 'spread' or 'periodogram'")
         self.eps = eps
-        self.init = init
         self.max_cycles = max_cycles
-        self.init_shift = init_shift
         self.lambda_mu = lambda_mu
         self.lambda_dev = lambda_dev
         self.floor = floor
@@ -139,120 +148,52 @@ class Twist(_TwistBase):
     # ------------------------------------------------------------ inputs
     @staticmethod
     def _columns(X, cols):
-        if cols is None:
-            return None
+        """The features as an array: every column, or cols (indices or names)."""
+        if cols is not None and np.size(cols) == 0:
+            raise ValueError("no features")
         if hasattr(X, "columns"):   # pandas
-            return np.asarray(X[cols] if not isinstance(cols, (str, int)) else X[[cols]],
-                              dtype=float)
+            return np.asarray(X if cols is None else X[list(np.atleast_1d(cols))], dtype=float)
         X = np.asarray(X, dtype=float)
         if X.ndim == 1:
             X = X[:, None]
-        return X[:, np.atleast_1d(cols)]
+        return X if cols is None else X[:, np.atleast_1d(cols)]
 
-    def _split(self, X, features, time):
-        if features is None and time is None:
-            if hasattr(X, "columns"):
-                features = list(X.columns)
-            else:
-                a = np.asarray(X)
-                features = list(range(1 if a.ndim == 1 else a.shape[1]))
-        xf = self._columns(X, features)
-        t = self._columns(X, time)
-        return xf, (None if t is None else t[:, 0])
-
-    def _encode(self, xf, t):
-        """Features -> theta/pi and (pi - theta)/pi; time -> tau. Returns a prep dict."""
-        prep = {}
-        if xf is not None and xf.shape[1] > 0:
-            rng = self.x_max_ - self.x_min_
-            safe = np.where(rng > 0, rng, 1.0)
-            s = np.where(rng > 0, (xf - self.x_min_) / safe, 0.5)    # constant feature -> 0
-            xs = (1 - self.eps) * (2 * s - 1)
-            xs = np.clip(xs, -(1 - self.eps), 1 - self.eps)           # clip at prediction time
-            theta = np.arccos(xs)
-            enc = np.empty((xf.shape[0], 2 * xf.shape[1]))
-            enc[:, 0::2], enc[:, 1::2] = theta / math.pi, (math.pi - theta) / math.pi
-            prep["x"] = torch.tensor(enc, dtype=DTYPE)
-        else:
-            prep["x"] = torch.zeros(len(t), 0, dtype=DTYPE)
-        if t is not None:
-            tau = (np.asarray(t, dtype=float) - self.t_min_) / self.t_range_
-            prep["t"] = torch.tensor(tau, dtype=DTYPE)
-            prep["order"] = torch.as_tensor(np.argsort(tau, kind="stable"))
-            uniq, idx = np.unique(tau, return_inverse=True)
-            gaps = np.diff(uniq)
-            if len(gaps) == 0:
-                dtau = np.zeros_like(tau)
-            else:
-                gaps = np.append(gaps, gaps[-1])     # last point: the previous gap
-                dtau = gaps[idx]
-            prep["dtau"] = torch.tensor(dtau, dtype=DTYPE)
-        return prep
+    def _encode(self, x):
+        return {"x": torch.tensor(angles(x, self.x_min_, self.x_max_, self.eps), dtype=DTYPE)}
 
     # ------------------------------------------------------------ build
-    def _periodogram_applies(self, prep):
-        if "t" not in prep or prep["x"].shape[1] > 0:
-            return False
-        tau = prep["t"][prep["order"]].numpy()
-        d = np.diff(tau)
-        return len(d) > 2 and np.allclose(d, d[0], rtol=1e-6, atol=0)
-
     def _build(self, rng, prep, restart=0):
-        if getattr(self, "_start", None) is not None:
-            self.init_used_ = "start"
-            return self._net_from_params(self._start, prep["x"].shape[1] // 2, "t" in prep)
-        n_feat_inputs = prep["x"].shape[1]
-        has_time = "t" in prep
-        net = TwistNet(n_feat_inputs, has_time, self.hidden, self.sharing,
-                       self.positivity, self.floor, self.counter)
+        if self._start is not None:
+            return self._net_from_params(self._start)
+        n_inputs = prep["x"].shape[1]
+        net = TwistNet(n_inputs, self.hidden, self.sharing, self.positivity, self.floor, self.counter)
         pos = self.positivity
         with torch.no_grad():
             first = net.layers[0]
-            H = first.n_out
-            # mixing weights: per unit, a random share per input group; within a feature,
-            # the dominant angle is chosen at random for each unit
-            n_feat = n_feat_inputs // 2
-            n_groups = n_feat + (1 if has_time else 0)
+            H, n_feat = first.n_out, n_inputs // 2
+            # mixing weights: per unit, a random share per feature; within a feature, the
+            # dominant angle is chosen at random for each unit
             minor = 0.05
-            P = np.zeros((H, first.n_in))
+            P = np.zeros((H, n_inputs))
             for j in range(H):
-                share = rng.dirichlet(np.ones(n_groups))
+                share = rng.dirichlet(np.ones(n_feat))
                 for f in range(n_feat):
                     dom = rng.integers(2)
                     P[j, 2 * f + dom] = share[f]
                     P[j, 2 * f + 1 - dom] = minor * share[f]
-                if has_time:
-                    P[j, -1] = share[-1]
             P /= P.sum(1, keepdims=True)
             first.raw_p.copy_(pos.inverse(torch.tensor(P, dtype=DTYPE)))
-            if has_time:
-                first.raw_s.copy_(pos.inverse(torch.full((H,), self.init_shift, dtype=DTYPE)))
-            # target cycles over the training data
+            # amplitudes: cycles over the training data, stratified log-uniform
             lo, hi = math.log(0.5), math.log(max(self.max_cycles, 0.5 + 1e-9))
-            strata = (rng.permutation(H) + rng.uniform(size=H)) / H   # stratified log-uniform
-            cycles = np.exp(lo + strata * (hi - lo))
-            use_pg = self.init == "periodogram" or (self.init == "auto" and self._periodogram_applies(prep))
-            if use_pg:
-                if not self._periodogram_applies(prep):
-                    raise ValueError("init='periodogram' needs a regularly sampled time index as the only input")
-                y_sorted = prep["y"][prep["order"]].numpy()
-                n = len(y_sorted)
-                pg, bins = periodogram_cycles(y_sorted, H)
-                if restart > 0:       # jitter by up to half a frequency bin
-                    pg = (bins + rng.uniform(-0.5, 0.5, len(bins))) * (n - 1) / n
-                cycles[:len(pg)] = pg
-            self.init_used_ = "periodogram" if use_pg else "spread"
-            z = first.linear(prep["x"], prep.get("t"))
+            cycles = np.exp(lo + (rng.permutation(H) + rng.uniform(size=H)) / H * (hi - lo))
+            z = first.linear(prep["x"])
             span = (z.max(0).values - z.min(0).values).numpy()
             A = np.where(span > 0, 2 * math.pi * cycles / np.where(span > 0, span, 1.0), 1.0)
             first.raw_A.copy_(pos.inverse(torch.tensor(A, dtype=DTYPE)))
             # later layers: random positive weights with mean 1/width
             for layer in net.layers[1:]:
                 Wl = rng.lognormal(0.0, 1.0, size=(layer.n_out, layer.n_in))
-                Wl /= layer.n_in * math.exp(0.5)
-                layer.raw_w.copy_(pos.inverse(torch.tensor(Wl, dtype=DTYPE)))
-            for layer in net.layers:
-                layer.b.zero_()
+                layer.raw_w.copy_(pos.inverse(torch.tensor(Wl / (layer.n_in * math.exp(0.5)), dtype=DTYPE)))
         return net
 
     def _fixed_exponent_params(self, net):
@@ -270,54 +211,49 @@ class Twist(_TwistBase):
         return pen
 
     def _restart_summary(self, net):
-        out = {"exponents": [l.exponents().detach().numpy().copy() for l in net.layers],
-               "amplitudes": net.layers[0].amplitudes().detach().numpy().copy()}
-        if net.has_time:
-            out["shifts"] = net.layers[0].shifts().detach().numpy().copy()
-        return out
+        return {"exponents": [l.exponents().detach().numpy().copy() for l in net.layers],
+                "amplitudes": net.layers[0].amplitudes().detach().numpy().copy()}
 
     # ------------------------------------------------------------ public API
-    def fit(self, X, y, features=None, time=None, start=None):
+    def fit(self, X, y, features=None, start=None):
         """Fit the model.
 
-        X : array (n, p) or DataFrame. features : columns of X used as ordinary features
-        (indices or names). time : the column of X holding the time index (index or name).
-        If both are None, every column is a feature.
+        X : array (n, p) or DataFrame. features : the columns of X to use (indices or names);
+        None (the default) takes them all.
         start : optional natural parameters (layout of get_params) to start every restart
         from instead of the initialisation; their scaling entries are ignored.
         """
-        self._start = start
-        xf, t = self._split(X, features, time)
-        if (xf is None or xf.shape[1] == 0) and t is None:
-            raise ValueError("no inputs: give features and/or a time column")
-        self.features_, self.time_ = features, time
-        self._set_scaling(xf, t)
-        prep = self._encode(xf, t)
-        prep["y"] = self._standardise(y)
-        self._prep_train = prep
-        return self._fit_prepared(prep)
+        x = self._columns(X, features)
+        self._start, self.features_ = start, features
+        self.x_min_, self.x_max_ = x.min(0), x.max(0)
+        if self.auto and start is None:
+            return self._fit_auto(x, np.asarray(y, dtype=float).ravel())
+        return self._fit_to(self._encode(x), y)
 
-    def _set_scaling(self, xf, t):
-        self.x_min_ = self.x_max_ = None
-        if xf is not None and xf.shape[1] > 0:
-            self.x_min_, self.x_max_ = xf.min(0), xf.max(0)
-        self.t_min_ = self.t_range_ = None
-        if t is not None:
-            self.t_min_ = float(np.min(t))
-            self.t_range_ = float(np.max(t) - np.min(t)) or 1.0
+    def _fit_auto(self, x, y):
+        units, mse = choose_units(x, y, self.ridge, self.eps, self.seed)
+        w = np.maximum(units.theta[:, :-1], 1e-12)               # the maps need weights > 0
+        A, K = w.sum(1), len(w)
+        self._start = {"layers": [{"p": w / A[:, None], "A": A, "d": np.exp(units.theta[:, -1]), "b": np.zeros(K)}]}
+        kept = self.n_restarts, self.n_steps, self.lbfgs
+        try:                          # the units are trained: only the head is left
+            self.n_restarts, self.n_steps, self.lbfgs = 1, 0, False
+            self._fit_to(self._encode(x), y)
+        finally:
+            self.n_restarts, self.n_steps, self.lbfgs = kept
+        self.diagnostics_["search"] = {"mse": mse}
+        return self
 
     def predict(self, X):
-        xf, t = self._split(X, self.features_, self.time_)
-        return self._predict_prepared(self._encode(xf, t))
+        return self._predict_prepared(self._encode(self._columns(X, self.features_)))
 
     def refit_head(self, X, y):
         """Re-solve c_0, a, e by ridge least squares on (X, y), hidden parameters unchanged."""
-        xf, t = self._split(X, self.features_, self.time_)
-        return self._refit_head_prepared(self._encode(xf, t), y)
+        return self._refit_head_prepared(self._encode(self._columns(X, self.features_)), y)
 
     def hidden_values(self, X=None):
         """Hidden-layer outputs (list of arrays) on X, or on the training data."""
-        prep = self._prep_train if X is None else self._encode(*self._split(X, self.features_, self.time_))
+        prep = self._prep_train if X is None else self._encode(self._columns(X, self.features_))
         with torch.no_grad():
             return [h.numpy() for h in self.net_.hidden_values(prep)]
 
@@ -328,55 +264,43 @@ class Twist(_TwistBase):
     def get_params(self):
         """Natural parameter values as plain arrays (see README for the layout)."""
         first, out_layers = self.net_.layers[0], []
-        L0 = {"p": first.mixing(), "A": first.amplitudes(), "d": first.exponents(), "b": first.b,
-              "s": first.shifts()}
-        out_layers.append({k: (None if v is None else v.detach().numpy().copy()) for k, v in L0.items()})
+        L0 = {"p": first.mixing(), "A": first.amplitudes(), "d": first.exponents(), "b": first.b}
+        out_layers.append({k: v.detach().numpy().copy() for k, v in L0.items()})
         for layer in self.net_.layers[1:]:
             out_layers.append({"w": layer.weights().detach().numpy().copy(),
                                "d": layer.exponents().detach().numpy().copy(),
                                "b": layer.b.detach().numpy().copy()})
         params = {"eps": self.eps,
-                  "feat_lo": None if self.x_min_ is None else np.array(self.x_min_, dtype=float),
-                  "feat_hi": None if self.x_max_ is None else np.array(self.x_max_, dtype=float),
-                  "t_lo": self.t_min_,
-                  "t_hi": None if self.t_min_ is None else self.t_min_ + self.t_range_,
+                  "feat_lo": np.array(self.x_min_, dtype=float),
+                  "feat_hi": np.array(self.x_max_, dtype=float),
                   "layers": out_layers}
         params.update(self._head_dict())
         return params
 
-    def set_params(self, params, features=None, time=None):
-        """Load natural parameter values (the layout of get_params). Builds the network if
-        needed. Column specs default to features = 0..F-1 and time = F."""
-        F = 0 if params.get("feat_lo") is None else len(params["feat_lo"])
-        has_time = params.get("t_lo") is not None
+    def set_params(self, params, features=None):
+        """Load natural parameter values (the layout of get_params) and build the network."""
+        if params.get("t_lo") is not None:
+            raise ValueError("these parameters are of a model with a time index, which Twist had "
+                             "up to version 0.16.0")
         self.eps = params.get("eps", self.eps)
-        if F:
-            self.x_min_ = np.asarray(params["feat_lo"], dtype=float)
-            self.x_max_ = np.asarray(params["feat_hi"], dtype=float)
-        else:
-            self.x_min_ = self.x_max_ = None
-        if has_time:
-            self.t_min_ = float(params["t_lo"])
-            self.t_range_ = (float(params["t_hi"]) - self.t_min_) or 1.0   # as in fit
-        else:
-            self.t_min_ = self.t_range_ = None
-        self.features_ = features if features is not None else (list(range(F)) if F else None)
-        self.time_ = time if time is not None else (F if has_time else None)
-        self.net_ = self._net_from_params(params, F, has_time)
+        self.x_min_ = np.asarray(params["feat_lo"], dtype=float)
+        self.x_max_ = np.asarray(params["feat_hi"], dtype=float)
+        self.features_, self.auto = features, False
+        self.net_ = self._net_from_params(params)
         self._set_head(params)
         return self
 
-    def _net_from_params(self, params, F, has_time):
+    def _net_from_params(self, params):
         L = params["layers"]
         self.hidden = tuple(len(l["d"]) for l in L)
         if len(self.sharing) != len(self.hidden):
             self.sharing = None
             self._check_sharing()
-        net = TwistNet(2 * F, has_time, self.hidden, self.sharing, self.positivity,
+        net = TwistNet(np.shape(L[0]["p"])[1], self.hidden, self.sharing, self.positivity,
                        self.floor, self.counter)
         pos, T = self.positivity, (lambda v: torch.as_tensor(np.asarray(v, dtype=float), dtype=DTYPE))
         for i, lp in enumerate(L):
-            for key in ("p", "A", "s", "w", "d"):
+            for key in ("p", "A", "w", "d"):
                 if lp.get(key) is not None and not np.all(np.asarray(lp[key]) > 0):
                     raise ValueError(f"layer {i}: {key} must be positive")
             if i == 0 and not np.allclose(np.sum(lp["p"], 1), 1.0, rtol=0, atol=1e-10):
@@ -386,8 +310,6 @@ class Twist(_TwistBase):
                 if i == 0:
                     layer.raw_p.copy_(pos.inverse(T(lp["p"])))
                     layer.raw_A.copy_(pos.inverse(T(lp["A"])))
-                    if has_time:
-                        layer.raw_s.copy_(pos.inverse(T(lp["s"])))
                 else:
                     layer.raw_w.copy_(pos.inverse(T(lp["w"])))
                 layer.set_exponents(T(lp["d"]))
@@ -406,8 +328,5 @@ class Twist(_TwistBase):
         out = self.get_params()
         out["exponents"] = [l["d"] for l in out["layers"]]
         out["sharing"] = self.sharing
-        out["init_used"] = getattr(self, "init_used_", None)
-        if out["layers"][0]["s"] is not None:
-            out["shifts_original_units"] = out["layers"][0]["s"] * self.t_range_
         out["diagnostics"] = getattr(self, "diagnostics_", None)
         return out

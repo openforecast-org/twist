@@ -4,3 +4,12 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 examples/*.png
+experiments/**/*.png
+verification/**/*.png
+/claimset/
+verification/global_sim_parts/
+verification/global_sim_parts_v021/
+
+# electricity experiment: data and forecast caches (hashes in data/manifest.json)
+experiments/electricity/data/
+experiments/electricity/output/
