@@ -1,0 +1,3148 @@
+{
+ "hourly": {
+  "Summary: size of the gap, level against shape, bias against variance": {
+   "RMSSE TwistTS": {
+    "all": 1.8329647315,
+    "GEF14": 3.2952313585,
+    "New England (10)": 1.6867380688,
+    "8 origins of ar_diagnostic": 2.0522924995,
+    "14 new origins": 1.7076345783,
+    "GEF14, new": 3.2683713565,
+    "New England, new": 1.5515609005
+   },
+   "RMSSE TBATS": {
+    "all": 1.5337794125,
+    "GEF14": 2.2208488232,
+    "New England (10)": 1.4650724715,
+    "8 origins of ar_diagnostic": 1.6571182355,
+    "14 new origins": 1.4633000851,
+    "GEF14, new": 2.2193478259,
+    "New England, new": 1.387695311
+   },
+   "MSE TwistTS": {
+    "all": 4.6959297236,
+    "GEF14": 12.8659056213,
+    "New England (10)": 3.8789321339,
+    "8 origins of ar_diagnostic": 6.2892709133,
+    "14 new origins": 3.7854490438,
+    "GEF14, new": 12.3978135723,
+    "New England, new": 2.9242125909
+   },
+   "MSE TBATS": {
+    "all": 3.6592446749,
+    "GEF14": 6.1341351994,
+    "New England (10)": 3.4117556224,
+    "8 origins of ar_diagnostic": 4.6958954534,
+    "14 new origins": 3.0668728014,
+    "GEF14, new": 6.1022966986,
+    "New England, new": 2.7633304117
+   },
+   "gap": {
+    "all": 1.0366850487,
+    "GEF14": 6.7317704219,
+    "New England (10)": 0.4671765114,
+    "8 origins of ar_diagnostic": 1.5933754599,
+    "14 new origins": 0.7185762424,
+    "GEF14, new": 6.2955168737,
+    "New England, new": 0.1608821792
+   },
+   "gap, s.e.": {
+    "all": 0.2895588946,
+    "GEF14": 1.7368477542,
+    "New England (10)": 0.295308178,
+    "8 origins of ar_diagnostic": 0.4034606968,
+    "14 new origins": 0.3759562366,
+    "GEF14, new": 2.3162569479,
+    "New England, new": 0.4111819775
+   },
+   "shape TwistTS": {
+    "all": 2.0381575822,
+    "GEF14": 7.4902814527,
+    "New England (10)": 1.4929451952,
+    "8 origins of ar_diagnostic": 2.5080163904,
+    "14 new origins": 1.7696668347,
+    "GEF14, new": 7.6935628779,
+    "New England, new": 1.1772772304
+   },
+   "shape TBATS": {
+    "all": 0.9230483585,
+    "GEF14": 2.0773986342,
+    "New England (10)": 0.807613331,
+    "8 origins of ar_diagnostic": 1.104034617,
+    "14 new origins": 0.8196276394,
+    "GEF14, new": 2.0365630599,
+    "New England, new": 0.6979340973
+   },
+   "gap in shape": {
+    "all": 1.1151092237,
+    "GEF14": 5.4128828185,
+    "New England (10)": 0.6853318642,
+    "8 origins of ar_diagnostic": 1.4039817734,
+    "14 new origins": 0.9500391953,
+    "GEF14, new": 5.656999818,
+    "New England, new": 0.4793431331
+   },
+   "gap in shape, s.e.": {
+    "all": 0.264481728,
+    "GEF14": 1.1381245852,
+    "New England (10)": 0.2474109746,
+    "8 origins of ar_diagnostic": 0.5488740022,
+    "14 new origins": 0.2812590225,
+    "GEF14, new": 1.4700250054,
+    "New England, new": 0.2746856705
+   },
+   "gap in level": {
+    "all": -0.078424175,
+    "GEF14": 1.3188876034,
+    "New England (10)": -0.2181553528,
+    "8 origins of ar_diagnostic": 0.1893936865,
+    "14 new origins": -0.231462953,
+    "GEF14, new": 0.6385170558,
+    "New England, new": -0.3184609538
+   },
+   "gap in level, s.e.": {
+    "all": 0.1803632707,
+    "GEF14": 0.9797119318,
+    "New England (10)": 0.2069266498,
+    "8 origins of ar_diagnostic": 0.1820903883,
+    "14 new origins": 0.2596573165,
+    "GEF14, new": 1.3018465475,
+    "New England, new": 0.2760723534
+   },
+   "share of gap: shape": {
+    "all": 1.0756489881,
+    "GEF14": 0.8040801274,
+    "New England (10)": 1.4669655847,
+    "8 origins of ar_diagnostic": 0.8811368122,
+    "14 new origins": 1.3221132836,
+    "GEF14, new": 0.8985759123,
+    "New England, new": 2.9794669324
+   },
+   "bias^2 TwistTS": {
+    "all": -0.0631448862,
+    "GEF14": -0.3818050422,
+    "New England (10)": -0.0312788706,
+    "8 origins of ar_diagnostic": -0.5634314176,
+    "14 new origins": -0.07008435,
+    "GEF14, new": -0.4581325437,
+    "New England, new": -0.0312795307
+   },
+   "bias^2 TBATS": {
+    "all": -0.0880177612,
+    "GEF14": 0.0354403131,
+    "New England (10)": -0.1003635687,
+    "8 origins of ar_diagnostic": -0.3733836285,
+    "14 new origins": -0.0813080811,
+    "GEF14, new": 0.4109847219,
+    "New England, new": -0.1305373614
+   },
+   "share of gap: bias^2": {
+    "all": 0.0239927016,
+    "GEF14": -0.0619815188,
+    "New England (10)": 0.1478770794,
+    "8 origins of ar_diagnostic": -0.1192737016,
+    "14 new origins": 0.0156194018,
+    "GEF14, new": -0.1380533613,
+    "New England, new": 0.61695976
+   }
+  },
+  "By series": {
+   "GEF14": {
+    "TwistTS": 12.8659056213,
+    "TBATS": 6.1341351994,
+    "gap": 6.7317704219,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.5903230977
+   },
+   "ME": {
+    "TwistTS": 1.5833607868,
+    "TBATS": 1.3506647654,
+    "gap": 0.2326960214,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.0204056032
+   },
+   "NH": {
+    "TwistTS": 3.3226883919,
+    "TBATS": 3.1820963726,
+    "gap": 0.1405920193,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.0123288097
+   },
+   "VT": {
+    "TwistTS": 2.047112047,
+    "TBATS": 1.635467006,
+    "gap": 0.411645041,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.0360980189
+   },
+   "CT": {
+    "TwistTS": 4.5376249378,
+    "TBATS": 3.6095456164,
+    "gap": 0.9280793215,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.0813852264
+   },
+   "RI": {
+    "TwistTS": 4.7527355989,
+    "TBATS": 4.1454142315,
+    "gap": 0.6073213674,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.0532572872
+   },
+   "SEMASS": {
+    "TwistTS": 4.7746735858,
+    "TBATS": 3.6009038919,
+    "gap": 1.1737696939,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.1029303316
+   },
+   "WCMASS": {
+    "TwistTS": 3.7784640595,
+    "TBATS": 3.5995001303,
+    "gap": 0.1789639291,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.0156937231
+   },
+   "NEMASSBOST": {
+    "TwistTS": 5.8539734419,
+    "TBATS": 5.108457068,
+    "gap": 0.7455163739,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.0653758978
+   },
+   "MASS": {
+    "TwistTS": 4.4814318444,
+    "TBATS": 4.3802189306,
+    "gap": 0.1012129138,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.0088755731
+   },
+   "TOTAL": {
+    "TwistTS": 3.6572566445,
+    "TBATS": 3.5052882115,
+    "gap": 0.151968433,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.0133264313
+   }
+  },
+  "By day (the forecast day and the day of the week are the same thing here)": {
+   "Sunday": {
+    "TwistTS": 2.8795227548,
+    "TBATS": 1.9853993719,
+    "gap": 0.8941233829,
+    "share of cells": 0.5,
+    "share of gap": 0.4312415733
+   },
+   "Monday": {
+    "TwistTS": 6.5123366924,
+    "TBATS": 5.3330899778,
+    "gap": 1.1792467146,
+    "share of cells": 0.5,
+    "share of gap": 0.5687584267
+   }
+  },
+  "By day and part of the day": {
+   "Sunday 00-03 h": {
+    "TwistTS": 0.3372918144,
+    "TBATS": 0.1624971287,
+    "gap": 0.1747946858,
+    "share of cells": 0.0833333333,
+    "share of gap": 0.0140507706
+   },
+   "Sunday 04-07 h": {
+    "TwistTS": 1.8466162953,
+    "TBATS": 0.7601647204,
+    "gap": 1.0864515749,
+    "share of cells": 0.0833333333,
+    "share of gap": 0.087333787
+   },
+   "Sunday 08-11 h": {
+    "TwistTS": 1.3581965299,
+    "TBATS": 1.0969701207,
+    "gap": 0.2612264091,
+    "share of cells": 0.0833333333,
+    "share of gap": 0.0209985351
+   },
+   "Sunday 12-15 h": {
+    "TwistTS": 4.9399509375,
+    "TBATS": 2.4692511952,
+    "gap": 2.4706997424,
+    "share of cells": 0.0833333333,
+    "share of gap": 0.1986057824
+   },
+   "Sunday 16-19 h": {
+    "TwistTS": 5.4886563497,
+    "TBATS": 3.8530441068,
+    "gap": 1.6356122429,
+    "share of cells": 0.0833333333,
+    "share of gap": 0.1314777525
+   },
+   "Sunday 20-23 h": {
+    "TwistTS": 3.3064246019,
+    "TBATS": 3.5704689597,
+    "gap": -0.2640443578,
+    "share of cells": 0.0833333333,
+    "share of gap": -0.0212250543
+   },
+   "Monday 00-03 h": {
+    "TwistTS": 2.0738590559,
+    "TBATS": 2.4885109457,
+    "gap": -0.4146518898,
+    "share of cells": 0.0833333333,
+    "share of gap": -0.0333315544
+   },
+   "Monday 04-07 h": {
+    "TwistTS": 2.9451858198,
+    "TBATS": 2.9154338804,
+    "gap": 0.0297519393,
+    "share of cells": 0.0833333333,
+    "share of gap": 0.0023915926
+   },
+   "Monday 08-11 h": {
+    "TwistTS": 4.9247611793,
+    "TBATS": 4.7687650301,
+    "gap": 0.1559961492,
+    "share of cells": 0.0833333333,
+    "share of gap": 0.012539661
+   },
+   "Monday 12-15 h": {
+    "TwistTS": 11.8719101183,
+    "TBATS": 7.6043967479,
+    "gap": 4.2675133704,
+    "share of cells": 0.0833333333,
+    "share of gap": 0.3430416158
+   },
+   "Monday 16-19 h": {
+    "TwistTS": 11.1938294853,
+    "TBATS": 8.3650673845,
+    "gap": 2.8287621008,
+    "share of cells": 0.0833333333,
+    "share of gap": 0.2273884198
+   },
+   "Monday 20-23 h": {
+    "TwistTS": 6.064474496,
+    "TBATS": 5.8563658785,
+    "gap": 0.2081086175,
+    "share of cells": 0.0833333333,
+    "share of gap": 0.0167286919
+   }
+  },
+  "Share of the gap by hour of the day": {
+   "0": {
+    "all": -0.0067655001,
+    "GEF14": -0.0102662042,
+    "New England": -0.0017211677
+   },
+   "1": {
+    "all": -0.0068371202,
+    "GEF14": -0.0114541031,
+    "New England": -0.0001842881
+   },
+   "2": {
+    "all": -0.0054797311,
+    "GEF14": -0.0097859619,
+    "New England": 0.0007253235
+   },
+   "3": {
+    "all": -0.0001984324,
+    "GEF14": -0.0041686716,
+    "New England": 0.0055224755
+   },
+   "4": {
+    "all": 0.0097289844,
+    "GEF14": 0.0021053777,
+    "New England": 0.020714205
+   },
+   "5": {
+    "all": 0.0213524856,
+    "GEF14": 0.0043462334,
+    "New England": 0.04585761
+   },
+   "6": {
+    "all": 0.0368811512,
+    "GEF14": 0.0073772783,
+    "New England": 0.0793946966
+   },
+   "7": {
+    "all": 0.0217627584,
+    "GEF14": -1.12949e-05,
+    "New England": 0.0531380362
+   },
+   "8": {
+    "all": -0.0028892608,
+    "GEF14": -0.0071943773,
+    "New England": 0.0033141882
+   },
+   "9": {
+    "all": -0.0094315452,
+    "GEF14": -0.0013339349,
+    "New England": -0.0210997802
+   },
+   "10": {
+    "all": 0.007185475,
+    "GEF14": 0.01926247,
+    "New England": -0.0102168463
+   },
+   "11": {
+    "all": 0.0386735271,
+    "GEF14": 0.0509882023,
+    "New England": 0.0209287209
+   },
+   "12": {
+    "all": 0.0787985185,
+    "GEF14": 0.0866742205,
+    "New England": 0.0674500416
+   },
+   "13": {
+    "all": 0.1211218735,
+    "GEF14": 0.1187333639,
+    "New England": 0.1245635914
+   },
+   "14": {
+    "all": 0.1604285119,
+    "GEF14": 0.1468036197,
+    "New England": 0.1800612725
+   },
+   "15": {
+    "all": 0.1812984943,
+    "GEF14": 0.1657563961,
+    "New England": 0.2036938491
+   },
+   "16": {
+    "all": 0.1646644753,
+    "GEF14": 0.1628036221,
+    "New England": 0.167345868
+   },
+   "17": {
+    "all": 0.1246936309,
+    "GEF14": 0.1264635086,
+    "New England": 0.1221433293
+   },
+   "18": {
+    "all": 0.0588331121,
+    "GEF14": 0.0785532996,
+    "New England": 0.0304173481
+   },
+   "19": {
+    "all": 0.010674954,
+    "GEF14": 0.0394931856,
+    "New England": -0.0308506183
+   },
+   "20": {
+    "all": -0.0027136618,
+    "GEF14": 0.0216460623,
+    "New England": -0.0378147565
+   },
+   "21": {
+    "all": 0.0030475218,
+    "GEF14": 0.0132080263,
+    "New England": -0.0115932364
+   },
+   "22": {
+    "all": -0.0002960805,
+    "GEF14": 0.0028420514,
+    "New England": -0.0048179652
+   },
+   "23": {
+    "all": -0.0045341419,
+    "GEF14": -0.00284237,
+    "New England": -0.0069718972
+   }
+  },
+  "By forecast step": {
+   "1": {
+    "TwistTS": 0.0670985658,
+    "TBATS": 0.0174585411,
+    "gap": 0.0496400248,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0009975712
+   },
+   "2": {
+    "TwistTS": 0.2199104634,
+    "TBATS": 0.0708330703,
+    "gap": 0.1490773931,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0029958752
+   },
+   "3": {
+    "TwistTS": 0.3868686648,
+    "TBATS": 0.1747853572,
+    "gap": 0.2120833076,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0042620488
+   },
+   "4": {
+    "TwistTS": 0.6752895637,
+    "TBATS": 0.3869115461,
+    "gap": 0.2883780176,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0057952754
+   },
+   "5": {
+    "TwistTS": 1.0928299429,
+    "TBATS": 0.5620818172,
+    "gap": 0.5307481256,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.010665971
+   },
+   "6": {
+    "TwistTS": 1.4611306003,
+    "TBATS": 0.530735551,
+    "gap": 0.9303950493,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0186973182
+   },
+   "7": {
+    "TwistTS": 2.392807023,
+    "TBATS": 0.9071177393,
+    "gap": 1.4856892837,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0298565703
+   },
+   "8": {
+    "TwistTS": 2.4396976152,
+    "TBATS": 1.0407237741,
+    "gap": 1.3989738412,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0281139276
+   },
+   "9": {
+    "TwistTS": 1.2921557457,
+    "TBATS": 0.6896452529,
+    "gap": 0.6025104927,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0121081151
+   },
+   "10": {
+    "TwistTS": 0.777391295,
+    "TBATS": 0.8775621952,
+    "gap": -0.1001709002,
+    "share of cells": 0.0208333333,
+    "share of gap": -0.0020130451
+   },
+   "11": {
+    "TwistTS": 1.177939715,
+    "TBATS": 1.2080248406,
+    "gap": -0.0300851256,
+    "share of cells": 0.0208333333,
+    "share of gap": -0.0006045939
+   },
+   "12": {
+    "TwistTS": 2.1852993638,
+    "TBATS": 1.6126481941,
+    "gap": 0.5726511696,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.011508059
+   },
+   "13": {
+    "TwistTS": 3.3568871066,
+    "TBATS": 1.9806817821,
+    "gap": 1.3762053245,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.027656369
+   },
+   "14": {
+    "TwistTS": 4.531761954,
+    "TBATS": 2.336014032,
+    "gap": 2.195747922,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0441259845
+   },
+   "15": {
+    "TwistTS": 5.5522567803,
+    "TBATS": 2.6280411472,
+    "gap": 2.9242156331,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0587653493
+   },
+   "16": {
+    "TwistTS": 6.3188979092,
+    "TBATS": 2.9322678194,
+    "gap": 3.3866300898,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0680580796
+   },
+   "17": {
+    "TwistTS": 6.7626790922,
+    "TBATS": 3.5112494671,
+    "gap": 3.2514296252,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0653410766
+   },
+   "18": {
+    "TwistTS": 6.4812640868,
+    "TBATS": 3.9884738606,
+    "gap": 2.4927902261,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0500953783
+   },
+   "19": {
+    "TwistTS": 5.0027454773,
+    "TBATS": 4.0413243235,
+    "gap": 0.9614211538,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0193208221
+   },
+   "20": {
+    "TwistTS": 3.7079367426,
+    "TBATS": 3.8711287761,
+    "gap": -0.1631920335,
+    "share of cells": 0.0208333333,
+    "share of gap": -0.0032795245
+   },
+   "21": {
+    "TwistTS": 3.5529041078,
+    "TBATS": 3.9595797531,
+    "gap": -0.4066756452,
+    "share of cells": 0.0208333333,
+    "share of gap": -0.0081725972
+   },
+   "22": {
+    "TwistTS": 3.7603342494,
+    "TBATS": 3.9176227085,
+    "gap": -0.1572884591,
+    "share of cells": 0.0208333333,
+    "share of gap": -0.0031608857
+   },
+   "23": {
+    "TwistTS": 3.2284902542,
+    "TBATS": 3.4353700296,
+    "gap": -0.2068797754,
+    "share of cells": 0.0208333333,
+    "share of gap": -0.004157478
+   },
+   "24": {
+    "TwistTS": 2.6839697962,
+    "TBATS": 2.9693033476,
+    "gap": -0.2853335514,
+    "share of cells": 0.0208333333,
+    "share of gap": -0.0057340935
+   },
+   "25": {
+    "TwistTS": 2.2614095445,
+    "TBATS": 2.6477068235,
+    "gap": -0.386297279,
+    "share of cells": 0.0208333333,
+    "share of gap": -0.0077630713
+   },
+   "26": {
+    "TwistTS": 2.0425193584,
+    "TBATS": 2.531817887,
+    "gap": -0.4892985286,
+    "share of cells": 0.0208333333,
+    "share of gap": -0.0098329954
+   },
+   "27": {
+    "TwistTS": 1.9534965186,
+    "TBATS": 2.4382560789,
+    "gap": -0.4847595604,
+    "share of cells": 0.0208333333,
+    "share of gap": -0.0097417798
+   },
+   "28": {
+    "TwistTS": 2.0380108022,
+    "TBATS": 2.3362629933,
+    "gap": -0.2982521911,
+    "share of cells": 0.0208333333,
+    "share of gap": -0.0059937078
+   },
+   "29": {
+    "TwistTS": 2.3244577093,
+    "TBATS": 2.3710829877,
+    "gap": -0.0466252783,
+    "share of cells": 0.0208333333,
+    "share of gap": -0.0009369866
+   },
+   "30": {
+    "TwistTS": 2.6837598393,
+    "TBATS": 2.5516363653,
+    "gap": 0.132123474,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0026551674
+   },
+   "31": {
+    "TwistTS": 3.5006641638,
+    "TBATS": 3.1511148235,
+    "gap": 0.3495493403,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0070245808
+   },
+   "32": {
+    "TwistTS": 3.2718615665,
+    "TBATS": 3.5879013452,
+    "gap": -0.3160397787,
+    "share of cells": 0.0208333333,
+    "share of gap": -0.0063511691
+   },
+   "33": {
+    "TwistTS": 3.0388637525,
+    "TBATS": 3.7851464106,
+    "gap": -0.746282658,
+    "share of cells": 0.0208333333,
+    "share of gap": -0.0149973759
+   },
+   "34": {
+    "TwistTS": 3.9480053329,
+    "TBATS": 4.3171564425,
+    "gap": -0.3691511096,
+    "share of cells": 0.0208333333,
+    "share of gap": -0.0074185001
+   },
+   "35": {
+    "TwistTS": 5.4629147883,
+    "TBATS": 5.0752740857,
+    "gap": 0.3876407026,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0077900689
+   },
+   "36": {
+    "TwistTS": 7.2492608436,
+    "TBATS": 5.8974831816,
+    "gap": 1.351777662,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0271654681
+   },
+   "37": {
+    "TwistTS": 9.204179545,
+    "TBATS": 6.6593010627,
+    "gap": 2.5448784823,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0511421495
+   },
+   "38": {
+    "TwistTS": 11.1483080357,
+    "TBATS": 7.316924663,
+    "gap": 3.8313833727,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.076995889
+   },
+   "39": {
+    "TwistTS": 13.0216010226,
+    "TBATS": 7.9627523513,
+    "gap": 5.0588486713,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.1016631626
+   },
+   "40": {
+    "TwistTS": 14.1135518698,
+    "TBATS": 8.4786089144,
+    "gap": 5.6349429554,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.1132404148
+   },
+   "41": {
+    "TwistTS": 13.839642866,
+    "TBATS": 8.897222909,
+    "gap": 4.942419957,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0993233987
+   },
+   "42": {
+    "TwistTS": 12.6852653951,
+    "TBATS": 8.9731905252,
+    "gap": 3.7120748699,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0745982526
+   },
+   "43": {
+    "TwistTS": 10.2603152834,
+    "TBATS": 8.294148868,
+    "gap": 1.9661664154,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.03951229
+   },
+   "44": {
+    "TwistTS": 7.9900943968,
+    "TBATS": 7.2957072359,
+    "gap": 0.694387161,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0139544785
+   },
+   "45": {
+    "TwistTS": 7.3844253341,
+    "TBATS": 7.112783893,
+    "gap": 0.2716414411,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0054589354
+   },
+   "46": {
+    "TwistTS": 6.925185793,
+    "TBATS": 6.6162499614,
+    "gap": 0.3089358316,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0062084074
+   },
+   "47": {
+    "TwistTS": 5.5478385645,
+    "TBATS": 5.3556920155,
+    "gap": 0.1921465489,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0038613975
+   },
+   "48": {
+    "TwistTS": 4.4004482924,
+    "TBATS": 4.3407376441,
+    "gap": 0.0597106483,
+    "share of cells": 0.0208333333,
+    "share of gap": 0.0011999516
+   }
+  },
+  "By season of the origin": {
+   "winter": {
+    "TwistTS": 3.1414586599,
+    "TBATS": 2.4970202127,
+    "gap": 0.6444384472,
+    "share of cells": 0.2272727273,
+    "share of gap": 0.1412804049
+   },
+   "spring": {
+    "TwistTS": 3.9691184025,
+    "TBATS": 2.6719490036,
+    "gap": 1.2971693989,
+    "share of cells": 0.2727272727,
+    "share of gap": 0.3412545332
+   },
+   "summer": {
+    "TwistTS": 8.8796765896,
+    "TBATS": 7.2949415624,
+    "gap": 1.5847350272,
+    "share of cells": 0.2272727273,
+    "share of gap": 0.3474218636
+   },
+   "autumn": {
+    "TwistTS": 3.2316778762,
+    "TBATS": 2.585313325,
+    "gap": 0.6463645512,
+    "share of cells": 0.2727272727,
+    "share of gap": 0.1700431982
+   }
+  },
+  "By season, New England": {
+   "winter": {
+    "TwistTS": 1.6786994654,
+    "TBATS": 1.6092926584,
+    "gap": 0.069406807,
+    "share of cells": 0.2272727273,
+    "share of gap": 0.0337651272
+   },
+   "spring": {
+    "TwistTS": 3.1415699113,
+    "TBATS": 2.2079802969,
+    "gap": 0.9335896144,
+    "share of cells": 0.2727272727,
+    "share of gap": 0.5450088846
+   },
+   "summer": {
+    "TwistTS": 8.1328219589,
+    "TBATS": 7.682598786,
+    "gap": 0.4502231729,
+    "share of cells": 0.2272727273,
+    "share of gap": 0.2190252418
+   },
+   "autumn": {
+    "TwistTS": 2.9049133926,
+    "TBATS": 2.5585474484,
+    "gap": 0.3463659442,
+    "share of cells": 0.2727272727,
+    "share of gap": 0.2022007464
+   }
+  },
+  "By season, GEF14": {
+   "winter": {
+    "TwistTS": 17.7690506045,
+    "TBATS": 11.3742957559,
+    "gap": 6.3947548487,
+    "share of cells": 0.2272727273,
+    "share of gap": 0.2158946731
+   },
+   "spring": {
+    "TwistTS": 12.2446033145,
+    "TBATS": 7.3116360713,
+    "gap": 4.9329672431,
+    "share of cells": 0.2727272727,
+    "share of gap": 0.1998515425
+   },
+   "summer": {
+    "TwistTS": 16.3482228967,
+    "TBATS": 3.4183693271,
+    "gap": 12.9298535696,
+    "share of cells": 0.2272727273,
+    "share of gap": 0.4365275254
+   },
+   "autumn": {
+    "TwistTS": 6.4993227125,
+    "TBATS": 2.8529720907,
+    "gap": 3.6463506218,
+    "share of cells": 0.2727272727,
+    "share of gap": 0.1477262589
+   }
+  },
+  "By origin": {
+   "e01": {
+    "New England date": "2015-01-04",
+    "GEF14 date": "2010-01-03",
+    "TwistTS": 2.9942984731,
+    "TBATS": 1.5851357932,
+    "gap": 1.4091626799,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.0617862186,
+    "gap, New England": 0.5905133614,
+    "gap, GEF14": 9.5956558649
+   },
+   "e03": {
+    "New England date": "2015-01-18",
+    "GEF14 date": "2010-01-17",
+    "TwistTS": 4.40395107,
+    "TBATS": 6.0869765292,
+    "gap": -1.6830254592,
+    "share of cells": 0.0454545455,
+    "share of gap": -0.07379402,
+    "gap, New England": -0.7677723596,
+    "gap, GEF14": -10.8355564548
+   },
+   "e06": {
+    "New England date": "2015-02-08",
+    "GEF14 date": "2010-02-07",
+    "TwistTS": 2.9356075426,
+    "TBATS": 1.3062979433,
+    "gap": 1.6293095993,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.0714387917,
+    "gap, New England": 0.0113511118,
+    "gap, GEF14": 17.8088944749
+   },
+   "e08": {
+    "New England date": "2015-02-22",
+    "GEF14 date": "2010-02-21",
+    "TwistTS": 3.1505103409,
+    "TBATS": 1.7798490186,
+    "gap": 1.3706613223,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.0600980862,
+    "gap, New England": 0.4043020382,
+    "gap, GEF14": 11.0342541633
+   },
+   "e10": {
+    "New England date": "2015-03-08",
+    "GEF14 date": "2010-03-07",
+    "TwistTS": 5.2238978012,
+    "TBATS": 3.1110271794,
+    "gap": 2.1128706218,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.0926410329,
+    "gap, New England": 1.1917150266,
+    "gap, GEF14": 11.3244265738
+   },
+   "e13": {
+    "New England date": "2015-03-29",
+    "GEF14 date": "2010-03-28",
+    "TwistTS": 3.4617108423,
+    "TBATS": 0.8455696292,
+    "gap": 2.6161412131,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.1147074609,
+    "gap, New England": 1.5088770103,
+    "gap, GEF14": 13.6887832408
+   },
+   "e15": {
+    "New England date": "2015-04-12",
+    "GEF14 date": "2010-04-11",
+    "TwistTS": 2.6153872822,
+    "TBATS": 0.7856773691,
+    "gap": 1.8297099131,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.0802255541,
+    "gap, New England": 2.0840728146,
+    "gap, GEF14": -0.7139191014
+   },
+   "e17": {
+    "New England date": "2015-04-26",
+    "GEF14 date": "2010-04-25",
+    "TwistTS": 0.9141178472,
+    "TBATS": 0.2549295339,
+    "gap": 0.6591883133,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.0289028044,
+    "gap, New England": 0.7912017582,
+    "gap, GEF14": -0.6609461362
+   },
+   "e20": {
+    "New England date": "2015-05-17",
+    "GEF14 date": "2010-05-16",
+    "TwistTS": 1.4101642105,
+    "TBATS": 1.4688423256,
+    "gap": -0.0586781151,
+    "share of cells": 0.0454545455,
+    "share of gap": -0.0025728036,
+    "gap, New England": -0.1087808067,
+    "gap, GEF14": 0.4423488009
+   },
+   "e22": {
+    "New England date": "2015-05-31",
+    "GEF14 date": "2010-05-30",
+    "TwistTS": 10.1894324316,
+    "TBATS": 9.5656479847,
+    "gap": 0.6237844469,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.0273504846,
+    "gap, New England": 0.1344518835,
+    "gap, GEF14": 5.5171100809
+   },
+   "e24": {
+    "New England date": "2015-06-14",
+    "GEF14 date": "2010-06-13",
+    "TwistTS": 5.6651437707,
+    "TBATS": 5.4841330225,
+    "gap": 0.1810107482,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.0079366065,
+    "gap, New England": -1.3514139671,
+    "gap, GEF14": 15.5052579012
+   },
+   "e27": {
+    "New England date": "2015-07-05",
+    "GEF14 date": "2010-07-04",
+    "TwistTS": 9.0316033685,
+    "TBATS": 9.5514268234,
+    "gap": -0.5198234549,
+    "share of cells": 0.0454545455,
+    "share of gap": -0.0227922057,
+    "gap, New England": -2.597396447,
+    "gap, GEF14": 20.2559064667
+   },
+   "e29": {
+    "New England date": "2015-07-19",
+    "GEF14 date": "2010-07-18",
+    "TwistTS": 21.7152590348,
+    "TBATS": 18.0633123784,
+    "gap": 3.6519466564,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.1601234391,
+    "gap, New England": 1.6695269331,
+    "gap, GEF14": 23.4761438898
+   },
+   "e31": {
+    "New England date": "2015-08-02",
+    "GEF14 date": "2010-08-01",
+    "TwistTS": 5.6877272206,
+    "TBATS": 2.3531606389,
+    "gap": 3.3345665817,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.1462075762,
+    "gap, New England": 3.7216018801,
+    "gap, GEF14": -0.5357864018
+   },
+   "e34": {
+    "New England date": "2015-08-23",
+    "GEF14 date": "2010-08-22",
+    "TwistTS": 2.2986495535,
+    "TBATS": 1.0226749491,
+    "gap": 1.2759746044,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.0559464475,
+    "gap, New England": 0.8087974656,
+    "gap, GEF14": 5.9477459922
+   },
+   "e36": {
+    "New England date": "2015-09-06",
+    "GEF14 date": "2010-09-05",
+    "TwistTS": 6.394362103,
+    "TBATS": 3.5760951946,
+    "gap": 2.8182669084,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.1235698744,
+    "gap, New England": 2.4342328706,
+    "gap, GEF14": 6.6586072863
+   },
+   "e38": {
+    "New England date": "2015-09-20",
+    "GEF14 date": "2010-09-19",
+    "TwistTS": 6.9272545902,
+    "TBATS": 8.1773651245,
+    "gap": -1.2501105342,
+    "share of cells": 0.0454545455,
+    "share of gap": -0.0548124102,
+    "gap, New England": -1.528923216,
+    "gap, GEF14": 1.5380162829
+   },
+   "e41": {
+    "New England date": "2015-10-11",
+    "GEF14 date": "2010-10-10",
+    "TwistTS": 1.1850459313,
+    "TBATS": 0.5152277594,
+    "gap": 0.6698181719,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.0293688817,
+    "gap, New England": 0.5675289278,
+    "gap, GEF14": 1.6927106126
+   },
+   "e43": {
+    "New England date": "2015-10-25",
+    "GEF14 date": "2010-10-24",
+    "TwistTS": 1.0319917682,
+    "TBATS": 0.4846041097,
+    "gap": 0.5473876586,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.0240007872,
+    "gap, New England": 0.5997929574,
+    "gap, GEF14": 0.0233346702
+   },
+   "e45": {
+    "New England date": "2015-11-08",
+    "GEF14 date": "2010-11-07",
+    "TwistTS": 1.4163409396,
+    "TBATS": 0.6956278871,
+    "gap": 0.7207130525,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.0316004212,
+    "gap, New England": 0.4885349334,
+    "gap, GEF14": 3.0424942433
+   },
+   "e48": {
+    "New England date": "2015-11-29",
+    "GEF14 date": "2010-11-28",
+    "TwistTS": 2.4350719249,
+    "TBATS": 2.0629598745,
+    "gap": 0.3721120504,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.0163156439,
+    "gap, New England": -0.4829708081,
+    "gap, GEF14": 8.9229406354
+   },
+   "e50": {
+    "New England date": "2015-12-13",
+    "GEF14 date": "2010-12-12",
+    "TwistTS": 2.2229258727,
+    "TBATS": 1.7268417792,
+    "gap": 0.4960840934,
+    "share of cells": 0.0454545455,
+    "share of gap": 0.0217513284,
+    "gap, New England": 0.1086398833,
+    "gap, GEF14": 4.3705261949
+   }
+  },
+  "concentration": {
+   "cells": 242,
+   "share TwistTS worse": 0.6818181818181818,
+   "top 10% of cells": 0.8250222956257505,
+   "top 25% of cells": 1.1501333691637285,
+   "origins where the mean gap is positive": 18
+  },
+  "seasonal bias share of MSE, all origins": {
+   "New England": {
+    "all": 0.3024505155598927,
+    "shape": 0.447134604010079
+   },
+   "GEF14": {
+    "all": 0.4658434179065886,
+    "shape": 0.6087332414948073
+   }
+  },
+  "Mean residual path of the last weeks (same weekdays) against the forecast error, all series, 50 origins": {
+   "last 1": {
+    "corr": 0.4695821647,
+    "corr shape": 0.6825162288,
+    "corr level": 0.270721254,
+    "slope shape": 0.6861752746,
+    "MSE of the residual path mean": 3.8098578094,
+    "MSE left, all": 1.0468534992,
+    "MSE left, shape": 0.6316099988
+   },
+   "last 2": {
+    "corr": 0.5617145008,
+    "corr shape": 0.732454245,
+    "corr level": 0.3802251041,
+    "slope shape": 0.8031259191,
+    "MSE of the residual path mean": 2.774826083,
+    "MSE left, all": 0.7628072812,
+    "MSE left, shape": 0.4957489804
+   },
+   "last 4": {
+    "corr": 0.5457418683,
+    "corr shape": 0.7179148492,
+    "corr level": 0.3473054785,
+    "slope shape": 0.8391623177,
+    "MSE of the residual path mean": 2.2177923626,
+    "MSE left, all": 0.7446653564,
+    "MSE left, shape": 0.5035317098
+   },
+   "last 8": {
+    "corr": 0.4629566281,
+    "corr shape": 0.610617563,
+    "corr level": 0.2836142835,
+    "slope shape": 0.7775352841,
+    "MSE of the residual path mean": 1.7500246795,
+    "MSE left, all": 0.8275283927,
+    "MSE left, shape": 0.6576687302
+   },
+   "last 13": {
+    "corr": 0.3190760064,
+    "corr shape": 0.4333623664,
+    "corr level": 0.1745479518,
+    "slope shape": 0.6147188791,
+    "MSE of the residual path mean": 1.3636124589,
+    "MSE left, all": 0.9709794631,
+    "MSE left, shape": 0.8859712992
+   },
+   "whole window": {
+    "corr": 0.1223393052,
+    "corr shape": 0.1646948531,
+    "corr level": 0.065399481,
+    "slope shape": 0.6780660647,
+    "MSE of the residual path mean": 0.1554016063,
+    "MSE left, all": 0.9900848814,
+    "MSE left, shape": 0.9789899449
+   }
+  },
+  "Mean residual path of the last weeks (same weekdays) against the forecast error, GEF14, 50 origins": {
+   "last 1": {
+    "corr": 0.6517487754,
+    "corr shape": 0.8080278952,
+    "corr level": 0.3849275267,
+    "slope shape": 0.8105586996,
+    "MSE of the residual path mean": 11.2997976601,
+    "MSE left, all": 0.6771499393,
+    "MSE left, shape": 0.3827551707
+   },
+   "last 2": {
+    "corr": 0.6935261974,
+    "corr shape": 0.8176916368,
+    "corr level": 0.4546850728,
+    "slope shape": 0.8601339596,
+    "MSE of the residual path mean": 9.353983796,
+    "MSE left, all": 0.5522770757,
+    "MSE left, shape": 0.3490599484
+   },
+   "last 4": {
+    "corr": 0.7075268631,
+    "corr shape": 0.8127423522,
+    "corr level": 0.5001062009,
+    "slope shape": 0.8918253273,
+    "MSE of the residual path mean": 8.3486937188,
+    "MSE left, all": 0.5118254036,
+    "MSE left, shape": 0.3491683268
+   },
+   "last 8": {
+    "corr": 0.6420538409,
+    "corr shape": 0.7224435864,
+    "corr level": 0.4852866854,
+    "slope shape": 0.8421591394,
+    "MSE of the residual path mean": 7.4261584326,
+    "MSE left, all": 0.6039491676,
+    "MSE left, shape": 0.4964093152
+   },
+   "last 13": {
+    "corr": 0.5140218492,
+    "corr shape": 0.5559758246,
+    "corr level": 0.4364106108,
+    "slope shape": 0.6990849177,
+    "MSE of the residual path mean": 6.457910933,
+    "MSE left, all": 0.7767163887,
+    "MSE left, shape": 0.7481625544
+   },
+   "whole window": {
+    "corr": 0.0646273649,
+    "corr shape": 0.0760453878,
+    "corr level": 0.0425453799,
+    "slope shape": 0.4598197675,
+    "MSE of the residual path mean": 0.3592045976,
+    "MSE left, all": 0.989632346,
+    "MSE left, shape": 1.0021979253
+   }
+  },
+  "Mean residual path of the last weeks (same weekdays) against the forecast error, New England, 50 origins": {
+   "last 1": {
+    "corr": 0.4008286513,
+    "corr shape": 0.6151141244,
+    "corr level": 0.2388162508,
+    "slope shape": 0.6191494051,
+    "MSE of the residual path mean": 3.0608638244,
+    "MSE left, all": 1.1847107497,
+    "MSE left, shape": 0.7647972728
+   },
+   "last 2": {
+    "corr": 0.507531078,
+    "corr shape": 0.6843269794,
+    "corr level": 0.356253059,
+    "slope shape": 0.768363806,
+    "MSE of the residual path mean": 2.1169103117,
+    "MSE left, all": 0.8413110296,
+    "MSE left, shape": 0.5742570505
+   },
+   "last 4": {
+    "corr": 0.4755412733,
+    "corr shape": 0.6631423612,
+    "corr level": 0.2986632267,
+    "slope shape": 0.8046942624,
+    "MSE of the residual path mean": 1.6047022269,
+    "MSE left, all": 0.8314880954,
+    "MSE left, shape": 0.5861470978
+   },
+   "last 8": {
+    "corr": 0.3796482081,
+    "corr shape": 0.5439552798,
+    "corr level": 0.2114090861,
+    "slope shape": 0.7315056007,
+    "MSE of the residual path mean": 1.1824113042,
+    "MSE left, all": 0.9108979368,
+    "MSE left, shape": 0.7439748793
+   },
+   "last 13": {
+    "corr": 0.2193713044,
+    "corr shape": 0.3566659194,
+    "corr level": 0.0655859035,
+    "slope shape": 0.5474390864,
+    "MSE of the residual path mean": 0.8541826115,
+    "MSE left, all": 1.0434174274,
+    "MSE left, shape": 0.9597266336
+   },
+   "whole window": {
+    "corr": 0.1275212952,
+    "corr shape": 0.1984389818,
+    "corr level": 0.0367010833,
+    "slope shape": 0.7201400856,
+    "MSE of the residual path mean": 0.1350213072,
+    "MSE left, all": 0.9902536256,
+    "MSE left, shape": 0.9665690179
+   }
+  },
+  "Correlation of the shape of the forecast error with that of the residuals, by their age in weeks, 50 origins": {
+   "1-4": {
+    "GEF14": 0.8127423522,
+    "New England": 0.6631423612
+   },
+   "5-8": {
+    "GEF14": 0.5557978265,
+    "New England": 0.3204950062
+   },
+   "9-12": {
+    "GEF14": 0.2274190968,
+    "New England": -0.0229991721
+   },
+   "13-16": {
+    "GEF14": -0.1582952197,
+    "New England": -0.1871092592
+   },
+   "17-20": {
+    "GEF14": -0.4914058364,
+    "New England": -0.2137857066
+   },
+   "21-24": {
+    "GEF14": -0.6930905873,
+    "New England": -0.1439963002
+   },
+   "25-28": {
+    "GEF14": -0.7614084833,
+    "New England": -0.0791426615
+   },
+   "29-32": {
+    "GEF14": -0.618024736,
+    "New England": -0.1056399935
+   },
+   "33-36": {
+    "GEF14": -0.3632579911,
+    "New England": -0.1631464376
+   },
+   "37-40": {
+    "GEF14": -0.0019685573,
+    "New England": -0.164151193
+   },
+   "41-44": {
+    "GEF14": 0.3262380245,
+    "New England": 0.0419903694
+   },
+   "45-48": {
+    "GEF14": 0.646464132,
+    "New England": 0.3830709095
+   },
+   "49-52": {
+    "GEF14": 0.8040036826,
+    "New England": 0.6693201265
+   },
+   "53-56": {
+    "GEF14": 0.8149757094,
+    "New England": 0.717936851
+   },
+   "57-60": {
+    "GEF14": 0.5509504778,
+    "New England": 0.4355653333
+   },
+   "61-64": {
+    "GEF14": 0.2775038843,
+    "New England": 0.0405314491
+   },
+   "65-68": {
+    "GEF14": -0.0725017434,
+    "New England": -0.2147409117
+   },
+   "69-72": {
+    "GEF14": -0.4176184739,
+    "New England": -0.2369149212
+   },
+   "73-76": {
+    "GEF14": -0.6732836208,
+    "New England": -0.1519415584
+   },
+   "77-80": {
+    "GEF14": -0.6948099339,
+    "New England": -0.0682318614
+   },
+   "81-84": {
+    "GEF14": -0.6316005334,
+    "New England": -0.082441182
+   },
+   "85-88": {
+    "GEF14": -0.3778662111,
+    "New England": -0.1511775758
+   },
+   "89-92": {
+    "GEF14": -0.0765651906,
+    "New England": -0.1641112763
+   },
+   "93-96": {
+    "GEF14": 0.3495194579,
+    "New England": 0.0063542156
+   },
+   "97-100": {
+    "GEF14": 0.6424973077,
+    "New England": 0.2838274959
+   }
+  },
+  "Correlation of the error at an hour of the first day with the residual at that hour before the origin, 50 origins": {
+   "one-step residual": {
+    "1 day": 0.1327346349,
+    "1 week": 0.1410966334
+   },
+   "residual since midnight": {
+    "1 day": 0.4628059509,
+    "1 week": 0.5684222549
+   },
+   "its shape": {
+    "1 day": 0.6859674924,
+    "1 week": 0.6764146257
+   }
+  },
+  "Is it only Sunday and Monday? Mean square of the mean residual shape of the last 4 weeks before the origin, by weekday, 50 origins": {
+   "Sun": {
+    "GEF14": 6.0217161166,
+    "New England": 0.70985567
+   },
+   "Mon": {
+    "GEF14": 5.9080734646,
+    "New England": 1.1128546998
+   },
+   "Tue": {
+    "GEF14": 4.570640371,
+    "New England": 1.1477568817
+   },
+   "Wed": {
+    "GEF14": 4.4148255699,
+    "New England": 1.2111114427
+   },
+   "Thu": {
+    "GEF14": 5.4246871879,
+    "New England": 0.7415963756
+   },
+   "Fri": {
+    "GEF14": 4.2416328432,
+    "New England": 0.7118648807
+   },
+   "Sat": {
+    "GEF14": 4.5521270366,
+    "New England": 0.5239309598
+   }
+  },
+  "Does TBATS depart from TwistTS where the recent residuals say so? (last 4 weeks; origins with TBATS)": {
+   "all": {
+    "corr(TBATS - TwistTS, recent residual), shape": 0.8800946159,
+    "MSE TwistTS": 4.6959297236,
+    "less recent residual, shape only": 3.5742997866,
+    "less recent residual": 3.0255134178,
+    "MSE TBATS": 3.6592446749
+   },
+   "GEF14": {
+    "corr(TBATS - TwistTS, recent residual), shape": 0.9222861989,
+    "MSE TwistTS": 12.8659056213,
+    "less recent residual, shape only": 7.7103298831,
+    "less recent residual": 5.51238679,
+    "MSE TBATS": 6.1341351994
+   },
+   "New England": {
+    "corr(TBATS - TwistTS, recent residual), shape": 0.8511385165,
+    "MSE TwistTS": 3.8789321339,
+    "less recent residual, shape only": 3.1606967769,
+    "less recent residual": 2.7768260806,
+    "MSE TBATS": 3.4117556224
+   }
+  },
+  "Root mean square distance between within-day profiles": {
+   "TwistTS - last 4 weeks": {
+    "GEF14": 2.4316429099,
+    "New England": 0.9358243023
+   },
+   "TBATS - last 4 weeks": {
+    "GEF14": 0.9399658166,
+    "New England": 0.4933038649
+   },
+   "actual - last 4 weeks": {
+    "GEF14": 1.5279745072,
+    "New England": 0.8796609948
+   },
+   "TwistTS - actual": {
+    "GEF14": 2.7368378565,
+    "New England": 1.221861365
+   },
+   "TBATS - actual": {
+    "GEF14": 1.4413183667,
+    "New England": 0.8986730946
+   }
+  },
+  "Monday profile less its daily mean, GEF14, by season of the origin (origins)": {
+   "winter (5), 03-06 h": {
+    "TwistTS": -2.1868445255,
+    "TBATS": 0.360724532,
+    "last 4 weeks": 1.2942667675,
+    "actual": 0.5704266322
+   },
+   "winter (5), 07-10 h": {
+    "TwistTS": 0.2749501229,
+    "TBATS": 1.409096237,
+    "last 4 weeks": 1.6096139526,
+    "actual": 1.5605986627
+   },
+   "winter (5), 13-19 h": {
+    "TwistTS": 1.6406487136,
+    "TBATS": -0.8242026015,
+    "last 4 weeks": -1.2722354192,
+    "actual": -0.6782489254
+   },
+   "spring (6), 03-06 h": {
+    "TwistTS": -2.1150526698,
+    "TBATS": -1.4074275052,
+    "last 4 weeks": -0.6428168472,
+    "actual": -1.8082413664
+   },
+   "spring (6), 07-10 h": {
+    "TwistTS": 0.1651157113,
+    "TBATS": 1.0527713726,
+    "last 4 weeks": 0.6656089075,
+    "actual": 0.3332380228
+   },
+   "spring (6), 13-19 h": {
+    "TwistTS": 1.6163963319,
+    "TBATS": 0.7540992305,
+    "last 4 weeks": 0.3398283776,
+    "actual": 1.2373938063
+   },
+   "summer (5), 03-06 h": {
+    "TwistTS": -1.8286536104,
+    "TBATS": -6.0955634189,
+    "last 4 weeks": -6.0535159829,
+    "actual": -6.5007074327
+   },
+   "summer (5), 07-10 h": {
+    "TwistTS": -0.1964981121,
+    "TBATS": -1.8075378627,
+    "last 4 weeks": -1.8498681296,
+    "actual": -2.0671521958
+   },
+   "summer (5), 13-19 h": {
+    "TwistTS": 1.6743209301,
+    "TBATS": 5.1266628074,
+    "last 4 weeks": 5.0718125142,
+    "actual": 5.6761831458
+   },
+   "autumn (6), 03-06 h": {
+    "TwistTS": -2.0611646883,
+    "TBATS": -2.8025158588,
+    "last 4 weeks": -2.97174157,
+    "actual": -1.6145836429
+   },
+   "autumn (6), 07-10 h": {
+    "TwistTS": -0.0826737483,
+    "TBATS": -0.4092604701,
+    "last 4 weeks": -0.4918235768,
+    "actual": -0.1011094548
+   },
+   "autumn (6), 13-19 h": {
+    "TwistTS": 1.6413521042,
+    "TBATS": 2.3667360506,
+    "last 4 weeks": 2.8439920709,
+    "actual": 1.8798566426
+   }
+  },
+  "Monday profile less its daily mean, New England, by season of the origin (origins)": {
+   "winter (5), 03-06 h": {
+    "TwistTS": -3.8854060915,
+    "TBATS": -3.371485966,
+    "last 4 weeks": -3.2594290182,
+    "actual": -3.7049386992
+   },
+   "winter (5), 07-10 h": {
+    "TwistTS": 1.185315922,
+    "TBATS": 1.3838163577,
+    "last 4 weeks": 1.3312697079,
+    "actual": 1.1009510429
+   },
+   "winter (5), 13-19 h": {
+    "TwistTS": 2.9155297627,
+    "TBATS": 2.6835977994,
+    "last 4 weeks": 2.700356813,
+    "actual": 2.9124348989
+   },
+   "spring (6), 03-06 h": {
+    "TwistTS": -3.8850505952,
+    "TBATS": -3.0637060383,
+    "last 4 weeks": -2.8785036301,
+    "actual": -2.7863730215
+   },
+   "spring (6), 07-10 h": {
+    "TwistTS": 1.2241497365,
+    "TBATS": 1.7529694493,
+    "last 4 weeks": 1.6729703322,
+    "actual": 1.8241296704
+   },
+   "spring (6), 13-19 h": {
+    "TwistTS": 2.9030914903,
+    "TBATS": 1.9898816734,
+    "last 4 weeks": 1.9230045859,
+    "actual": 1.8006578103
+   },
+   "summer (5), 03-06 h": {
+    "TwistTS": -3.7877063859,
+    "TBATS": -5.1637093612,
+    "last 4 weeks": -5.1343220258,
+    "actual": -5.6704013106
+   },
+   "summer (5), 07-10 h": {
+    "TwistTS": 1.15053417,
+    "TBATS": 0.7924516775,
+    "last 4 weeks": 0.6983947903,
+    "actual": 0.6497372124
+   },
+   "summer (5), 13-19 h": {
+    "TwistTS": 2.8711946835,
+    "TBATS": 3.825404757,
+    "last 4 weeks": 3.8033710702,
+    "actual": 4.3152102044
+   },
+   "autumn (6), 03-06 h": {
+    "TwistTS": -3.9179135001,
+    "TBATS": -3.8940087801,
+    "last 4 weeks": -3.995968217,
+    "actual": -3.5961874011
+   },
+   "autumn (6), 07-10 h": {
+    "TwistTS": 1.1104358294,
+    "TBATS": 0.9573778088,
+    "last 4 weeks": 0.8941609123,
+    "actual": 0.6800082172
+   },
+   "autumn (6), 13-19 h": {
+    "TwistTS": 2.9720247951,
+    "TBATS": 3.0788263451,
+    "last 4 weeks": 3.2037087585,
+    "actual": 2.9835223226
+   }
+  },
+  "Kind of fault: MSE of the within-day shape left after the best amplitude or shift, with hindsight": {
+   "TwistTS, GEF14": {
+    "as forecast": 7.4902814527,
+    "best amplitude": 2.9676103745,
+    "best shift": 7.2140392298,
+    "both": 2.507784207,
+    "amplitude 10%": -0.473602667,
+    "amplitude 90%": 2.7389364912,
+    "mean |shift|, hours": 0.6704545455
+   },
+   "TBATS, GEF14": {
+    "as forecast": 2.0773986342,
+    "best amplitude": 1.4116149371,
+    "best shift": 1.8825995623,
+    "both": 1.1961925024,
+    "amplitude 10%": 0.551864329,
+    "amplitude 90%": 1.3590794355,
+    "mean |shift|, hours": 0.4204545455
+   },
+   "TwistTS, New England": {
+    "as forecast": 1.4929451952,
+    "best amplitude": 0.7659514959,
+    "best shift": 1.3229208873,
+    "both": 0.5581104701,
+    "amplitude 10%": 0.6911621649,
+    "amplitude 90%": 1.4316520777,
+    "mean |shift|, hours": 0.3676136364
+   },
+   "TBATS, New England": {
+    "as forecast": 0.807613331,
+    "best amplitude": 0.383210043,
+    "best shift": 0.6873191779,
+    "both": 0.2603974099,
+    "amplitude 10%": 0.7379438482,
+    "amplitude 90%": 1.255124648,
+    "mean |shift|, hours": 0.2590909091
+   }
+  },
+  "MSE of the within-day shape by daily harmonic": {
+   "1": {
+    "TwistTS, GEF14": 6.7417345561,
+    "TBATS, GEF14": 1.5641178903,
+    "TwistTS, New England": 1.1762839166,
+    "TBATS, New England": 0.6216247132
+   },
+   "2": {
+    "TwistTS, GEF14": 0.4847334909,
+    "TBATS, GEF14": 0.3015453642,
+    "TwistTS, New England": 0.1647012279,
+    "TBATS, New England": 0.0800793874
+   },
+   "3": {
+    "TwistTS, GEF14": 0.0910428169,
+    "TBATS, GEF14": 0.0735551004,
+    "TwistTS, New England": 0.0617433876,
+    "TBATS, New England": 0.0521764332
+   },
+   "4": {
+    "TwistTS, GEF14": 0.0791909432,
+    "TBATS, GEF14": 0.047965073,
+    "TwistTS, New England": 0.0460959368,
+    "TBATS, New England": 0.0197968388
+   },
+   "5": {
+    "TwistTS, GEF14": 0.0293239616,
+    "TBATS, GEF14": 0.0258768924,
+    "TwistTS, New England": 0.017456338,
+    "TBATS, New England": 0.0108481013
+   },
+   "6": {
+    "TwistTS, GEF14": 0.0231267357,
+    "TBATS, GEF14": 0.0217491471,
+    "TwistTS, New England": 0.0087929565,
+    "TBATS, New England": 0.0070821105
+   },
+   "7": {
+    "TwistTS, GEF14": 0.0105503719,
+    "TBATS, GEF14": 0.0101229065,
+    "TwistTS, New England": 0.0061859093,
+    "TBATS, New England": 0.0043462658
+   },
+   "8": {
+    "TwistTS, GEF14": 0.0086942321,
+    "TBATS, GEF14": 0.0093245004,
+    "TwistTS, New England": 0.0034376962,
+    "TBATS, New England": 0.0033224063
+   },
+   "9": {
+    "TwistTS, GEF14": 0.0075201139,
+    "TBATS, GEF14": 0.0081262915,
+    "TwistTS, New England": 0.0029334343,
+    "TBATS, New England": 0.0029372368
+   },
+   "10": {
+    "TwistTS, GEF14": 0.0055308926,
+    "TBATS, GEF14": 0.0056443808,
+    "TwistTS, New England": 0.0023406649,
+    "TBATS, New England": 0.0023819355
+   },
+   "11": {
+    "TwistTS, GEF14": 0.0055894579,
+    "TBATS, GEF14": 0.0058232122,
+    "TwistTS, New England": 0.0020303157,
+    "TBATS, New England": 0.0020433322
+   },
+   "12": {
+    "TwistTS, GEF14": 0.0032438799,
+    "TBATS, GEF14": 0.0035478755,
+    "TwistTS, New England": 0.0009434113,
+    "TBATS, New England": 0.0009745699
+   }
+  },
+  "Harmonics chosen by TwistTS, 50 origins": {
+   "GEF14": {
+    "daily, mean": 2.66,
+    "daily, range": "1-6",
+    "weekly, mean": 1.26,
+    "cross, mean": 0.54
+   },
+   "ME": {
+    "daily, mean": 4.54,
+    "daily, range": "3-11",
+    "weekly, mean": 1.82,
+    "cross, mean": 3.06
+   },
+   "NH": {
+    "daily, mean": 4.34,
+    "daily, range": "1-8",
+    "weekly, mean": 1.66,
+    "cross, mean": 3.02
+   },
+   "VT": {
+    "daily, mean": 3.46,
+    "daily, range": "2-11",
+    "weekly, mean": 1.32,
+    "cross, mean": 3.08
+   },
+   "CT": {
+    "daily, mean": 3.08,
+    "daily, range": "1-5",
+    "weekly, mean": 1.2,
+    "cross, mean": 2.42
+   },
+   "RI": {
+    "daily, mean": 3.3,
+    "daily, range": "1-8",
+    "weekly, mean": 1.54,
+    "cross, mean": 3.36
+   },
+   "SEMASS": {
+    "daily, mean": 2.74,
+    "daily, range": "1-5",
+    "weekly, mean": 1.2,
+    "cross, mean": 2.4
+   },
+   "WCMASS": {
+    "daily, mean": 3.72,
+    "daily, range": "2-9",
+    "weekly, mean": 1.64,
+    "cross, mean": 3.38
+   },
+   "NEMASSBOST": {
+    "daily, mean": 2.38,
+    "daily, range": "2-8",
+    "weekly, mean": 1.92,
+    "cross, mean": 3.34
+   },
+   "MASS": {
+    "daily, mean": 3.7,
+    "daily, range": "2-9",
+    "weekly, mean": 1.66,
+    "cross, mean": 3.68
+   },
+   "TOTAL": {
+    "daily, mean": 3.32,
+    "daily, range": "2-5",
+    "weekly, mean": 1.58,
+    "cross, mean": 2.94
+   }
+  },
+  "shares with 90% intervals": {
+   "GEF14": [
+    0.5903230976511109,
+    0.36740303673243163,
+    1.0170476155364112
+   ],
+   "shape": [
+    1.0756489881453242,
+    0.8258440085851362,
+    1.5599401378296138
+   ],
+   "steps 13-19 and 36-43": [
+    0.9170040846362494,
+    0.7054430836364907,
+    1.2228542086501308
+   ],
+   "steps 13-19 and 36-43, new origins": [
+    0.930365906653775
+   ],
+   "hours 13-19 of both days": [
+    0.8217150520008255,
+    0.6478360419421,
+    1.0461449272408736
+   ],
+   "hours 13-19 of both days, new origins": [
+    0.7902683132665825
+   ],
+   "Monday": [
+    0.5687584266911828,
+    0.3858744008721734,
+    0.6815509180956275
+   ],
+   "Monday, new origins": [
+    0.4860220331085953
+   ]
+  }
+ },
+ "daily": {
+  "Summary: size of the gap, level against shape, bias against variance": {
+   "RMSSE TwistTS": {
+    "all": 1.1978366531,
+    "GEF14": 1.6021683656,
+    "New England (10)": 1.1574034819
+   },
+   "RMSSE TBATS": {
+    "all": 1.1160894572,
+    "GEF14": 1.4956150195,
+    "New England (10)": 1.078136901
+   },
+   "MSE TwistTS": {
+    "all": 1.9078569318,
+    "GEF14": 3.2692627246,
+    "New England (10)": 1.7717163525
+   },
+   "MSE TBATS": {
+    "all": 1.5847965322,
+    "GEF14": 2.7925772826,
+    "New England (10)": 1.4640184572
+   },
+   "gap": {
+    "all": 0.3230603996,
+    "GEF14": 0.476685442,
+    "New England (10)": 0.3076978953
+   },
+   "gap, s.e.": {
+    "all": 0.1519373347,
+    "GEF14": 0.3566841594,
+    "New England (10)": 0.1583122765
+   },
+   "shape TwistTS": {
+    "all": 0.5670152655,
+    "GEF14": 0.8836608397,
+    "New England (10)": 0.5353507081
+   },
+   "shape TBATS": {
+    "all": 0.5531400583,
+    "GEF14": 0.8269200512,
+    "New England (10)": 0.525762059
+   },
+   "gap in shape": {
+    "all": 0.0138752073,
+    "GEF14": 0.0567407885,
+    "New England (10)": 0.0095886492
+   },
+   "gap in shape, s.e.": {
+    "all": 0.0089609033,
+    "GEF14": 0.0233462829,
+    "New England (10)": 0.0098049737
+   },
+   "gap in level": {
+    "all": 0.3091851923,
+    "GEF14": 0.4199446535,
+    "New England (10)": 0.2981092462
+   },
+   "gap in level, s.e.": {
+    "all": 0.1473276539,
+    "GEF14": 0.3422518878,
+    "New England (10)": 0.1535781101
+   },
+   "share of gap: shape": {
+    "all": 0.0429492667,
+    "GEF14": 0.1190319307,
+    "New England (10)": 0.0311625438
+   },
+   "bias^2 TwistTS": {
+    "all": -0.0277082604,
+    "GEF14": -0.0598190341,
+    "New England (10)": -0.0244971831
+   },
+   "bias^2 TBATS": {
+    "all": -0.0124968931,
+    "GEF14": -0.0401261576,
+    "New England (10)": -0.0097339666
+   },
+   "share of gap: bias^2": {
+    "all": -0.0470852118,
+    "GEF14": -0.0413120998,
+    "New England (10)": -0.0479795821
+   }
+  },
+  "By series": {
+   "GEF14": {
+    "TwistTS": 3.2692627246,
+    "TBATS": 2.7925772826,
+    "gap": 0.476685442,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.1341391277
+   },
+   "ME": {
+    "TwistTS": 1.5875182342,
+    "TBATS": 1.4022314101,
+    "gap": 0.1852868241,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.0521396518
+   },
+   "NH": {
+    "TwistTS": 1.5727162792,
+    "TBATS": 1.2792054578,
+    "gap": 0.2935108214,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.0825938493
+   },
+   "VT": {
+    "TwistTS": 1.355461188,
+    "TBATS": 1.1647874869,
+    "gap": 0.1906737012,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.0536555172
+   },
+   "CT": {
+    "TwistTS": 1.7959823087,
+    "TBATS": 1.544478552,
+    "gap": 0.2515037567,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.070773075
+   },
+   "RI": {
+    "TwistTS": 1.9979986259,
+    "TBATS": 1.6274868219,
+    "gap": 0.370511804,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.1042619006
+   },
+   "SEMASS": {
+    "TwistTS": 2.3975739533,
+    "TBATS": 1.9545162907,
+    "gap": 0.4430576625,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.1246762815
+   },
+   "WCMASS": {
+    "TwistTS": 1.5276354179,
+    "TBATS": 1.2757304966,
+    "gap": 0.2519049213,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.0708859626
+   },
+   "NEMASSBOST": {
+    "TwistTS": 1.832092805,
+    "TBATS": 1.4573618671,
+    "gap": 0.3747309379,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.1054491635
+   },
+   "MASS": {
+    "TwistTS": 1.864129044,
+    "TBATS": 1.4685968568,
+    "gap": 0.3955321872,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.1113026283
+   },
+   "TOTAL": {
+    "TwistTS": 1.7860556687,
+    "TBATS": 1.4657893317,
+    "gap": 0.320266337,
+    "share of cells": 0.0909090909,
+    "share of gap": 0.0901228426
+   }
+  },
+  "By forecast step (the first is a Sunday)": {
+   "1": {
+    "TwistTS": 0.5508558195,
+    "TBATS": 0.4904579809,
+    "gap": 0.0603978386,
+    "share of cells": 0.0714285714,
+    "share of gap": 0.0133539466
+   },
+   "2": {
+    "TwistTS": 1.6916850411,
+    "TBATS": 1.4347249702,
+    "gap": 0.2569600709,
+    "share of cells": 0.0714285714,
+    "share of gap": 0.0568138057
+   },
+   "3": {
+    "TwistTS": 2.0804897352,
+    "TBATS": 1.6121852757,
+    "gap": 0.4683044594,
+    "share of cells": 0.0714285714,
+    "share of gap": 0.1035419958
+   },
+   "4": {
+    "TwistTS": 2.4795308613,
+    "TBATS": 1.8001078058,
+    "gap": 0.6794230554,
+    "share of cells": 0.0714285714,
+    "share of gap": 0.1502202632
+   },
+   "5": {
+    "TwistTS": 2.1457258917,
+    "TBATS": 1.5686708899,
+    "gap": 0.5770550018,
+    "share of cells": 0.0714285714,
+    "share of gap": 0.1275867128
+   },
+   "6": {
+    "TwistTS": 1.5385362633,
+    "TBATS": 1.2461876747,
+    "gap": 0.2923485885,
+    "share of cells": 0.0714285714,
+    "share of gap": 0.0646381979
+   },
+   "7": {
+    "TwistTS": 1.6832673441,
+    "TBATS": 1.4289563424,
+    "gap": 0.2543110017,
+    "share of cells": 0.0714285714,
+    "share of gap": 0.0562280972
+   },
+   "8": {
+    "TwistTS": 1.9700805428,
+    "TBATS": 1.659099907,
+    "gap": 0.3109806358,
+    "share of cells": 0.0714285714,
+    "share of gap": 0.0687577388
+   },
+   "9": {
+    "TwistTS": 2.3593001516,
+    "TBATS": 2.1432450431,
+    "gap": 0.2160551085,
+    "share of cells": 0.0714285714,
+    "share of gap": 0.047769729
+   },
+   "10": {
+    "TwistTS": 2.3589282487,
+    "TBATS": 2.0480462454,
+    "gap": 0.3108820033,
+    "share of cells": 0.0714285714,
+    "share of gap": 0.0687359311
+   },
+   "11": {
+    "TwistTS": 2.5236673154,
+    "TBATS": 2.0882046231,
+    "gap": 0.4354626923,
+    "share of cells": 0.0714285714,
+    "share of gap": 0.0962806895
+   },
+   "12": {
+    "TwistTS": 1.8651155529,
+    "TBATS": 1.5940299165,
+    "gap": 0.2710856364,
+    "share of cells": 0.0714285714,
+    "share of gap": 0.0599369646
+   },
+   "13": {
+    "TwistTS": 1.7589163422,
+    "TBATS": 1.5167852246,
+    "gap": 0.2421311176,
+    "share of cells": 0.0714285714,
+    "share of gap": 0.053535128
+   },
+   "14": {
+    "TwistTS": 1.7038979353,
+    "TBATS": 1.5564495515,
+    "gap": 0.1474483838,
+    "share of cells": 0.0714285714,
+    "share of gap": 0.0326007998
+   }
+  },
+  "By day of the week": {
+   "Sun": {
+    "TwistTS": 1.2604681811,
+    "TBATS": 1.0747789439,
+    "gap": 0.1856892372,
+    "share of cells": 0.1428571429,
+    "share of gap": 0.0821116854
+   },
+   "Mon": {
+    "TwistTS": 2.0254925963,
+    "TBATS": 1.7889850066,
+    "gap": 0.2365075897,
+    "share of cells": 0.1428571429,
+    "share of gap": 0.1045835348
+   },
+   "Tue": {
+    "TwistTS": 2.2197089919,
+    "TBATS": 1.8301157606,
+    "gap": 0.3895932313,
+    "share of cells": 0.1428571429,
+    "share of gap": 0.1722779269
+   },
+   "Wed": {
+    "TwistTS": 2.5015990883,
+    "TBATS": 1.9441562145,
+    "gap": 0.5574428738,
+    "share of cells": 0.1428571429,
+    "share of gap": 0.2465009527
+   },
+   "Thu": {
+    "TwistTS": 2.0054207223,
+    "TBATS": 1.5813504032,
+    "gap": 0.4240703191,
+    "share of cells": 0.1428571429,
+    "share of gap": 0.1875236774
+   },
+   "Fri": {
+    "TwistTS": 1.6487263027,
+    "TBATS": 1.3814864497,
+    "gap": 0.267239853,
+    "share of cells": 0.1428571429,
+    "share of gap": 0.1181733258
+   },
+   "Sat": {
+    "TwistTS": 1.6935826397,
+    "TBATS": 1.492702947,
+    "gap": 0.2008796927,
+    "share of cells": 0.1428571429,
+    "share of gap": 0.088828897
+   }
+  },
+  "By season of the origin": {
+   "winter": {
+    "TwistTS": 1.4582301508,
+    "TBATS": 1.2441883637,
+    "gap": 0.2140417871,
+    "share of cells": 0.2018181818,
+    "share of gap": 0.1337134615
+   },
+   "spring": {
+    "TwistTS": 1.2772666943,
+    "TBATS": 1.2530416188,
+    "gap": 0.0242250755,
+    "share of cells": 0.2781818182,
+    "share of gap": 0.0208598007
+   },
+   "summer": {
+    "TwistTS": 3.7481856516,
+    "TBATS": 2.5290766172,
+    "gap": 1.2191090344,
+    "share of cells": 0.26,
+    "share of gap": 0.9811426884
+   },
+   "autumn": {
+    "TwistTS": 1.0912266667,
+    "TBATS": 1.2598591637,
+    "gap": -0.1686324971,
+    "share of cells": 0.26,
+    "share of gap": -0.1357159506
+   }
+  },
+  "By season, New England": {
+   "winter": {
+    "TwistTS": 1.0683406409,
+    "TBATS": 0.865034048,
+    "gap": 0.2033065928,
+    "share of cells": 0.2,
+    "share of gap": 0.1321468856
+   },
+   "spring": {
+    "TwistTS": 1.1963465104,
+    "TBATS": 1.1757908517,
+    "gap": 0.0205556586,
+    "share of cells": 0.28,
+    "share of gap": 0.0187053097
+   },
+   "summer": {
+    "TwistTS": 3.7333245295,
+    "TBATS": 2.5178499588,
+    "gap": 1.2154745706,
+    "share of cells": 0.26,
+    "share of gap": 1.027057361
+   },
+   "autumn": {
+    "TwistTS": 0.970795476,
+    "TBATS": 1.181343153,
+    "gap": -0.210547677,
+    "share of cells": 0.26,
+    "share of gap": -0.1779095563
+   }
+  },
+  "By season, GEF14": {
+   "winter": {
+    "TwistTS": 5.0026802409,
+    "TBATS": 4.6910457789,
+    "gap": 0.311634462,
+    "share of cells": 0.22,
+    "share of gap": 0.143825625
+   },
+   "spring": {
+    "TwistTS": 2.1487148294,
+    "TBATS": 2.0849729567,
+    "gap": 0.0637418728,
+    "share of cells": 0.26,
+    "share of gap": 0.0347669248
+   },
+   "summer": {
+    "TwistTS": 3.8967968726,
+    "TBATS": 2.6413432004,
+    "gap": 1.2554536722,
+    "share of cells": 0.26,
+    "share of gap": 0.68476594
+   },
+   "autumn": {
+    "TwistTS": 2.2955385734,
+    "TBATS": 2.0450192707,
+    "gap": 0.2505193026,
+    "share of cells": 0.26,
+    "share of gap": 0.1366415102
+   }
+  },
+  "By origin": {
+   "e01": {
+    "New England date": "2015-01-04",
+    "GEF14 date": "2010-01-03",
+    "TwistTS": 1.0619214407,
+    "TBATS": 2.2188753147,
+    "gap": -1.156953874,
+    "share of cells": 0.02,
+    "share of gap": -0.0716246173,
+    "gap, New England": -1.2814374284,
+    "gap, GEF14": 0.0878816705
+   },
+   "e02": {
+    "New England date": "2015-01-11",
+    "GEF14 date": "2010-01-10",
+    "TwistTS": 2.9043798422,
+    "TBATS": 1.4521961018,
+    "gap": 1.4521837404,
+    "share of cells": 0.02,
+    "share of gap": 0.0899016866,
+    "gap, New England": 0.9594565689,
+    "gap, GEF14": 6.3794554555
+   },
+   "e03": {
+    "New England date": "2015-01-18",
+    "GEF14 date": "2010-01-17",
+    "TwistTS": 2.1149132486,
+    "TBATS": 1.8925749157,
+    "gap": 0.2223383329,
+    "share of cells": 0.02,
+    "share of gap": 0.0137645055,
+    "gap, New England": 0.5641189029,
+    "gap, GEF14": -3.1954673677
+   },
+   "e04": {
+    "New England date": "2015-01-25",
+    "GEF14 date": "2010-01-24",
+    "TwistTS": 1.0883408696,
+    "TBATS": 0.9124249863,
+    "gap": 0.1759158833,
+    "share of cells": 0.02,
+    "share of gap": 0.0108905879,
+    "gap, New England": 0.1766158721,
+    "gap, GEF14": 0.1689159949
+   },
+   "e05": {
+    "New England date": "2015-02-01",
+    "GEF14 date": "2010-01-31",
+    "TwistTS": 1.2083669704,
+    "TBATS": 0.4525798721,
+    "gap": 0.7557870983,
+    "share of cells": 0.02,
+    "share of gap": 0.0467892134,
+    "gap, New England": 0.3011509307,
+    "gap, GEF14": 5.3021487743
+   },
+   "e06": {
+    "New England date": "2015-02-08",
+    "GEF14 date": "2010-02-07",
+    "TwistTS": 0.4209204913,
+    "TBATS": 0.5251789194,
+    "gap": -0.1042584281,
+    "share of cells": 0.02,
+    "share of gap": -0.0064544233,
+    "gap, New England": -0.1195000835,
+    "gap, GEF14": 0.0481581266
+   },
+   "e07": {
+    "New England date": "2015-02-15",
+    "GEF14 date": "2010-02-14",
+    "TwistTS": 1.6474777858,
+    "TBATS": 0.7723519896,
+    "gap": 0.8751257962,
+    "share of cells": 0.02,
+    "share of gap": 0.0541772249,
+    "gap, New England": 0.6868431247,
+    "gap, GEF14": 2.7579525111
+   },
+   "e08": {
+    "New England date": "2015-02-22",
+    "GEF14 date": "2010-02-21",
+    "TwistTS": 1.8329875778,
+    "TBATS": 1.3036835472,
+    "gap": 0.5293040306,
+    "share of cells": 0.02,
+    "share of gap": 0.0327681159,
+    "gap, New England": 0.6515776485,
+    "gap, GEF14": -0.6934321484
+   },
+   "e09": {
+    "New England date": "2015-03-01",
+    "GEF14 date": "2010-02-28",
+    "TwistTS": 2.4929653556,
+    "TBATS": 2.9060019815,
+    "gap": -0.4130366259,
+    "share of cells": 0.02,
+    "share of gap": -0.0255702418,
+    "gap, New England": -0.356096797,
+    "gap, GEF14": -0.9824349157
+   },
+   "e10": {
+    "New England date": "2015-03-08",
+    "GEF14 date": "2010-03-07",
+    "TwistTS": 1.7244761606,
+    "TBATS": 2.3538361284,
+    "gap": -0.6293599678,
+    "share of cells": 0.02,
+    "share of gap": -0.0389623717,
+    "gap, New England": -0.3946199224,
+    "gap, GEF14": -2.9767604223
+   },
+   "e11": {
+    "New England date": "2015-03-15",
+    "GEF14 date": "2010-03-14",
+    "TwistTS": 0.4540319011,
+    "TBATS": 0.4544696727,
+    "gap": -0.0004377716,
+    "share of cells": 0.02,
+    "share of gap": -2.71015e-05,
+    "gap, New England": -0.0383226912,
+    "gap, GEF14": 0.3784114247
+   },
+   "e12": {
+    "New England date": "2015-03-22",
+    "GEF14 date": "2010-03-21",
+    "TwistTS": 0.7884027564,
+    "TBATS": 0.9994931465,
+    "gap": -0.2110903901,
+    "share of cells": 0.02,
+    "share of gap": -0.0130681687,
+    "gap, New England": -0.1749561912,
+    "gap, GEF14": -0.5724323789
+   },
+   "e13": {
+    "New England date": "2015-03-29",
+    "GEF14 date": "2010-03-28",
+    "TwistTS": 0.9608039027,
+    "TBATS": 0.9641434577,
+    "gap": -0.003339555,
+    "share of cells": 0.02,
+    "share of gap": -0.0002067449,
+    "gap, New England": -0.1011026595,
+    "gap, GEF14": 0.9742914894
+   },
+   "e14": {
+    "New England date": "2015-04-05",
+    "GEF14 date": "2010-04-04",
+    "TwistTS": 0.5506625542,
+    "TBATS": 0.8577574676,
+    "gap": -0.3070949134,
+    "share of cells": 0.02,
+    "share of gap": -0.0190116098,
+    "gap, New England": -0.3446070362,
+    "gap, GEF14": 0.0680263147
+   },
+   "e15": {
+    "New England date": "2015-04-12",
+    "GEF14 date": "2010-04-11",
+    "TwistTS": 0.5767300284,
+    "TBATS": 1.0217784707,
+    "gap": -0.4450484424,
+    "share of cells": 0.02,
+    "share of gap": -0.027552027,
+    "gap, New England": -0.4697066994,
+    "gap, GEF14": -0.1984658722
+   },
+   "e16": {
+    "New England date": "2015-04-19",
+    "GEF14 date": "2010-04-18",
+    "TwistTS": 0.1505787916,
+    "TBATS": 0.198078909,
+    "gap": -0.0475001174,
+    "share of cells": 0.02,
+    "share of gap": -0.0029406339,
+    "gap, New England": -0.0601144735,
+    "gap, GEF14": 0.078643443
+   },
+   "e17": {
+    "New England date": "2015-04-26",
+    "GEF14 date": "2010-04-25",
+    "TwistTS": 0.6577710557,
+    "TBATS": 0.4772654799,
+    "gap": 0.1805055758,
+    "share of cells": 0.02,
+    "share of gap": 0.0111747262,
+    "gap, New England": 0.0693336336,
+    "gap, GEF14": 1.2922249974
+   },
+   "e18": {
+    "New England date": "2015-05-03",
+    "GEF14 date": "2010-05-02",
+    "TwistTS": 0.6326815473,
+    "TBATS": 0.6105644152,
+    "gap": 0.0221171321,
+    "share of cells": 0.02,
+    "share of gap": 0.0013692258,
+    "gap, New England": 0.0565738571,
+    "gap, GEF14": -0.3224501179
+   },
+   "e19": {
+    "New England date": "2015-05-10",
+    "GEF14 date": "2010-05-09",
+    "TwistTS": 0.7389888429,
+    "TBATS": 0.6315215103,
+    "gap": 0.1074673326,
+    "share of cells": 0.02,
+    "share of gap": 0.0066530799,
+    "gap, New England": 0.007847839,
+    "gap, GEF14": 1.1036622685
+   },
+   "e20": {
+    "New England date": "2015-05-17",
+    "GEF14 date": "2010-05-16",
+    "TwistTS": 2.0451779422,
+    "TBATS": 1.7767237405,
+    "gap": 0.2684542018,
+    "share of cells": 0.02,
+    "share of gap": 0.0166194434,
+    "gap, New England": 0.0358754736,
+    "gap, GEF14": 2.5942414836
+   },
+   "e21": {
+    "New England date": "2015-05-24",
+    "GEF14 date": "2010-05-23",
+    "TwistTS": 3.1541494095,
+    "TBATS": 2.4898157259,
+    "gap": 0.6643336836,
+    "share of cells": 0.02,
+    "share of gap": 0.0411275219,
+    "gap, New England": 0.7513132238,
+    "gap, GEF14": -0.2054617184
+   },
+   "e22": {
+    "New England date": "2015-05-31",
+    "GEF14 date": "2010-05-30",
+    "TwistTS": 3.2175997673,
+    "TBATS": 2.1559333968,
+    "gap": 1.0616663705,
+    "share of cells": 0.02,
+    "share of gap": 0.0657255654,
+    "gap, New England": 1.3063616642,
+    "gap, GEF14": -1.385286566
+   },
+   "e23": {
+    "New England date": "2015-06-07",
+    "GEF14 date": "2010-06-06",
+    "TwistTS": 2.4210365947,
+    "TBATS": 2.064949486,
+    "gap": 0.3560871087,
+    "share of cells": 0.02,
+    "share of gap": 0.0220446151,
+    "gap, New England": 0.4269665229,
+    "gap, GEF14": -0.3527070333
+   },
+   "e24": {
+    "New England date": "2015-06-14",
+    "GEF14 date": "2010-06-13",
+    "TwistTS": 2.481693614,
+    "TBATS": 1.229655921,
+    "gap": 1.252037693,
+    "share of cells": 0.02,
+    "share of gap": 0.0775110595,
+    "gap, New England": 1.527058094,
+    "gap, GEF14": -1.4981663177
+   },
+   "e25": {
+    "New England date": "2015-06-21",
+    "GEF14 date": "2010-06-20",
+    "TwistTS": 1.6795463045,
+    "TBATS": 1.5792763651,
+    "gap": 0.1002699394,
+    "share of cells": 0.02,
+    "share of gap": 0.0062075042,
+    "gap, New England": 0.1164037873,
+    "gap, GEF14": -0.0610685391
+   },
+   "e26": {
+    "New England date": "2015-06-28",
+    "GEF14 date": "2010-06-27",
+    "TwistTS": 3.4409442465,
+    "TBATS": 1.9569387532,
+    "gap": 1.4840054932,
+    "share of cells": 0.02,
+    "share of gap": 0.0918717054,
+    "gap, New England": 1.5716881565,
+    "gap, GEF14": 0.6071788608
+   },
+   "e27": {
+    "New England date": "2015-07-05",
+    "GEF14 date": "2010-07-04",
+    "TwistTS": 8.0449733504,
+    "TBATS": 4.6166527944,
+    "gap": 3.428320556,
+    "share of cells": 0.02,
+    "share of gap": 0.2122402226,
+    "gap, New England": 2.9615582934,
+    "gap, GEF14": 8.095943182
+   },
+   "e28": {
+    "New England date": "2015-07-12",
+    "GEF14 date": "2010-07-11",
+    "TwistTS": 2.3068640656,
+    "TBATS": 2.5748552665,
+    "gap": -0.2679912009,
+    "share of cells": 0.02,
+    "share of gap": -0.01659078,
+    "gap, New England": -0.4182286306,
+    "gap, GEF14": 1.2343830964
+   },
+   "e29": {
+    "New England date": "2015-07-19",
+    "GEF14 date": "2010-07-18",
+    "TwistTS": 5.0405363134,
+    "TBATS": 3.9927139987,
+    "gap": 1.0478223147,
+    "share of cells": 0.02,
+    "share of gap": 0.0648685086,
+    "gap, New England": 1.1431764395,
+    "gap, GEF14": 0.0942810672
+   },
+   "e30": {
+    "New England date": "2015-07-26",
+    "GEF14 date": "2010-07-25",
+    "TwistTS": 6.8754356953,
+    "TBATS": 3.2660230936,
+    "gap": 3.6094126017,
+    "share of cells": 0.02,
+    "share of gap": 0.223451256,
+    "gap, New England": 3.5464391213,
+    "gap, GEF14": 4.2391474059
+   },
+   "e31": {
+    "New England date": "2015-08-02",
+    "GEF14 date": "2010-08-01",
+    "TwistTS": 2.7358156173,
+    "TBATS": 2.5114941787,
+    "gap": 0.2243214386,
+    "share of cells": 0.02,
+    "share of gap": 0.0138872755,
+    "gap, New England": -0.4593040972,
+    "gap, GEF14": 7.0605767964
+   },
+   "e32": {
+    "New England date": "2015-08-09",
+    "GEF14 date": "2010-08-08",
+    "TwistTS": 6.3842556107,
+    "TBATS": 2.8476815921,
+    "gap": 3.5365740185,
+    "share of cells": 0.02,
+    "share of gap": 0.2189419702,
+    "gap, New England": 3.8789955018,
+    "gap, GEF14": 0.1123591858
+   },
+   "e33": {
+    "New England date": "2015-08-16",
+    "GEF14 date": "2010-08-15",
+    "TwistTS": 1.893421598,
+    "TBATS": 2.1826737893,
+    "gap": -0.2892521913,
+    "share of cells": 0.02,
+    "share of gap": -0.0179070039,
+    "gap, New England": -0.2520678713,
+    "gap, GEF14": -0.6610953919
+   },
+   "e34": {
+    "New England date": "2015-08-23",
+    "GEF14 date": "2010-08-22",
+    "TwistTS": 1.3900425938,
+    "TBATS": 1.7668503779,
+    "gap": -0.376807784,
+    "share of cells": 0.02,
+    "share of gap": -0.0233273892,
+    "gap, New England": -0.2986774762,
+    "gap, GEF14": -1.1581108621
+   },
+   "e35": {
+    "New England date": "2015-08-30",
+    "GEF14 date": "2010-08-29",
+    "TwistTS": 4.0318478663,
+    "TBATS": 2.2882304067,
+    "gap": 1.7436174595,
+    "share of cells": 0.02,
+    "share of gap": 0.1079437444,
+    "gap, New England": 2.0571615766,
+    "gap, GEF14": -1.3918237113
+   },
+   "e36": {
+    "New England date": "2015-09-06",
+    "GEF14 date": "2010-09-05",
+    "TwistTS": 3.1571911619,
+    "TBATS": 2.4511827102,
+    "gap": 0.7060084516,
+    "share of cells": 0.02,
+    "share of gap": 0.0437075205,
+    "gap, New England": 0.9004046559,
+    "gap, GEF14": -1.2379535913
+   },
+   "e37": {
+    "New England date": "2015-09-13",
+    "GEF14 date": "2010-09-12",
+    "TwistTS": 1.6278068957,
+    "TBATS": 4.2873695932,
+    "gap": -2.6595626976,
+    "share of cells": 0.02,
+    "share of gap": -0.1646480164,
+    "gap, New England": -3.2606498745,
+    "gap, GEF14": 3.351309072
+   },
+   "e38": {
+    "New England date": "2015-09-20",
+    "GEF14 date": "2010-09-19",
+    "TwistTS": 3.7764247728,
+    "TBATS": 4.1215422745,
+    "gap": -0.3451175017,
+    "share of cells": 0.02,
+    "share of gap": -0.0213655095,
+    "gap, New England": -0.3663647577,
+    "gap, GEF14": -0.1326449423
+   },
+   "e39": {
+    "New England date": "2015-09-27",
+    "GEF14 date": "2010-09-26",
+    "TwistTS": 1.4904320697,
+    "TBATS": 1.1627263714,
+    "gap": 0.3277056984,
+    "share of cells": 0.02,
+    "share of gap": 0.0202875808,
+    "gap, New England": 0.0197183883,
+    "gap, GEF14": 3.407578799
+   },
+   "e40": {
+    "New England date": "2015-10-04",
+    "GEF14 date": "2010-10-03",
+    "TwistTS": 0.3334997237,
+    "TBATS": 0.7551118773,
+    "gap": -0.4216121536,
+    "share of cells": 0.02,
+    "share of gap": -0.0261011349,
+    "gap, New England": -0.3832033211,
+    "gap, GEF14": -0.8057004783
+   },
+   "e41": {
+    "New England date": "2015-10-11",
+    "GEF14 date": "2010-10-10",
+    "TwistTS": 0.20567923,
+    "TBATS": 0.2306453311,
+    "gap": -0.0249661011,
+    "share of cells": 0.02,
+    "share of gap": -0.0015455996,
+    "gap, New England": -0.013306686,
+    "gap, GEF14": -0.1415602521
+   },
+   "e42": {
+    "New England date": "2015-10-18",
+    "GEF14 date": "2010-10-17",
+    "TwistTS": 0.1833372584,
+    "TBATS": 0.2032795542,
+    "gap": -0.0199422958,
+    "share of cells": 0.02,
+    "share of gap": -0.0012345862,
+    "gap, New England": -0.0152859167,
+    "gap, GEF14": -0.0665060869
+   },
+   "e43": {
+    "New England date": "2015-10-25",
+    "GEF14 date": "2010-10-24",
+    "TwistTS": 0.4480882587,
+    "TBATS": 0.2403813698,
+    "gap": 0.2077068889,
+    "share of cells": 0.02,
+    "share of gap": 0.0128587032,
+    "gap, New England": 0.2334805043,
+    "gap, GEF14": -0.0500292655
+   },
+   "e44": {
+    "New England date": "2015-11-01",
+    "GEF14 date": "2010-10-31",
+    "TwistTS": 0.1935864589,
+    "TBATS": 0.159043139,
+    "gap": 0.03454332,
+    "share of cells": 0.02,
+    "share of gap": 0.0021385054,
+    "gap, New England": 0.0162229629,
+    "gap, GEF14": 0.2177468903
+   },
+   "e45": {
+    "New England date": "2015-11-08",
+    "GEF14 date": "2010-11-07",
+    "TwistTS": 0.3099718774,
+    "TBATS": 0.2243832555,
+    "gap": 0.085588622,
+    "share of cells": 0.02,
+    "share of gap": 0.0052986143,
+    "gap, New England": 0.0699505547,
+    "gap, GEF14": 0.2419692945
+   },
+   "e46": {
+    "New England date": "2015-11-15",
+    "GEF14 date": "2010-11-14",
+    "TwistTS": 0.5634230122,
+    "TBATS": 0.4841604068,
+    "gap": 0.0792626054,
+    "share of cells": 0.02,
+    "share of gap": 0.0049069837,
+    "gap, New England": 0.0785904902,
+    "gap, GEF14": 0.085983757
+   },
+   "e47": {
+    "New England date": "2015-11-22",
+    "GEF14 date": "2010-11-21",
+    "TwistTS": 0.736554201,
+    "TBATS": 0.8058069442,
+    "gap": -0.0692527432,
+    "share of cells": 0.02,
+    "share of gap": -0.0042872939,
+    "gap, New England": -0.0823533819,
+    "gap, GEF14": 0.0617536432
+   },
+   "e48": {
+    "New England date": "2015-11-29",
+    "GEF14 date": "2010-11-28",
+    "TwistTS": 1.1599517461,
+    "TBATS": 1.252536301,
+    "gap": -0.0925845549,
+    "share of cells": 0.02,
+    "share of gap": -0.005731718,
+    "gap, New England": 0.0656765801,
+    "gap, GEF14": -1.6751959053
+   },
+   "e49": {
+    "New England date": "2015-12-06",
+    "GEF14 date": "2010-12-05",
+    "TwistTS": 0.7775339278,
+    "TBATS": 1.3234212313,
+    "gap": -0.5458873035,
+    "share of cells": 0.02,
+    "share of gap": -0.033794752,
+    "gap, New England": 0.059431961,
+    "gap, GEF14": -6.5990799483
+   },
+   "e50": {
+    "New England date": "2015-12-13",
+    "GEF14 date": "2010-12-12",
+    "TwistTS": 1.2786242819,
+    "TBATS": 1.2329910778,
+    "gap": 0.0456332041,
+    "share of cells": 0.02,
+    "share of gap": 0.0028250571,
+    "gap, New England": 0.0348084316,
+    "gap, GEF14": 0.1538809291
+   }
+  },
+  "concentration": {
+   "cells": 550,
+   "share TwistTS worse": 0.5781818181818181,
+   "top 10% of cells": 1.0579346325452679,
+   "top 25% of cells": 1.53724426994449,
+   "origins where the mean gap is positive": 29
+  },
+  "seasonal bias share of MSE, all origins": {
+   "New England": {
+    "all": 0.12431867374892731,
+    "shape": 0.09899288479885925
+   },
+   "GEF14": {
+    "all": -0.029514955831734583,
+    "shape": -0.02947768384681876
+   }
+  },
+  "Mean residual path of the last weeks (same weekdays) against the forecast error, all series, 50 origins": {
+   "last 1": {
+    "corr": 0.1107120779,
+    "corr shape": 0.0835380516,
+    "corr level": 0.1217850024,
+    "slope shape": 0.0839780964,
+    "MSE of the residual path mean": 1.9996749303,
+    "MSE left, all": 1.8201634704,
+    "MSE left, shape": 1.8233468405
+   },
+   "last 2": {
+    "corr": 0.1932775758,
+    "corr shape": 0.1163270127,
+    "corr level": 0.2248328011,
+    "slope shape": 0.163757435,
+    "MSE of the residual path mean": 1.0082407998,
+    "MSE left, all": 1.2467578175,
+    "MSE left, shape": 1.3393452561
+   },
+   "last 4": {
+    "corr": 0.2308565114,
+    "corr shape": 0.1429908568,
+    "corr level": 0.2661403561,
+    "slope shape": 0.2706762008,
+    "MSE of the residual path mean": 0.5762321794,
+    "MSE left, all": 1.0478470229,
+    "MSE left, shape": 1.1279957402
+   },
+   "last 8": {
+    "corr": 0.2182064228,
+    "corr shape": 0.1440051008,
+    "corr level": 0.2463021564,
+    "slope shape": 0.3480555559,
+    "MSE of the residual path mean": 0.3939527605,
+    "MSE left, all": 1.0082881497,
+    "MSE left, shape": 1.0520203692
+   },
+   "last 13": {
+    "corr": 0.1239394493,
+    "corr shape": 0.0905567908,
+    "corr level": 0.1366841999,
+    "slope shape": 0.2623299299,
+    "MSE of the residual path mean": 0.2719735635,
+    "MSE left, all": 1.0490963048,
+    "MSE left, shape": 1.0566436004
+   },
+   "whole window": {
+    "corr": -0.0554083548,
+    "corr shape": -0.039716323,
+    "corr level": -0.0645268147,
+    "slope shape": -1.4771116605,
+    "MSE of the residual path mean": 0.0010028448,
+    "MSE left, all": 1.003131176,
+    "MSE left, shape": 1.0028587265
+   }
+  },
+  "Mean residual path of the last weeks (same weekdays) against the forecast error, GEF14, 50 origins": {
+   "last 1": {
+    "corr": -0.2169433374,
+    "corr shape": -0.1171401485,
+    "corr level": -0.2511105659,
+    "slope shape": -0.1197629839,
+    "MSE of the residual path mean": 3.5489936821,
+    "MSE left, all": 2.5376000187,
+    "MSE left, shape": 2.1858286915
+   },
+   "last 2": {
+    "corr": -0.1073890165,
+    "corr shape": -0.1044884039,
+    "corr level": -0.1084940597,
+    "slope shape": -0.1596466839,
+    "MSE of the residual path mean": 1.6243386961,
+    "MSE left, all": 1.6477093616,
+    "MSE left, shape": 1.5651422359
+   },
+   "last 4": {
+    "corr": -0.0023657076,
+    "corr shape": -0.1150142748,
+    "corr level": 0.0391721477,
+    "slope shape": -0.2734121407,
+    "MSE of the residual path mean": 0.5844522919,
+    "MSE left, all": 1.1801824198,
+    "MSE left, shape": 1.2737214808
+   },
+   "last 8": {
+    "corr": 0.0026233478,
+    "corr shape": -0.0400226927,
+    "corr level": 0.0164393989,
+    "slope shape": -0.1391977544,
+    "MSE of the residual path mean": 0.3340157384,
+    "MSE left, all": 1.0997961477,
+    "MSE left, shape": 1.1056850088
+   },
+   "last 13": {
+    "corr": -0.0318671542,
+    "corr shape": -0.1025700114,
+    "corr level": -0.0077070473,
+    "slope shape": -0.4605819209,
+    "MSE of the residual path mean": 0.1865545794,
+    "MSE left, all": 1.0712974378,
+    "MSE left, shape": 1.095277738
+   },
+   "whole window": {
+    "corr": 0.0392475725,
+    "corr shape": 0.0262641675,
+    "corr level": 0.0473520881,
+    "slope shape": 0.6838571199,
+    "MSE of the residual path mean": 0.0033545344,
+    "MSE left, all": 0.9984064776,
+    "MSE left, shape": 0.9994576159
+   }
+  },
+  "Mean residual path of the last weeks (same weekdays) against the forecast error, New England, 50 origins": {
+   "last 1": {
+    "corr": 0.1723874456,
+    "corr shape": 0.1160209631,
+    "corr level": 0.1960788751,
+    "slope shape": 0.1163136992,
+    "MSE of the residual path mean": 1.8447430551,
+    "MSE left, all": 1.6877783648,
+    "MSE left, shape": 1.763514844
+   },
+   "last 2": {
+    "corr": 0.2465985859,
+    "corr shape": 0.1495652822,
+    "corr level": 0.2877268694,
+    "slope shape": 0.2079705744,
+    "MSE of the residual path mean": 0.9466310101,
+    "MSE left, all": 1.1727721631,
+    "MSE left, shape": 1.3020747443
+   },
+   "last 4": {
+    "corr": 0.2637495272,
+    "corr shape": 0.1764597757,
+    "corr level": 0.2993609868,
+    "slope shape": 0.3243793031,
+    "MSE of the residual path mean": 0.5754101682,
+    "MSE left, all": 1.0234278105,
+    "MSE left, shape": 1.1039419511
+   },
+   "last 8": {
+    "corr": 0.246536015,
+    "corr shape": 0.1654499425,
+    "corr level": 0.2778723203,
+    "slope shape": 0.383842342,
+    "MSE of the residual path mean": 0.3999464627,
+    "MSE left, all": 0.9914026202,
+    "MSE left, shape": 1.0431623739
+   },
+   "last 13": {
+    "corr": 0.1422898475,
+    "corr shape": 0.1111920316,
+    "corr level": 0.1544389479,
+    "slope shape": 0.3076256789,
+    "MSE of the residual path mean": 0.2805154619,
+    "MSE left, all": 1.0449996368,
+    "MSE left, shape": 1.0502665705
+   },
+   "whole window": {
+    "corr": -0.0857075041,
+    "corr shape": -0.0576463656,
+    "corr level": -0.1023256694,
+    "slope shape": -2.3557232283,
+    "MSE of the residual path mean": 0.0007676758,
+    "MSE left, all": 1.0040030018,
+    "MSE left, shape": 1.0034201208
+   }
+  },
+  "Correlation of the shape of the forecast error with that of the residuals, by their age in weeks, 50 origins": {
+   "1-4": {
+    "GEF14": -0.1150142748,
+    "New England": 0.1764597757
+   },
+   "5-8": {
+    "GEF14": 0.0566925405,
+    "New England": 0.0841178369
+   },
+   "9-12": {
+    "GEF14": -0.0748083184,
+    "New England": -0.0066699695
+   },
+   "13-16": {
+    "GEF14": 0.0720908537,
+    "New England": -0.0424514139
+   },
+   "17-20": {
+    "GEF14": -0.0338186946,
+    "New England": -0.0219494045
+   },
+   "21-24": {
+    "GEF14": 0.1810269688,
+    "New England": -0.1289825309
+   },
+   "25-28": {
+    "GEF14": -0.0374650421,
+    "New England": -0.1289393168
+   },
+   "29-32": {
+    "GEF14": -0.0140219262,
+    "New England": -0.1850361365
+   },
+   "33-36": {
+    "GEF14": -0.0374264519,
+    "New England": -0.1351902181
+   },
+   "37-40": {
+    "GEF14": -0.0485830959,
+    "New England": -0.1187521659
+   },
+   "41-44": {
+    "GEF14": -0.0691252105,
+    "New England": -0.0814062355
+   },
+   "45-48": {
+    "GEF14": -0.073249239,
+    "New England": 0.0915581497
+   },
+   "49-52": {
+    "GEF14": 0.0901966259,
+    "New England": 0.2186755238
+   },
+   "53-56": {
+    "GEF14": 0.1227379698,
+    "New England": 0.2205619339
+   },
+   "57-60": {
+    "GEF14": -0.0542396073,
+    "New England": 0.1515823751
+   },
+   "61-64": {
+    "GEF14": -0.0970478541,
+    "New England": 0.066289833
+   },
+   "65-68": {
+    "GEF14": -0.0277959354,
+    "New England": -0.0418519606
+   },
+   "69-72": {
+    "GEF14": 0.0551742002,
+    "New England": 0.0210177294
+   },
+   "73-76": {
+    "GEF14": 0.0200676045,
+    "New England": -0.0268229729
+   },
+   "77-80": {
+    "GEF14": 0.0401059365,
+    "New England": -0.1780452699
+   },
+   "81-84": {
+    "GEF14": -0.0733004465,
+    "New England": -0.0007947367
+   },
+   "85-88": {
+    "GEF14": 0.0466348503,
+    "New England": 0.0059689451
+   },
+   "89-92": {
+    "GEF14": 0.0371525872,
+    "New England": -0.0914406915
+   },
+   "93-96": {
+    "GEF14": -0.0152819307,
+    "New England": 0.0624562369
+   },
+   "97-100": {
+    "GEF14": 0.0565606777,
+    "New England": -0.0052925557
+   }
+  },
+  "Does TBATS depart from TwistTS where the recent residuals say so? (last 4 weeks; origins with TBATS)": {
+   "all": {
+    "corr(TBATS - TwistTS, recent residual), shape": 0.0837128082,
+    "MSE TwistTS": 1.9078569318,
+    "less recent residual, shape only": 1.9804324704,
+    "less recent residual": 1.9991422061,
+    "MSE TBATS": 1.5847965322
+   },
+   "GEF14": {
+    "corr(TBATS - TwistTS, recent residual), shape": -0.0177684357,
+    "MSE TwistTS": 3.2692627246,
+    "less recent residual, shape only": 3.5111396782,
+    "less recent residual": 3.8583263933,
+    "MSE TBATS": 2.7925772826
+   },
+   "New England": {
+    "corr(TBATS - TwistTS, recent residual), shape": 0.0990371744,
+    "MSE TwistTS": 1.7717163525,
+    "less recent residual, shape only": 1.8273617496,
+    "less recent residual": 1.8132237874,
+    "MSE TBATS": 1.4640184572
+   }
+  },
+  "shares with 90% intervals": {
+   "GEF14": [
+    0.13413912767210792,
+    -0.03454224745483112,
+    0.4060877113239617
+   ],
+   "shape": [
+    0.04294926673974419,
+    -0.0030772739816896577,
+    0.1113544041213465
+   ],
+   "summer origins": [
+    0.9811426883883979,
+    0.6159528426498387,
+    1.8628710034560572
+   ]
+  }
+ }
+}

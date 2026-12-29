@@ -1,3 +1,10 @@
+twist v0.37.5 (Release date: unreleased)
+=======
+
+Changes:
+* New experiment only; the package is unchanged. `experiments/electricity/error_analysis.py` locates the difference between the forecast errors of `TwistTS` and TBATS on the exploration data of the electricity study (`experiments/electricity/results/error_analysis.md`, `.json`, `.csv`). Hourly TBATS now has 22 origins instead of 8.
+* Hourly, the gap is in the shape of the day (108% of it; the daily level has -8%), at hours 13 to 19 (82%), and largest in GEF14 (59%). `TwistTS` forecasts nearly the same daily profile all year while the actual one changes with the season; its mean residual shape of the last four weeks has a correlation of 0.81 (GEF14) and 0.66 (New England) with the shape of the forecast error. Daily, the small gap is in the level of a few summer weeks.
+
 twist v0.37.4 (Release date: unreleased)
 =======
 
