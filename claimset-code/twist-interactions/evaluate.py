@@ -3,9 +3,9 @@
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
 """Rules for choosing blocks of cross terms, compared on the output of simulate.py.
 
-Even replications are the tuning set, odd ones the assessment set; they share no random numbers. A threshold is
-the value of its grid with the lowest mean RMSSE on the tuning set (one for all blocks, per frequency). Everything
-reported is on the assessment set, every cell of the design with the same weight.
+Two folds, even and odd replications, share no random numbers. A threshold is the value of its grid with the lowest
+mean RMSSE on one fold (one for all blocks, per frequency) and is applied to the other fold only, both ways round, so
+no series is judged by a threshold it helped to choose. Every cell of the design has the same weight.
 
 A rule decides on each block by itself, against the defaults without any block, except "cv best set".
 
@@ -61,6 +61,8 @@ class Data:
         cell = self.info[["kind", "size", "phi", "noise"]].astype(str).agg("|".join, axis=1)
         self.cell = pd.factorize(cell)[0]
         self.tune = (self.info.rep % 2 == 0).to_numpy()
+        self.w = 1 / np.bincount(self.cell)[self.cell]
+        self.w /= self.w.sum()
         self.true = np.array([[r["kind"] == b for b in self.blocks] for r in self.R])
 
     def index(self, picks):
@@ -74,11 +76,13 @@ class Data:
 
 
 def rules(D):
-    """{name: (picks of the blocks, tuned threshold or None)}; thresholds from the tuning set."""
+    """{name: (picks of the blocks, thresholds chosen on the even and on the odd fold, or None)}."""
     def tuned(f, grid):
-        loss = [D.value(D.index(f(c)))[D.tune].mean() for c in grid]
-        c = grid[int(np.argmin(loss))]
-        return f(c), float(c)
+        losses, picks, chosen = np.array([D.value(D.index(f(c))) * D.w for c in grid]), np.zeros((S, B), bool), []
+        for fold in (D.tune, ~D.tune):
+            chosen.append(float(grid[int(np.argmin(losses[:, fold].sum(1)))]))
+            picks[~fold] = f(chosen[-1])[~fold]
+        return picks, chosen
     B, S = len(D.blocks), len(D.R)
     out = {"always A": (np.zeros((S, B), bool), None), "always all blocks": (np.ones((S, B), bool), None)}
     if B > 1:
@@ -100,8 +104,10 @@ def rules(D):
     out["null spectrum, onestep, and cv > 0"] = ((D.p["onestep", "spectrum"] <= 0.05) & (D.cvgain > 0), None)
     out["AIC, effective n"], out["BIC, effective n"] = (D.aic, None), (D.bic, None)
     out["oracle, true block"] = (D.true, None)
-    means = np.array([[D.rmsse[D.tune & (D.cell == c), k].mean() for k in range(len(D.sets))] for c in range(D.cell.max() + 1)])
-    idx = means.argmin(1)[D.cell]
+    idx = np.zeros(S, int)
+    for fold in (D.tune, ~D.tune):
+        means = np.array([D.rmsse[fold & (D.cell == c)].mean(0) for c in range(D.cell.max() + 1)])
+        idx[~fold] = means.argmin(1)[D.cell[~fold]]
     out["oracle, best set of the cell"] = (np.array([[b in D.sets[k] for b in D.blocks] for k in idx]), None)
     best = D.rmsse.argmin(1)
     out["oracle, best set of the series"] = (np.array([[b in D.sets[k] for b in D.blocks] for k in best]), None)
@@ -116,12 +122,13 @@ def table(d, digits=3):
 
 
 def evaluate(D):
-    text, results, on = [f"## {D.freq.capitalize()} data"], [], ~D.tune
+    text, results, on = [f"## {D.freq.capitalize()} data"], [], np.ones(len(D.R), bool)
+    mean = lambda x: float(D.w @ x)
     info, R = D.info, rules(D)
     none = (info.kind == "none").to_numpy()
     trap = info.kind.isin(["mult", "warp", "drift"]).to_numpy()
     real = ~none & ~trap
-    text.append(f"{len(D.R)} series, {int(on.sum())} of them in the assessment set; {D.cell.max() + 1} cells.")
+    text.append(f"{len(D.R)} series, {D.cell.max() + 1} cells.")
 
     def put(title, d, digits=3, variable=None):
         text.extend([f"### {title}", table(d, digits)])
@@ -141,10 +148,10 @@ def evaluate(D):
         d = (v - all_)[on]
         cellmeans = pd.Series(v[on]).groupby(D.cell[on]).mean()
         ideal = pd.DataFrame(D.rmsse[on]).groupby(D.cell[on]).mean().min(axis=1)
-        rows[name] = {"threshold": np.nan if c is None else c, "mean RMSSE": v[on].mean(), "less A": (v - A)[on].mean(),
-                      "less all blocks": d.mean(), "s.e.": d.std(ddof=1) / np.sqrt(len(d)), "relative to A": np.exp(np.log(v / A)[on].mean()),
-                      "regret, series": (v - best)[on].mean(), "largest regret of a cell": float((cellmeans - ideal).max()),
-                      "error of the mean forecast": D.value(idx, D.miss)[on].mean()}
+        rows[name] = {"threshold": np.nan if c is None else c[0], "threshold, other fold": np.nan if c is None else c[1],
+                      "mean RMSSE": mean(v), "less A": mean(v - A), "less all blocks": mean(d), "s.e.": float(np.sqrt(np.sum((D.w * (d - mean(d))) ** 2))),
+                      "relative to A": np.exp(mean(np.log(v / A))), "regret, series": mean(v - best), "largest regret of a cell": float((cellmeans - ideal).max()),
+                      "error of the mean forecast": mean(D.value(idx, D.miss))}
         where[name] = {k: v[on & m].mean() for k, m in (("none", none), *((t, (info.kind == t).to_numpy()) for t in ("mult", "warp", "drift")),
                                                          *((f"{b}", (info.kind == b).to_numpy()) for b in D.blocks))}
         for q in (0.02, 0.2):
@@ -188,7 +195,9 @@ def evaluate(D):
     put("Adjusted strength without the interaction", pd.DataFrame(q).T.rename_axis("block"), 5)
     cost = pd.DataFrame([r["cpu"] for r in D.R]).median()
     put("CPU seconds per series (median, in the parallel run)", cost.to_frame("seconds"), 3)
-    checks = {"largest difference of the solve without blocks from predict()": max(r["repeat"] for r in D.R),
+    own, first = np.array([r["predict"] for r in D.R]), D.test[:, 0, 0]
+    checks = {"mean RMSSE at the first origin, predict()": own.mean(), "the same, solve without blocks": first.mean(),
+              "95% point of the difference of the forecasts": np.quantile([r["repeat"] for r in D.R], 0.95), "largest difference of the solve without blocks from predict()": max(r["repeat"] for r in D.R),
               "alpha at its bound": np.mean([r["alpha"] > 0.999 for r in D.R]),
               "defaults have cross terms": np.mean([r["cross"] > 0 for r in D.R])}
     put("Checks", pd.Series(checks).to_frame("value"), 4)

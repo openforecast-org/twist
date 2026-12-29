@@ -41,6 +41,8 @@ ORDERS = {"hourly": ((1, 2, 3, 4), (1, 2, 3), (1, 2)), "daily": ((1, 2, 3), (1, 
 CV = {"hourly": (12, 31), "daily": (26, 14)}            # origins, days between them
 WEEKS = {"hourly": 156, "daily": 260}                   # length of the series given to the strengths
 DRAWS = 199
+NONE_TIMES = 3                                          # replications of the cells without interaction, times this
+OTHERS = 8                                              # wait while other jobs of the machine use more cores
 
 
 def subsets(freq):
@@ -49,7 +51,7 @@ def subsets(freq):
 
 
 def cells(freq):
-    """(kind, size, phi, noise); the null and each trap get as many replications as one size."""
+    """(kind, size, phi, noise)."""
     what = [(k, s) for k in KINDS[freq] for s in SIZES] + [("none", 0.0)] + [(k, 0.0) for k in TRAPS]
     return [(k, s, p, v) for k, s in what for p in PHIS for v in NOISES]
 
@@ -146,7 +148,9 @@ def one(job, check=False):
             test[i, j] = np.sqrt(np.mean((y[o:o + s["H"]] - fc) ** 2)) / scale
             signal[i, j] = np.mean((target(o) - fc) ** 2) / scale ** 2
         if j == 0:
-            rec["repeat"] = float(np.abs(got[0][0] - m.predict(np.arange(n, n + s["H"], dtype=float))).max() / scale)
+            own = m.predict(np.arange(n, n + s["H"], dtype=float))
+            rec["repeat"] = float(np.abs(got[0][0] - own).max() / scale)
+            rec["predict"] = float(np.sqrt(np.mean((y[o:o + s["H"]] - own) ** 2)) / scale)
             rec["mse"] = [float(g[1]) for g in got]
             e = E[:, got[-1][2]] @ got[-1][3]
             rec["rho"], rec["p"] = float(e[1:] @ e[:-1] / (e @ e)), [len(solver.where[b]) for b in BLOCKS[freq]]
@@ -184,14 +188,27 @@ def one(job, check=False):
     return rec
 
 
+def others_busy():
+    """Cores used by processes of normal priority (this script runs under nice, so it does not count itself)."""
+    def read():
+        v = np.array(open("/proc/stat").readline().split()[1:9], dtype=float)
+        return v[0], v.sum()
+    a = read()
+    time.sleep(2)
+    b = read()
+    return (b[0] - a[0]) / (b[1] - a[1]) * os.cpu_count()
+
+
 def key(job):
     freq, cell, rep, seed = job
     return [list(SETUP).index(freq), cells(freq).index(cell), rep]
 
 
 def safe(job):
+    while others_busy() > OTHERS:
+        time.sleep(15)
     try:
-        return one(job, job[2] < 0)
+        return one(job)
     except Exception as error:                         # a failure is a result: recorded and reported
         freq, (kind, size, phi, noise), rep, _ = job
         return {"freq": freq, "kind": kind, "size": size, "phi": phi, "noise": noise, "rep": rep, "failed": repr(error)}
@@ -210,7 +227,8 @@ def main():
     ap.add_argument("--pilot", type=int, default=0, help="only this many cells per frequency, with refits at three origins")
     args = ap.parse_args()
     reps = {"hourly": args.reps_hourly, "daily": args.reps_daily}
-    jobs = [(f, c, r, args.seed) for f in SETUP for c in cells(f) for r in range(reps[f])]
+    jobs = [(f, c, r, args.seed) for f in SETUP for c in cells(f)
+            for r in range(reps[f] * (NONE_TIMES if c[0] == "none" else 1))]
     rng = np.random.default_rng(1)
     if args.pilot:
         jobs = [j for f in SETUP for j in rng.permutation(np.array([j for j in jobs if j[0] == f], dtype=object))[:args.pilot].tolist()]
@@ -226,8 +244,8 @@ def main():
             if "failed" not in rec:
                 cpu[rec["freq"]].append(rec["cpu"])
             out.write(json.dumps(rec) + "\n")
+            out.flush()
             if i % 200 == 0:
-                out.flush()
                 print(i, "of", len(jobs), round(time.time() - tic), "s", failed, "failed", flush=True)
     results = [{"variable": "series simulated and fitted", "value": len(jobs) - failed, "conditions": {"data": "all"}},
                {"variable": "series failed", "value": failed, "conditions": {"data": "all"}},
