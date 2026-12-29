@@ -24,8 +24,11 @@ C   A with a clock of one year added (8766 hours; 365.25 days), which the defaul
     and all other settings: the defaults. Through the public API: periods, harmonics, cross_terms.
 D   C fitted to log(y), forecasts as in B.
 C0  control: C without the cross terms. It separates the interaction from the yearly clock itself.
-    Hourly at every second of the 22 origins only, from the first: decided for its cost while the
-    fits of C were running, before any forecast error was computed.
+
+Hourly origins (reduced for cost, before any forecast error was computed: with a yearly clock no two
+hours share their places in all cycles, and a fit takes minutes): B at all 22; C and D at every
+second of the 22 from the first, 11 origins, and for GEF14, where fits are cheaper, at all 22; C0
+at every fourth, 6 origins. The main tables use the 11 origins common to A, B, C, D and TBATS.
 
 Why these orders: daily harmonics 1 to 4 can draw a rise limited to hours 13-19, and 4 is the highest
 that the default fits use often; 3 is the highest a weekly cycle of daily data has; 2 yearly
@@ -75,6 +78,16 @@ def origins(data, freq, s):
     return ea.tbats_origins(data["hourly"][s][0]) if freq == "hourly" else ad.origins(data[freq][s][0], freq)
 
 
+def arm_origins(data, freq, arm, s):
+    """The origins at which an arm is fitted (hourly: see above; daily: all)."""
+    o = origins(data, freq, s)
+    if freq == "daily" or arm == "B":
+        return o
+    if arm == "A":
+        return o[:1]                                   # the check of the cache
+    return o[::4] if arm == "C0" else o if s == "GEF14" else o[::2]
+
+
 def fit_path(freq, arm, s, label):
     return CACHE / freq / arm / f"{s}_{label}.json"
 
@@ -107,11 +120,9 @@ def fit_one(job):
 def run_fits(data, workers):
     jobs = []
     for freq in FREQS:
-        for arm in ("C", "D", "C0", "B", "A"):
+        for arm in ("B", "A", "C", "D", "C0"):
             for s in ad.included(data):
-                os = origins(data, freq, s)
-                os = os[:1] if (freq, arm) == ("hourly", "A") else os[::2] if (freq, arm) == ("hourly", "C0") else os
-                jobs += [(freq, arm, s, o, *window(*data[freq][s], freq, o["origin"])) for o in os
+                jobs += [(freq, arm, s, o, *window(*data[freq][s], freq, o["origin"])) for o in arm_origins(data, freq, arm, s)
                          if not fit_path(freq, arm, s, o["label"]).exists()]
     print(f"{len(jobs)} fits, {workers} workers", flush=True)
     with multiprocessing.get_context("fork").Pool(workers) as pool:
@@ -127,7 +138,7 @@ def read_fits(data, freq):
     out = {}
     for arm in ARMS:
         for s in ad.included(data):
-            for o in origins(data, freq, s):
+            for o in arm_origins(data, freq, arm, s):
                 path = fit_path(freq, arm, s, o["label"])
                 if path.exists():
                     out[arm, s, o["label"]] = json.loads(path.read_text())
@@ -151,7 +162,7 @@ def errors(data, freq, fits):
             times, y = data[freq][s]
             for j, o in enumerate(origins(data, freq, s)):
                 rec, n = fits.get((arm, s, o["label"])), o["origin"]
-                if rec is None:                        # hourly C0 at every second origin
+                if rec is None:                        # not fitted at this origin (arm_origins)
                     e[arm][i, j] = np.nan
                     continue
                 if "failed" in rec or not np.all(np.isfinite(rec["fc"])):
@@ -328,10 +339,12 @@ def evaluate(data):
         fits = read_fits(data, freq)
         e, season, failed = errors(data, freq, fits)
         labels = [o["label"] for o in origins(data, freq, names[0])]
-        S, O, H = e["A"].shape
-        control = e.pop("C0")
-        half = np.isfinite(control[0, :, 0])
-        res = out[freq] = {"series": S, "origins": O, "failed": failed}
+        S, _, H = e["A"].shape
+        res = out[freq] = {"series": S, "failed": failed}
+        full, seasons, full_labels = e, season, labels          # every origin with TBATS, C, D and C0 with gaps
+        on, half = (np.isfinite(e[m][:, :, 0]).all(0) for m in ("C", "C0"))
+        e, season, labels, O = {m: v[:, on] for m, v in e.items() if m != "C0"}, season[on], [x for x, k in zip(labels, on) if k], int(on.sum())
+        res["origins used"] = labels
         text.append(f"## {freq.capitalize()} data, {H} {'hours' if freq == 'hourly' else 'days'} ahead: {S} series x {O} origins")
 
         def put(title, key, d, digits=3):
@@ -344,9 +357,14 @@ def evaluate(data):
                 i = [names.index(s) for s in which]
                 put(f"{part}, {group} ({len(i) * O} series x origins)", f"{part}, {group}", compare({m: v[i][:, :, list(steps)] for m, v in e.items()}))
         for part, steps in parts.items():
-            sub = {m: v[:, half][:, :, list(steps)] for m, v in {**e, "C0": control}.items()}
+            sub = {m: v[:, half][:, :, list(steps)] for m, v in full.items()}
             put(f"With the control C0, {part} ({S * half.sum()} series x origins)", f"control, {part}",
-                compare({m: sub[m] for m in (*ARMS, "TBATS")}))
+                compare(sub))
+            if freq == "hourly":
+                put(f"GEF14 at all {len(full_labels)} origins, {part}", f"GEF14, {len(full_labels)} origins, {part}",
+                    compare({m: v[:1][:, :, list(steps)] for m, v in full.items() if m != "C0"}))
+                put(f"A, B and TBATS at all {len(full_labels)} origins, {part} ({S * len(full_labels)} series x origins)", f"{len(full_labels)} origins, {part}",
+                    compare({m: full[m][:, :, list(steps)] for m in ("A", "B", "TBATS")}))
         for part, steps in parts.items():
             put(f"Mean RMSSE per series, {part} ({O} origins each)", f"per series, {part}",
                 pd.DataFrame({m: rmsse(v[:, :, list(steps)]).mean(1) for m, v in e.items()}, index=pd.Index(names, name="")))
@@ -375,9 +393,9 @@ def evaluate(data):
         put("Terms of arm A: share of fits with each harmonic h of the first clock, and mean numbers of the others", "terms of A", term_table(data, freq, fits), 2)
         info = {}
         for arm in ARMS:
-            recs = [r for (a, *_), r in fits.items() if a == arm and "fc" in r]
+            recs = [r for (a, _, label), r in fits.items() if a == arm and "fc" in r and (label in labels or arm == "A")]
             cpu = [r["cpu"] for r in recs] if (freq, arm) != ("hourly", "A") else \
-                [float(np.load(ad.fit_path(freq, s, o["label"]))["cpu"]) for s in names for o in origins(data, freq, s)]
+                [float(np.load(ad.fit_path(freq, s, o["label"]))["cpu"]) for s in names for o in origins(data, freq, s) if o["label"] in labels]
             k = np.array([r["k"] for r in recs])
             extreme = ((k < 0.1) | (k > 10)).any(1)
             info[arm] = {"fits": len(recs), "failed": sum(f[0] == arm for f in failed), "CPU s, mean": float(np.mean(cpu)),
@@ -389,20 +407,20 @@ def evaluate(data):
         for arm in ("C", "D"):
             rows = []
             for (a, s, label), r in fits.items():
-                if a == arm and "fc" in r:
+                if a == arm and "fc" in r and label in labels:
                     check_matrix(r, freq)
                     rows.append({"series": s, "origin": label, **rank_of_fit(r, freq)})
             g = pd.DataFrame(rows)
             med = g.drop(columns="origin").groupby("series").median().loc[names].rename_axis("")
             med.loc["median of all"] = g.drop(columns=["origin", "series"]).median()
             med.loc["10% of all"], med.loc["90% of all"] = (g.drop(columns=["origin", "series"]).quantile(q) for q in (0.1, 0.9))
-            put(f"Arm {arm}: singular values s and shares of the interaction, medians over {O} fits", f"rank {arm}", med)
+            put(f"Arm {arm}: singular values s and shares of the interaction, medians over the {O} origins", f"rank {arm}", med)
         for i, s in enumerate(names):
-            for j, label in enumerate(labels):
-                row = {"freq": freq, "series": s, "origin": label, "season": season[j]}
-                row.update({f"rmsse_{m}": float(rmsse(v[i, j])) for m, v in e.items()})
+            for j, label in enumerate(full_labels):
+                row = {"freq": freq, "series": s, "origin": label, "season": seasons[j]}
+                row.update({f"rmsse_{m}": float(rmsse(v[i, j])) for m, v in full.items()})
                 if freq in AFTERNOON:
-                    row.update({f"rmsse_13_19_{m}": float(rmsse(v[i, j, AFTERNOON[freq]])) for m, v in e.items()})
+                    row.update({f"rmsse_13_19_{m}": float(rmsse(v[i, j, AFTERNOON[freq]])) for m, v in full.items()})
                 row.update({f"cpu_{a}": fits[a, s, label]["cpu"] for a in ARMS if (a, s, label) in fits and (freq, a) != ("hourly", "A")})
                 frames.append(row)
     a, rise, rank = amplitude(data)
