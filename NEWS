@@ -3,6 +3,8 @@ twist v0.37.8 (Release date: unreleased)
 
 Changes:
 * The required version of greybox is now 1.0.13, for its `shtick()` and `stick(interactions=True)`. This version of greybox is NOT YET RELEASED: until it is on PyPI, install it from the branch `stick-interactions` of its repository first (`pip install ./python` there), otherwise pip cannot install twist. The code of the package is unchanged and does not use `shtick()` yet.
+* New experiment: `experiments/electricity/shtick_screening.py` asks whether the strengths of `shtick()` can choose the cross terms of `TwistTS`, on the exploration data of the electricity study (`experiments/electricity/results/shtick_screening.md`, `.json`, `.csv`).
+* Hourly, the adjusted strength of day-by-year is 0.191 in GEF14 and 0.035 in New England, far above surrogates without interaction (95% points at most 0.026), and cross terms help on average in all 11 series, so the screening includes them everywhere. It separates GEF14 from New England, but does not predict the gain within New England, and leaving a block out where it is not needed could not be tested. The p-values of the ANOVA table are far too small because the residuals are autocorrelated. Daily, nothing is established.
 
 twist v0.37.7 (Release date: unreleased)
 =======

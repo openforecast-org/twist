@@ -303,7 +303,7 @@ def evaluate(data):
         def put(title, key, rows, digits=4):
             d = pd.DataFrame(rows).T.rename_axis("")
             res[key] = d.to_dict("index")
-            text.extend([f"### {title}", ad.table(d.astype({c: float for c in d.columns if d[c].dtype != object}), digits)])
+            text.extend([f"### {title}", ad.table(d.astype({c: float for c in d.columns if not isinstance(d[c].iloc[0], str)}), digits)])
 
         text.append(f"## {freq.capitalize()} data: {len(names)} series x {len(labels)} windows")
         S = {(i, b): grid(lambda r: r[i]["strength"].get(b, 0.0)) for i in (*INPUTS, "level") for b in blocks}
@@ -347,7 +347,7 @@ def evaluate(data):
             q = np.clip(np.searchsorted(cut, x, side="right") - 1, 0, 3)
             put(f"Gain of Fa by quarter of the strength, {i}", f"quarters, {i}",
                 {f"{cut[k]:.5f} to {cut[k + 1]:.5f}": {"fits": str(int((q == k).sum())), "of which GEF14": str(int((q[0] == k).sum())), "mean gain": D[q == k].mean(),
-                                                       "median gain": np.median(D[q == k]), "Fa better": (D[q == k] > 0).mean()} for k in range(4)}, 3)
+                                                       "median gain": np.median(D[q == k]), "Fa better": (D[q == k] > 0).mean()} for k in range(4) if (q == k).any()}, 3)
             keep = {"never (A)": np.zeros_like(x, bool), "always (Fa)": np.ones_like(x, bool),
                     "above null 95%, spectrum": grid(lambda r: r[i]["spectrum"][target]["p"]) <= 0.05,
                     "above null 95%, weeks": grid(lambda r: r[i]["weeks"][target]["p"]) <= 0.05,

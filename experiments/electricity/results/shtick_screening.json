@@ -1,0 +1,4448 @@
+{
+ "hourly": {
+  "series": [
+   "GEF14",
+   "ME",
+   "NH",
+   "VT",
+   "CT",
+   "RI",
+   "SEMASS",
+   "WCMASS",
+   "NEMASSBOST",
+   "MASS",
+   "TOTAL"
+  ],
+  "origins": [
+   "e01",
+   "e06",
+   "e10",
+   "e15",
+   "e20",
+   "e24",
+   "e29",
+   "e34",
+   "e38",
+   "e43",
+   "e48"
+  ],
+  "strength, raw": {
+   "GEF14": {
+    "day:week": "0.00356 (0.00070)",
+    "day:year": "0.19143 (0.00339)",
+    "week:year": "0.00577 (0.00097)",
+    "day:trend": "0.00018 (0.00029)",
+    "week:trend": "0.00147 (0.00080)",
+    "year:trend": "0.01479 (0.00280)"
+   },
+   "ME": {
+    "day:week": "0.01094 (0.00019)",
+    "day:year": "0.02884 (0.00073)",
+    "week:year": "0.00450 (0.00094)",
+    "day:trend": "0.00009 (0.00010)",
+    "week:trend": "0.00033 (0.00016)",
+    "year:trend": "0.00821 (0.00213)"
+   },
+   "NH": {
+    "day:week": "0.01127 (0.00027)",
+    "day:year": "0.03218 (0.00098)",
+    "week:year": "0.00883 (0.00326)",
+    "day:trend": "0.00004 (0.00003)",
+    "week:trend": "0.00091 (0.00046)",
+    "year:trend": "0.00502 (0.00163)"
+   },
+   "VT": {
+    "day:week": "0.01195 (0.00025)",
+    "day:year": "0.01620 (0.00145)",
+    "week:year": "0.00811 (0.00207)",
+    "day:trend": "0.00111 (0.00032)",
+    "week:trend": "0.00082 (0.00045)",
+    "year:trend": "0.00505 (0.00134)"
+   },
+   "CT": {
+    "day:week": "0.01256 (0.00042)",
+    "day:year": "0.04869 (0.00222)",
+    "week:year": "0.00869 (0.00282)",
+    "day:trend": "0.00013 (0.00007)",
+    "week:trend": "0.00061 (0.00049)",
+    "year:trend": "0.00878 (0.00283)"
+   },
+   "RI": {
+    "day:week": "0.01209 (0.00044)",
+    "day:year": "0.03955 (0.00264)",
+    "week:year": "0.00844 (0.00244)",
+    "day:trend": "0.00012 (0.00006)",
+    "week:trend": "0.00036 (0.00035)",
+    "year:trend": "0.01030 (0.00308)"
+   },
+   "SEMASS": {
+    "day:week": "0.00860 (0.00039)",
+    "day:year": "0.04675 (0.00127)",
+    "week:year": "0.00912 (0.00362)",
+    "day:trend": "0.00031 (0.00006)",
+    "week:trend": "0.00043 (0.00033)",
+    "year:trend": "0.00975 (0.00212)"
+   },
+   "WCMASS": {
+    "day:week": "0.01388 (0.00056)",
+    "day:year": "0.03327 (0.00095)",
+    "week:year": "0.01044 (0.00349)",
+    "day:trend": "0.00016 (0.00008)",
+    "week:trend": "0.00075 (0.00041)",
+    "year:trend": "0.00814 (0.00289)"
+   },
+   "NEMASSBOST": {
+    "day:week": "0.01971 (0.00079)",
+    "day:year": "0.02962 (0.00091)",
+    "week:year": "0.01302 (0.00507)",
+    "day:trend": "0.00003 (0.00003)",
+    "week:trend": "0.00083 (0.00057)",
+    "year:trend": "0.00721 (0.00151)"
+   },
+   "MASS": {
+    "day:week": "0.01444 (0.00063)",
+    "day:year": "0.03535 (0.00094)",
+    "week:year": "0.01120 (0.00426)",
+    "day:trend": "0.00012 (0.00006)",
+    "week:trend": "0.00066 (0.00042)",
+    "year:trend": "0.00820 (0.00195)"
+   },
+   "TOTAL": {
+    "day:week": "0.01317 (0.00044)",
+    "day:year": "0.03763 (0.00117)",
+    "week:year": "0.00937 (0.00328)",
+    "day:trend": "0.00011 (0.00007)",
+    "week:trend": "0.00059 (0.00036)",
+    "year:trend": "0.00762 (0.00211)"
+   }
+  },
+  "strength, onestep": {
+   "GEF14": {
+    "day:week": "0.00790 (0.00238)",
+    "day:year": "0.09028 (0.00354)",
+    "week:year": "0.00000 (0.00000)",
+    "day:trend": "0.00011 (0.00014)",
+    "week:trend": "0.00001 (0.00001)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "ME": {
+    "day:week": "0.01173 (0.00149)",
+    "day:year": "0.00594 (0.00021)",
+    "week:year": "0.00000 (0.00000)",
+    "day:trend": "0.00001 (0.00002)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "NH": {
+    "day:week": "0.01557 (0.00415)",
+    "day:year": "0.00632 (0.00014)",
+    "week:year": "0.00000 (0.00000)",
+    "day:trend": "0.00001 (0.00000)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "VT": {
+    "day:week": "0.01544 (0.00110)",
+    "day:year": "0.00445 (0.00024)",
+    "week:year": "0.00000 (0.00000)",
+    "day:trend": "0.00015 (0.00005)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "CT": {
+    "day:week": "0.01822 (0.00677)",
+    "day:year": "0.00943 (0.00037)",
+    "week:year": "0.00001 (0.00001)",
+    "day:trend": "0.00003 (0.00001)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "RI": {
+    "day:week": "0.02023 (0.00557)",
+    "day:year": "0.00837 (0.00030)",
+    "week:year": "0.00001 (0.00001)",
+    "day:trend": "0.00003 (0.00001)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "SEMASS": {
+    "day:week": "0.01330 (0.00506)",
+    "day:year": "0.00942 (0.00030)",
+    "week:year": "0.00001 (0.00001)",
+    "day:trend": "0.00007 (0.00001)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "WCMASS": {
+    "day:week": "0.02159 (0.00103)",
+    "day:year": "0.00711 (0.00036)",
+    "week:year": "0.00001 (0.00001)",
+    "day:trend": "0.00004 (0.00001)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "NEMASSBOST": {
+    "day:week": "0.02965 (0.00661)",
+    "day:year": "0.00607 (0.00023)",
+    "week:year": "0.00002 (0.00001)",
+    "day:trend": "0.00002 (0.00000)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "MASS": {
+    "day:week": "0.02267 (0.00101)",
+    "day:year": "0.00717 (0.00026)",
+    "week:year": "0.00001 (0.00001)",
+    "day:trend": "0.00003 (0.00001)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "TOTAL": {
+    "day:week": "0.01973 (0.00117)",
+    "day:year": "0.00731 (0.00024)",
+    "week:year": "0.00001 (0.00001)",
+    "day:trend": "0.00003 (0.00001)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   }
+  },
+  "strength, ma": {
+   "GEF14": {
+    "day:week": "0.01017 (0.00172)",
+    "day:year": "0.46831 (0.00280)",
+    "week:year": "0.00000 (0.00000)",
+    "day:trend": "0.00058 (0.00077)",
+    "week:trend": "0.00000 (0.00001)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "ME": {
+    "day:week": "0.01505 (0.00021)",
+    "day:year": "0.03858 (0.00099)",
+    "week:year": "0.00000 (0.00000)",
+    "day:trend": "0.00015 (0.00014)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "NH": {
+    "day:week": "0.01642 (0.00023)",
+    "day:year": "0.04993 (0.00167)",
+    "week:year": "0.00001 (0.00001)",
+    "day:trend": "0.00013 (0.00005)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "VT": {
+    "day:week": "0.01895 (0.00072)",
+    "day:year": "0.02773 (0.00253)",
+    "week:year": "0.00000 (0.00000)",
+    "day:trend": "0.00193 (0.00061)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "CT": {
+    "day:week": "0.02095 (0.00030)",
+    "day:year": "0.08731 (0.00360)",
+    "week:year": "0.00002 (0.00001)",
+    "day:trend": "0.00032 (0.00013)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "RI": {
+    "day:week": "0.02068 (0.00030)",
+    "day:year": "0.07271 (0.00371)",
+    "week:year": "0.00002 (0.00001)",
+    "day:trend": "0.00031 (0.00012)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "SEMASS": {
+    "day:week": "0.01533 (0.00031)",
+    "day:year": "0.08431 (0.00335)",
+    "week:year": "0.00001 (0.00001)",
+    "day:trend": "0.00063 (0.00012)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "WCMASS": {
+    "day:week": "0.02409 (0.00065)",
+    "day:year": "0.06168 (0.00264)",
+    "week:year": "0.00001 (0.00001)",
+    "day:trend": "0.00039 (0.00016)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "NEMASSBOST": {
+    "day:week": "0.03225 (0.00066)",
+    "day:year": "0.05531 (0.00191)",
+    "week:year": "0.00008 (0.00001)",
+    "day:trend": "0.00014 (0.00007)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "MASS": {
+    "day:week": "0.02413 (0.00058)",
+    "day:year": "0.06457 (0.00246)",
+    "week:year": "0.00004 (0.00001)",
+    "day:trend": "0.00031 (0.00012)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "TOTAL": {
+    "day:week": "0.02093 (0.00035)",
+    "day:year": "0.06452 (0.00243)",
+    "week:year": "0.00002 (0.00001)",
+    "day:trend": "0.00026 (0.00012)",
+    "week:trend": "0.00000 (0.00000)",
+    "year:trend": "0.00000 (0.00000)"
+   }
+  },
+  "null spectrum, raw": {
+   "GEF14, day:week": {
+    "observed": 0.003559008971175194,
+    "null median": 0.0,
+    "null 95%": 0.0001818260668342459,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.025505556567680818
+   },
+   "GEF14, day:year": {
+    "observed": 0.19143401597670603,
+    "null median": 0.000574090373616845,
+    "null 95%": 0.0015904845145376864,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.6748041537620696
+   },
+   "GEF14, week:year": {
+    "observed": 0.005769654368824614,
+    "null median": 0.007349936938694485,
+    "null 95%": 0.0124728259980032,
+    "above null 95%": 0.0,
+    "median p": 0.732,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 1.0
+   },
+   "GEF14, day:trend": {
+    "observed": 0.00018132720089795111,
+    "null median": 5.5947979419377027e-05,
+    "null 95%": 0.0005643026126101749,
+    "above null 95%": 0.18181818181818182,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.36363636363636365,
+    "F-test p < 0.05 under the null": 0.32556021133175445
+   },
+   "GEF14, week:trend": {
+    "observed": 0.0014705236212472687,
+    "null median": 0.001018312325084871,
+    "null 95%": 0.003413666970527782,
+    "above null 95%": 0.0,
+    "median p": 0.45,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9502641646930224
+   },
+   "GEF14, year:trend": {
+    "observed": 0.014792249150072363,
+    "null median": 0.01292318005533197,
+    "null 95%": 0.029766841895219113,
+    "above null 95%": 0.0,
+    "median p": 0.446,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 1.0
+   },
+   "New England, day:week": {
+    "observed": 0.012861252947299262,
+    "null median": 0.0,
+    "null 95%": 5.5573768047473045e-05,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.02561486609582802
+   },
+   "New England, day:year": {
+    "observed": 0.034807249948604325,
+    "null median": 0.00017947626461388346,
+    "null 95%": 0.0005393297883710287,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.5625432683548915
+   },
+   "New England, week:year": {
+    "observed": 0.0091722831370415,
+    "null median": 0.0036212696160871495,
+    "null 95%": 0.0062204542307504156,
+    "above null 95%": 0.7636363636363637,
+    "median p": 0.020999999999999998,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 1.0
+   },
+   "New England, day:trend": {
+    "observed": 0.000220505012749093,
+    "null median": 1.1692385897753323e-05,
+    "null 95%": 0.0001681522421984217,
+    "above null 95%": 0.34545454545454546,
+    "median p": 0.107,
+    "F-test p < 0.05": 0.7090909090909091,
+    "F-test p < 0.05 under the null": 0.23800327928584447
+   },
+   "New England, week:trend": {
+    "observed": 0.0006298627245286761,
+    "null median": 0.0004783570553448407,
+    "null 95%": 0.0016701235400021191,
+    "above null 95%": 0.01818181818181818,
+    "median p": 0.457,
+    "F-test p < 0.05": 0.9545454545454546,
+    "F-test p < 0.05 under the null": 0.9576789943523412
+   },
+   "New England, year:trend": {
+    "observed": 0.007829104932727088,
+    "null median": 0.005960523993600876,
+    "null 95%": 0.013926837824383064,
+    "above null 95%": 0.11818181818181818,
+    "median p": 0.336,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9999271269812353
+   }
+  },
+  "null weeks, raw": {
+   "GEF14, day:year": {
+    "observed": 0.19143401597670603,
+    "null median": 0.010137940192284945,
+    "null 95%": 0.023642305733562515,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.99635634906176
+   },
+   "GEF14, week:year": {
+    "observed": 0.005769654368824614,
+    "null median": 0.00737166563051049,
+    "null 95%": 0.01232429983144973,
+    "above null 95%": 0.0,
+    "median p": 0.7,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 1.0
+   },
+   "GEF14, day:trend": {
+    "observed": 0.00018132720089795111,
+    "null median": 0.0007505887028479179,
+    "null 95%": 0.007325385137224217,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.36363636363636365,
+    "F-test p < 0.05 under the null": 0.687192566952086
+   },
+   "GEF14, week:trend": {
+    "observed": 0.0014705236212472687,
+    "null median": 0.0009843879960998944,
+    "null 95%": 0.0033588882162236613,
+    "above null 95%": 0.0,
+    "median p": 0.384,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9211149571871016
+   },
+   "GEF14, year:trend": {
+    "observed": 0.014792249150072363,
+    "null median": 0.006475308347338573,
+    "null 95%": 0.014706765998382604,
+    "above null 95%": 0.45454545454545453,
+    "median p": 0.078,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9994534523592641
+   },
+   "New England, day:year": {
+    "observed": 0.034807249948604325,
+    "null median": 0.001769179436671251,
+    "null 95%": 0.0040424021803845194,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9899799599198397
+   },
+   "New England, week:year": {
+    "observed": 0.0091722831370415,
+    "null median": 0.004238814859569211,
+    "null 95%": 0.007422252883062387,
+    "above null 95%": 0.4909090909090909,
+    "median p": 0.056,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 1.0
+   },
+   "New England, day:trend": {
+    "observed": 0.000220505012749093,
+    "null median": 0.0001548237499725278,
+    "null 95%": 0.0012576386874035871,
+    "above null 95%": 0.1,
+    "median p": 0.575,
+    "F-test p < 0.05": 0.7090909090909091,
+    "F-test p < 0.05 under the null": 0.6370923665512844
+   },
+   "New England, week:trend": {
+    "observed": 0.0006298627245286761,
+    "null median": 0.0005485017534091442,
+    "null 95%": 0.0020392232512848577,
+    "above null 95%": 0.0,
+    "median p": 0.5,
+    "F-test p < 0.05": 0.9545454545454546,
+    "F-test p < 0.05 under the null": 0.9555110220440882
+   },
+   "New England, year:trend": {
+    "observed": 0.007829104932727088,
+    "null median": 0.0028727541994515386,
+    "null 95%": 0.006572323941194921,
+    "above null 95%": 0.7,
+    "median p": 0.025,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9997813809437056
+   }
+  },
+  "null spectrum 6, raw": {
+   "GEF14, day:week": {
+    "observed": 0.003559008971175194,
+    "null median": 0.0,
+    "null 95%": 0.00024589677008643717,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.031335398068865
+   },
+   "GEF14, day:year": {
+    "observed": 0.19143401597670603,
+    "null median": 0.0006669267335242788,
+    "null 95%": 0.0017522722591444156,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.7258152668974313
+   },
+   "GEF14, week:year": {
+    "observed": 0.005769654368824614,
+    "null median": 0.0075941451370244726,
+    "null 95%": 0.012999158045609367,
+    "above null 95%": 0.0,
+    "median p": 0.782,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 1.0
+   },
+   "GEF14, day:trend": {
+    "observed": 0.00018132720089795111,
+    "null median": 2.6763833018965494e-05,
+    "null 95%": 0.00045361039676209916,
+    "above null 95%": 0.18181818181818182,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.36363636363636365,
+    "F-test p < 0.05 under the null": 0.2535981053015121
+   },
+   "GEF14, week:trend": {
+    "observed": 0.0014705236212472687,
+    "null median": 0.0010157077003800864,
+    "null 95%": 0.0030697946233515035,
+    "above null 95%": 0.0,
+    "median p": 0.45,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9506285297868463
+   },
+   "GEF14, year:trend": {
+    "observed": 0.014792249150072363,
+    "null median": 0.010055154324217908,
+    "null 95%": 0.023177156749432562,
+    "above null 95%": 0.0,
+    "median p": 0.254,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 1.0
+   },
+   "New England, day:week": {
+    "observed": 0.012861252947299262,
+    "null median": 5.201541526810858e-06,
+    "null 95%": 0.00020242863941074223,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.11770814355984696
+   },
+   "New England, day:year": {
+    "observed": 0.034807249948604325,
+    "null median": 0.00018057487865226498,
+    "null 95%": 0.0005365429732913625,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.5224084532701768
+   },
+   "New England, week:year": {
+    "observed": 0.0091722831370415,
+    "null median": 0.003911102200533582,
+    "null 95%": 0.006863302194169932,
+    "above null 95%": 0.5,
+    "median p": 0.049,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 1.0
+   },
+   "New England, day:trend": {
+    "observed": 0.000220505012749093,
+    "null median": 1.2671167463855384e-05,
+    "null 95%": 0.00015397637355997427,
+    "above null 95%": 0.509090909090909,
+    "median p": 0.048,
+    "F-test p < 0.05": 0.7090909090909091,
+    "F-test p < 0.05 under the null": 0.2089998178174531
+   },
+   "New England, week:trend": {
+    "observed": 0.0006298627245286761,
+    "null median": 0.000567946180711746,
+    "null 95%": 0.002183848968688847,
+    "above null 95%": 0.08181818181818182,
+    "median p": 0.521,
+    "F-test p < 0.05": 0.9545454545454546,
+    "F-test p < 0.05 under the null": 0.9530879941701587
+   },
+   "New England, year:trend": {
+    "observed": 0.007829104932727088,
+    "null median": 0.005693919329445033,
+    "null 95%": 0.014093879973822094,
+    "above null 95%": 0.08181818181818182,
+    "median p": 0.223,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9999089087265441
+   }
+  },
+  "null spectrum 24, raw": {
+   "GEF14, day:week": {
+    "observed": 0.003559008971175194,
+    "null median": 0.0,
+    "null 95%": 0.0002827006986734578,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.0408088905082893
+   },
+   "GEF14, day:year": {
+    "observed": 0.19143401597670603,
+    "null median": 0.0005858937023609428,
+    "null 95%": 0.0016227089913262258,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.6924758608125342
+   },
+   "GEF14, week:year": {
+    "observed": 0.005769654368824614,
+    "null median": 0.009020392504721404,
+    "null 95%": 0.015513552017281438,
+    "above null 95%": 0.0,
+    "median p": 0.834,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 1.0
+   },
+   "GEF14, day:trend": {
+    "observed": 0.00018132720089795111,
+    "null median": 3.894658210520739e-05,
+    "null 95%": 0.0005226012480010253,
+    "above null 95%": 0.18181818181818182,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.36363636363636365,
+    "F-test p < 0.05 under the null": 0.2851156859172891
+   },
+   "GEF14, week:trend": {
+    "observed": 0.0014705236212472687,
+    "null median": 0.0013034421672260205,
+    "null 95%": 0.004596783931833579,
+    "above null 95%": 0.0,
+    "median p": 0.508,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9615594826015669
+   },
+   "GEF14, year:trend": {
+    "observed": 0.014792249150072363,
+    "null median": 0.011159644117932995,
+    "null 95%": 0.02622717114991507,
+    "above null 95%": 0.0,
+    "median p": 0.372,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9998178174530881
+   },
+   "New England, day:week": {
+    "observed": 0.012861252947299262,
+    "null median": 0.0,
+    "null 95%": 1.1085208696390205e-05,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.0048278374931681545
+   },
+   "New England, day:year": {
+    "observed": 0.034807249948604325,
+    "null median": 0.00010983314134615717,
+    "null 95%": 0.0004085279581566556,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.4223355802514119
+   },
+   "New England, week:year": {
+    "observed": 0.0091722831370415,
+    "null median": 0.0033230747467733156,
+    "null 95%": 0.005604290966542916,
+    "above null 95%": 0.9727272727272728,
+    "median p": 0.006,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 1.0
+   },
+   "New England, day:trend": {
+    "observed": 0.000220505012749093,
+    "null median": 4.945309791611909e-06,
+    "null 95%": 0.00014222889791834547,
+    "above null 95%": 0.38181818181818183,
+    "median p": 0.092,
+    "F-test p < 0.05": 0.7090909090909091,
+    "F-test p < 0.05 under the null": 0.19446165057387504
+   },
+   "New England, week:trend": {
+    "observed": 0.0006298627245286761,
+    "null median": 0.0004495963870487727,
+    "null 95%": 0.0015274469446952847,
+    "above null 95%": 0.045454545454545456,
+    "median p": 0.418,
+    "F-test p < 0.05": 0.9545454545454546,
+    "F-test p < 0.05 under the null": 0.9549462561486609
+   },
+   "New England, year:trend": {
+    "observed": 0.007829104932727088,
+    "null median": 0.004554642361848887,
+    "null 95%": 0.01061844892419279,
+    "above null 95%": 0.18181818181818182,
+    "median p": 0.166,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9999271269812353
+   }
+  },
+  "null spectrum, onestep": {
+   "GEF14, day:week": {
+    "observed": 0.007896486020540354,
+    "null median": 8.606049971683069e-05,
+    "null 95%": 0.00025717903528751706,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.5587538713791218
+   },
+   "GEF14, day:year": {
+    "observed": 0.09027778794691182,
+    "null median": 0.0005566818431778453,
+    "null 95%": 0.0009387766301881454,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9994534523592641
+   },
+   "GEF14, week:year": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 1.7494349779144283e-05,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.002368373109856075
+   },
+   "GEF14, day:trend": {
+    "observed": 0.00010527532515986504,
+    "null median": 8.136506786699894e-05,
+    "null 95%": 0.00027602031840147134,
+    "above null 95%": 0.18181818181818182,
+    "median p": 0.804,
+    "F-test p < 0.05": 0.5454545454545454,
+    "F-test p < 0.05 under the null": 0.7770085625797049
+   },
+   "GEF14, week:trend": {
+    "observed": 9.075107113956795e-06,
+    "null median": 0.0,
+    "null 95%": 1.7080020726713988e-05,
+    "above null 95%": 0.36363636363636365,
+    "median p": 0.22,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.011841865549280378
+   },
+   "GEF14, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, day:week": {
+    "observed": 0.018811918514866986,
+    "null median": 7.823707690272843e-08,
+    "null 95%": 1.4852902847085445e-05,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.0689014392421206
+   },
+   "New England, day:year": {
+    "observed": 0.007160271323495048,
+    "null median": 5.4560872331174e-05,
+    "null 95%": 0.00010282208956905173,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9210967389324102
+   },
+   "New England, week:year": {
+    "observed": 7.21012307977178e-06,
+    "null median": 0.0,
+    "null 95%": 5.171736506489768e-07,
+    "above null 95%": 0.6181818181818182,
+    "median p": 0.006,
+    "F-test p < 0.05": 0.23636363636363636,
+    "F-test p < 0.05 under the null": 0.0009473492439424304
+   },
+   "New England, day:trend": {
+    "observed": 4.221760087630599e-05,
+    "null median": 6.506541862665918e-06,
+    "null 95%": 2.73867998516032e-05,
+    "above null 95%": 0.509090909090909,
+    "median p": 0.049,
+    "F-test p < 0.05": 0.9545454545454546,
+    "F-test p < 0.05 under the null": 0.47088722900346147
+   },
+   "New England, week:trend": {
+    "observed": 1.507950946082373e-08,
+    "null median": 0.0,
+    "null 95%": 1.0895469854430977e-06,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.003516123155401712
+   },
+   "New England, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   }
+  },
+  "null weeks, onestep": {
+   "GEF14, day:year": {
+    "observed": 0.09027778794691182,
+    "null median": 0.004780519950057927,
+    "null 95%": 0.01092329752177507,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 1.0
+   },
+   "GEF14, week:year": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "GEF14, day:trend": {
+    "observed": 0.00010527532515986504,
+    "null median": 0.0004162248175685049,
+    "null 95%": 0.003170251625082351,
+    "above null 95%": 0.0,
+    "median p": 0.844,
+    "F-test p < 0.05": 0.5454545454545454,
+    "F-test p < 0.05 under the null": 0.8057934049918017
+   },
+   "GEF14, week:trend": {
+    "observed": 9.075107113956795e-06,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.6363636363636364,
+    "median p": 0.018,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "GEF14, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, day:year": {
+    "observed": 0.007160271323495048,
+    "null median": 0.0003864862799370847,
+    "null 95%": 0.0007889440338702028,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9998724722171616
+   },
+   "New England, week:year": {
+    "observed": 7.21012307977178e-06,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.6181818181818182,
+    "median p": 0.002,
+    "F-test p < 0.05": 0.23636363636363636,
+    "F-test p < 0.05 under the null": 1.821825469120058e-05
+   },
+   "New England, day:trend": {
+    "observed": 4.221760087630599e-05,
+    "null median": 4.269799144230448e-05,
+    "null 95%": 0.0002327258513697305,
+    "above null 95%": 0.05454545454545454,
+    "median p": 0.619,
+    "F-test p < 0.05": 0.9545454545454546,
+    "F-test p < 0.05 under the null": 0.8132264529058117
+   },
+   "New England, week:trend": {
+    "observed": 1.507950946082373e-08,
+    "null median": 0.0,
+    "null 95%": 2.1723940546987217e-07,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.000218619056294407
+   },
+   "New England, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   }
+  },
+  "null spectrum 6, onestep": {
+   "GEF14, day:week": {
+    "observed": 0.007896486020540354,
+    "null median": 0.00010347782508625072,
+    "null 95%": 0.000288394195861198,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.6372745490981964
+   },
+   "GEF14, day:year": {
+    "observed": 0.09027778794691182,
+    "null median": 0.0005919835058509373,
+    "null 95%": 0.0010194047353884613,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9998178174530881
+   },
+   "GEF14, week:year": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 2.3259881751253527e-05,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.006558571688832212
+   },
+   "GEF14, day:trend": {
+    "observed": 0.00010527532515986504,
+    "null median": 6.300846875189151e-05,
+    "null 95%": 0.00022239059334534862,
+    "above null 95%": 0.18181818181818182,
+    "median p": 0.71,
+    "F-test p < 0.05": 0.5454545454545454,
+    "F-test p < 0.05 under the null": 0.7066860994716707
+   },
+   "GEF14, week:trend": {
+    "observed": 9.075107113956795e-06,
+    "null median": 0.0,
+    "null 95%": 2.2699636032865594e-05,
+    "above null 95%": 0.09090909090909091,
+    "median p": 0.238,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.03097103297504099
+   },
+   "GEF14, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, day:week": {
+    "observed": 0.018811918514866986,
+    "null median": 4.158489104451695e-06,
+    "null 95%": 3.442249053152695e-05,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.24089998178174532
+   },
+   "New England, day:year": {
+    "observed": 0.007160271323495048,
+    "null median": 5.533420531557886e-05,
+    "null 95%": 0.00010566267433138383,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9098925122973218
+   },
+   "New England, week:year": {
+    "observed": 7.21012307977178e-06,
+    "null median": 0.0,
+    "null 95%": 1.0251964727569123e-06,
+    "above null 95%": 0.5909090909090909,
+    "median p": 0.018,
+    "F-test p < 0.05": 0.23636363636363636,
+    "F-test p < 0.05 under the null": 0.003461468391328111
+   },
+   "New England, day:trend": {
+    "observed": 4.221760087630599e-05,
+    "null median": 4.246327865510036e-06,
+    "null 95%": 2.3550859110852648e-05,
+    "above null 95%": 0.7,
+    "median p": 0.012,
+    "F-test p < 0.05": 0.9545454545454546,
+    "F-test p < 0.05 under the null": 0.3421023865913645
+   },
+   "New England, week:trend": {
+    "observed": 1.507950946082373e-08,
+    "null median": 0.0,
+    "null 95%": 1.7452450855039272e-06,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.010894516305337946
+   },
+   "New England, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   }
+  },
+  "null spectrum 24, onestep": {
+   "GEF14, day:week": {
+    "observed": 0.007896486020540354,
+    "null median": 8.807994688208147e-05,
+    "null 95%": 0.0002768103104793115,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.5778830388048826
+   },
+   "GEF14, day:year": {
+    "observed": 0.09027778794691182,
+    "null median": 0.0005248083717388934,
+    "null 95%": 0.0009039734868039434,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.999635634906176
+   },
+   "GEF14, week:year": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 2.011090566347209e-05,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.002368373109856075
+   },
+   "GEF14, day:trend": {
+    "observed": 0.00010527532515986504,
+    "null median": 7.08963890431832e-05,
+    "null 95%": 0.00023653496630667625,
+    "above null 95%": 0.18181818181818182,
+    "median p": 0.754,
+    "F-test p < 0.05": 0.5454545454545454,
+    "F-test p < 0.05 under the null": 0.7389324102750955
+   },
+   "GEF14, week:trend": {
+    "observed": 9.075107113956795e-06,
+    "null median": 0.0,
+    "null 95%": 2.202622533410529e-05,
+    "above null 95%": 0.18181818181818182,
+    "median p": 0.226,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.019675715066496628
+   },
+   "GEF14, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, day:week": {
+    "observed": 0.018811918514866986,
+    "null median": 0.0,
+    "null 95%": 8.308930999538488e-06,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.028238294771360906
+   },
+   "New England, day:year": {
+    "observed": 0.007160271323495048,
+    "null median": 4.51957142093706e-05,
+    "null 95%": 8.695754324843575e-05,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.8754964474403352
+   },
+   "New England, week:year": {
+    "observed": 7.21012307977178e-06,
+    "null median": 0.0,
+    "null 95%": 3.922483271684217e-07,
+    "above null 95%": 0.6181818181818182,
+    "median p": 0.004,
+    "F-test p < 0.05": 0.23636363636363636,
+    "F-test p < 0.05 under the null": 0.00032792858444161046
+   },
+   "New England, day:trend": {
+    "observed": 4.221760087630599e-05,
+    "null median": 5.476224676494243e-06,
+    "null 95%": 2.4231414206295292e-05,
+    "above null 95%": 0.5818181818181818,
+    "median p": 0.031,
+    "F-test p < 0.05": 0.9545454545454546,
+    "F-test p < 0.05 under the null": 0.4295500091091274
+   },
+   "New England, week:trend": {
+    "observed": 1.507950946082373e-08,
+    "null median": 0.0,
+    "null 95%": 8.461917051534186e-07,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.002404809619238477
+   },
+   "New England, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   }
+  },
+  "null spectrum, ma": {
+   "GEF14, day:week": {
+    "observed": 0.010169738184603642,
+    "null median": 0.001149884304751471,
+    "null 95%": 0.0027545622391325583,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9540899981781745
+   },
+   "GEF14, day:year": {
+    "observed": 0.46830577342684804,
+    "null median": 0.004669792430977644,
+    "null 95%": 0.008473774421811088,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 1.0
+   },
+   "GEF14, week:year": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "GEF14, day:trend": {
+    "observed": 0.0005819958384610104,
+    "null median": 0.000614777783841943,
+    "null 95%": 0.002447352410589775,
+    "above null 95%": 0.0,
+    "median p": 0.9,
+    "F-test p < 0.05": 0.8181818181818182,
+    "F-test p < 0.05 under the null": 0.8890508289305885
+   },
+   "GEF14, week:trend": {
+    "observed": 2.7978241187356415e-06,
+    "null median": 0.0,
+    "null 95%": 3.1168526241357664e-05,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.004554563672800146
+   },
+   "GEF14, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, day:week": {
+    "observed": 0.02087855581613658,
+    "null median": 0.00019250919105373576,
+    "null 95%": 0.0005013806835210806,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9415740572053197
+   },
+   "New England, day:year": {
+    "observed": 0.06066445515565992,
+    "null median": 0.0008150740683259466,
+    "null 95%": 0.0014663692569818964,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 1.0
+   },
+   "New England, week:year": {
+    "observed": 2.0558734996025585e-05,
+    "null median": 0.0,
+    "null 95%": 2.54408652776064e-06,
+    "above null 95%": 0.7454545454545455,
+    "median p": 0.006,
+    "F-test p < 0.05": 0.16363636363636364,
+    "F-test p < 0.05 under the null": 0.0016578611768992531
+   },
+   "New England, day:trend": {
+    "observed": 0.0004560550374522193,
+    "null median": 9.551812908082414e-05,
+    "null 95%": 0.0003753546554615336,
+    "above null 95%": 0.32727272727272727,
+    "median p": 0.113,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.8760794315904538
+   },
+   "New England, week:trend": {
+    "observed": 1.0893446591733435e-08,
+    "null median": 0.0,
+    "null 95%": 7.43126634227758e-06,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.010839861541264345
+   },
+   "New England, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   }
+  },
+  "null weeks, ma": {
+   "GEF14, day:year": {
+    "observed": 0.46830577342684804,
+    "null median": 0.024962470813240503,
+    "null 95%": 0.05843798807776252,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9998178174530881
+   },
+   "GEF14, week:year": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "GEF14, day:trend": {
+    "observed": 0.0005819958384610104,
+    "null median": 0.00207175371332222,
+    "null 95%": 0.017780357057868575,
+    "above null 95%": 0.0,
+    "median p": 0.822,
+    "F-test p < 0.05": 0.8181818181818182,
+    "F-test p < 0.05 under the null": 0.784478047003097
+   },
+   "GEF14, week:trend": {
+    "observed": 2.7978241187356415e-06,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.2727272727272727,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "GEF14, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, day:year": {
+    "observed": 0.06066445515565992,
+    "null median": 0.003481108041088418,
+    "null 95%": 0.007455459240120155,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9999817817453088
+   },
+   "New England, week:year": {
+    "observed": 2.0558734996025585e-05,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.7454545454545455,
+    "median p": 0.002,
+    "F-test p < 0.05": 0.16363636363636364,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, day:trend": {
+    "observed": 0.0004560550374522193,
+    "null median": 0.00034207816041494923,
+    "null 95%": 0.0022144780961874566,
+    "above null 95%": 0.1,
+    "median p": 0.58,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.8880670431772638
+   },
+   "New England, week:trend": {
+    "observed": 1.0893446591733435e-08,
+    "null median": 0.0,
+    "null 95%": 5.322308418991854e-07,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.00045545636728001453
+   },
+   "New England, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   }
+  },
+  "null spectrum 6, ma": {
+   "GEF14, day:week": {
+    "observed": 0.010169738184603642,
+    "null median": 0.0012336887831112429,
+    "null 95%": 0.0029311958198649773,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9575514665695027
+   },
+   "GEF14, day:year": {
+    "observed": 0.46830577342684804,
+    "null median": 0.005000622351699576,
+    "null 95%": 0.009078723389147707,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 1.0
+   },
+   "GEF14, week:year": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "GEF14, day:trend": {
+    "observed": 0.0005819958384610104,
+    "null median": 0.0005456054722155119,
+    "null 95%": 0.002142698789769005,
+    "above null 95%": 0.0,
+    "median p": 0.85,
+    "F-test p < 0.05": 0.8181818181818182,
+    "F-test p < 0.05 under the null": 0.8719256695208599
+   },
+   "GEF14, week:trend": {
+    "observed": 2.7978241187356415e-06,
+    "null median": 0.0,
+    "null 95%": 2.838046102436162e-05,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.00528329386044817
+   },
+   "GEF14, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, day:week": {
+    "observed": 0.02087855581613658,
+    "null median": 0.00030612679424528216,
+    "null 95%": 0.000782813434212516,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9838950628529786
+   },
+   "New England, day:year": {
+    "observed": 0.06066445515565992,
+    "null median": 0.0008022082293671569,
+    "null 95%": 0.0014511479569470844,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9999817817453088
+   },
+   "New England, week:year": {
+    "observed": 2.0558734996025585e-05,
+    "null median": 0.0,
+    "null 95%": 3.908613744756639e-06,
+    "above null 95%": 0.7363636363636363,
+    "median p": 0.01,
+    "F-test p < 0.05": 0.16363636363636364,
+    "F-test p < 0.05 under the null": 0.0034068136272545095
+   },
+   "New England, day:trend": {
+    "observed": 0.0004560550374522193,
+    "null median": 8.424526644980335e-05,
+    "null 95%": 0.000353860406910285,
+    "above null 95%": 0.4909090909090909,
+    "median p": 0.058,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.8085625797048644
+   },
+   "New England, week:trend": {
+    "observed": 1.0893446591733435e-08,
+    "null median": 0.0,
+    "null 95%": 8.01740723182228e-06,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.01373656403716524
+   },
+   "New England, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   }
+  },
+  "null spectrum 24, ma": {
+   "GEF14, day:week": {
+    "observed": 0.010169738184603642,
+    "null median": 0.0012028944132567215,
+    "null 95%": 0.003020947214719634,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9590089269447987
+   },
+   "GEF14, day:year": {
+    "observed": 0.46830577342684804,
+    "null median": 0.004714510211768135,
+    "null 95%": 0.008648779677939793,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 1.0
+   },
+   "GEF14, week:year": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "GEF14, day:trend": {
+    "observed": 0.0005819958384610104,
+    "null median": 0.0005559975661042074,
+    "null 95%": 0.0022661964287926314,
+    "above null 95%": 0.09090909090909091,
+    "median p": 0.878,
+    "F-test p < 0.05": 0.8181818181818182,
+    "F-test p < 0.05 under the null": 0.8755693204591001
+   },
+   "GEF14, week:trend": {
+    "observed": 2.7978241187356415e-06,
+    "null median": 0.0,
+    "null 95%": 2.759556097909307e-05,
+    "above null 95%": 0.09090909090909091,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.004918928766624157
+   },
+   "GEF14, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, day:week": {
+    "observed": 0.02087855581613658,
+    "null median": 0.0001471298883478519,
+    "null 95%": 0.000389983628664408,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9010930952814721
+   },
+   "New England, day:year": {
+    "observed": 0.06066445515565992,
+    "null median": 0.0006815569921452731,
+    "null 95%": 0.0012140245810460585,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.9999635634906177
+   },
+   "New England, week:year": {
+    "observed": 2.0558734996025585e-05,
+    "null median": 0.0,
+    "null 95%": 3.457235829949255e-06,
+    "above null 95%": 0.7454545454545455,
+    "median p": 0.007,
+    "F-test p < 0.05": 0.16363636363636364,
+    "F-test p < 0.05 under the null": 0.0025869921661504833
+   },
+   "New England, day:trend": {
+    "observed": 0.0004560550374522193,
+    "null median": 8.496473032674188e-05,
+    "null 95%": 0.00033399274761122317,
+    "above null 95%": 0.35454545454545455,
+    "median p": 0.109,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.8624521770814353
+   },
+   "New England, week:trend": {
+    "observed": 1.0893446591733435e-08,
+    "null median": 0.0,
+    "null 95%": 6.664528768463812e-06,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.009637456731645106
+   },
+   "New England, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   }
+  },
+  "size": {
+   "raw": {
+    "day:week": 0.0743801652892562,
+    "day:year": 0.15702479338842976,
+    "week:year": 0.05785123966942149,
+    "day:trend": 0.05785123966942149,
+    "week:trend": 0.08264462809917356,
+    "year:trend": 0.08264462809917356
+   },
+   "onestep": {
+    "day:week": 0.04132231404958678,
+    "day:year": 0.1322314049586777,
+    "week:year": 0.008264462809917356,
+    "day:trend": 0.0743801652892562,
+    "week:trend": 0.03305785123966942,
+    "year:trend": 0.0
+   },
+   "ma": {
+    "day:week": 0.0743801652892562,
+    "day:year": 0.17355371900826447,
+    "week:year": 0.024793388429752067,
+    "day:trend": 0.049586776859504134,
+    "week:trend": 0.049586776859504134,
+    "year:trend": 0.0
+   }
+  },
+  "inputs": {
+   "raw, GEF14": {
+    "3 harmonics": 0.19143401597670603,
+    "orders of arm C": 0.19214915640562136,
+    "lag 1": 0.9783808451606238
+   },
+   "raw, New England": {
+    "3 harmonics": 0.034807249948604325,
+    "orders of arm C": 0.03568341581685963,
+    "lag 1": 0.9596050489968517
+   },
+   "onestep, GEF14": {
+    "3 harmonics": 0.09027778794691182,
+    "orders of arm C": 0.09807239273088052,
+    "lag 1": 0.4577481193541974
+   },
+   "onestep, New England": {
+    "3 harmonics": 0.007160271323495048,
+    "orders of arm C": 0.009268229890327384,
+    "lag 1": 0.34591889183800767
+   },
+   "ma, GEF14": {
+    "3 harmonics": 0.46830577342684804,
+    "orders of arm C": 0.4699411470530501,
+    "lag 1": 0.8866633649991486
+   },
+   "ma, New England": {
+    "3 harmonics": 0.06066445515565992,
+    "orders of arm C": 0.0621322735850163,
+    "lag 1": 0.785603206409054
+   },
+   "level, GEF14": {
+    "3 harmonics": 0.0,
+    "orders of arm C": 1.0452508059727152e-10,
+    "lag 1": NaN
+   },
+   "level, New England": {
+    "3 harmonics": 0.0,
+    "orders of arm C": 3.9724842318357e-12,
+    "lag 1": NaN
+   }
+  },
+  "correlation, raw, Fa": {
+   "all fits": {
+    "correlation": 0.6625478736060555,
+    "5%": 0.49554180202113196,
+    "95%": 0.824479930112541
+   },
+   "all fits, ranks": {
+    "correlation": 0.18635008806394793,
+    "5%": 0.025028195207486743,
+    "95%": 0.3567353323533061
+   },
+   "means of the 11 series": {
+    "correlation": 0.994001086928426,
+    "5%": 0.9725265253577935,
+    "95%": 0.9975586225825415
+   },
+   "means of the 10 New England series": {
+    "correlation": 0.8477789822778589,
+    "5%": -0.39125094554420975,
+    "95%": 0.9462368010666741
+   },
+   "GEF14, over origins": {
+    "correlation": 0.34181902240432904,
+    "5%": 0.04604956636535066,
+    "95%": 0.6641729344674321
+   },
+   "New England, all fits": {
+    "correlation": 0.06840496286927106,
+    "5%": -0.06620492242514218,
+    "95%": 0.21611900311227258
+   },
+   "New England, within series": {
+    "correlation": -0.2545153434682895,
+    "5%": -0.56432351358774,
+    "95%": 0.12843100418416406
+   }
+  },
+  "correlation, raw, C": {
+   "all fits": {
+    "correlation": 0.5947903177245675,
+    "5%": 0.4175227612702395,
+    "95%": 0.7661083346049824
+   },
+   "all fits, ranks": {
+    "correlation": 0.17242243598428392,
+    "5%": 0.028455614753983265,
+    "95%": 0.3280849640753141
+   },
+   "means of the 11 series": {
+    "correlation": 0.9922459406412394,
+    "5%": 0.9375755043315342,
+    "95%": 0.9920086611950713
+   },
+   "means of the 10 New England series": {
+    "correlation": 0.7429985947137767,
+    "5%": -0.38266077215342453,
+    "95%": 0.8687240087220736
+   },
+   "GEF14, over origins": {
+    "correlation": 0.3457292502719094,
+    "5%": 0.03466036600661441,
+    "95%": 0.6770228143505517
+   },
+   "New England, all fits": {
+    "correlation": 0.07809401284241872,
+    "5%": -0.07041360338236609,
+    "95%": 0.20958794431431876
+   },
+   "New England, within series": {
+    "correlation": -0.1529662866254798,
+    "5%": -0.4684443102205513,
+    "95%": 0.3074238781870969
+   }
+  },
+  "correlation, onestep, Fa": {
+   "all fits": {
+    "correlation": 0.6736972674895766,
+    "5%": 0.5071825038477935,
+    "95%": 0.8339454277257747
+   },
+   "all fits, ranks": {
+    "correlation": 0.22440048773878873,
+    "5%": 0.042742429693893594,
+    "95%": 0.4079747821454894
+   },
+   "means of the 11 series": {
+    "correlation": 0.9981218629245439,
+    "5%": 0.9755123272109507,
+    "95%": 0.9989577452578035
+   },
+   "means of the 10 New England series": {
+    "correlation": 0.8920436061646739,
+    "5%": -0.32108425845234756,
+    "95%": 0.9668027046747097
+   },
+   "GEF14, over origins": {
+    "correlation": 0.4037048586278315,
+    "5%": -0.0416030931424913,
+    "95%": 0.7370027838746496
+   },
+   "New England, all fits": {
+    "correlation": 0.10270307452748206,
+    "5%": -0.05799252118584474,
+    "95%": 0.25178961256886057
+   },
+   "New England, within series": {
+    "correlation": -0.05850819232382833,
+    "5%": -0.4773085571336503,
+    "95%": 0.3010774247081806
+   }
+  },
+  "correlation, onestep, C": {
+   "all fits": {
+    "correlation": 0.6024883034173953,
+    "5%": 0.4214420181097686,
+    "95%": 0.7779468274280088
+   },
+   "all fits, ranks": {
+    "correlation": 0.2026554667389242,
+    "5%": 0.02799331919478004,
+    "95%": 0.369134310436243
+   },
+   "means of the 11 series": {
+    "correlation": 0.9934504955901751,
+    "5%": 0.9261134476628751,
+    "95%": 0.9945523068524881
+   },
+   "means of the 10 New England series": {
+    "correlation": 0.7661568527393195,
+    "5%": -0.40207039379984705,
+    "95%": 0.9098055648683395
+   },
+   "GEF14, over origins": {
+    "correlation": 0.4228759613158565,
+    "5%": -0.00686857945215153,
+    "95%": 0.742820944864255
+   },
+   "New England, all fits": {
+    "correlation": 0.09019003230027409,
+    "5%": -0.07028272678073724,
+    "95%": 0.23506634893891995
+   },
+   "New England, within series": {
+    "correlation": -0.0834441982549804,
+    "5%": -0.5174711178841866,
+    "95%": 0.43916263046742476
+   }
+  },
+  "correlation, ma, Fa": {
+   "all fits": {
+    "correlation": 0.6620257462216446,
+    "5%": 0.4948021236529361,
+    "95%": 0.8247007336023846
+   },
+   "all fits, ranks": {
+    "correlation": 0.18307139953935778,
+    "5%": 0.013306498063216099,
+    "95%": 0.36226462656635966
+   },
+   "means of the 11 series": {
+    "correlation": 0.9966863785114286,
+    "5%": 0.9783511410191725,
+    "95%": 0.9985546653590058
+   },
+   "means of the 10 New England series": {
+    "correlation": 0.8262896127217807,
+    "5%": -0.4360943381935141,
+    "95%": 0.9690733151488728
+   },
+   "GEF14, over origins": {
+    "correlation": 0.03586752445437577,
+    "5%": -0.45227803635982045,
+    "95%": 0.4448007304036743
+   },
+   "New England, all fits": {
+    "correlation": 0.06538731895237511,
+    "5%": -0.08616733831678798,
+    "95%": 0.21023821582164298
+   },
+   "New England, within series": {
+    "correlation": -0.28177247784253945,
+    "5%": -0.6418614615179851,
+    "95%": 0.1829036930802388
+   }
+  },
+  "correlation, ma, C": {
+   "all fits": {
+    "correlation": 0.5926753933842647,
+    "5%": 0.41293826371464476,
+    "95%": 0.7654202464053456
+   },
+   "all fits, ranks": {
+    "correlation": 0.16633247527435305,
+    "5%": 0.002014936794386538,
+    "95%": 0.32907905956604117
+   },
+   "means of the 11 series": {
+    "correlation": 0.9950795110296948,
+    "5%": 0.9362294797699926,
+    "95%": 0.9938111353720925
+   },
+   "means of the 10 New England series": {
+    "correlation": 0.7778559904736433,
+    "5%": -0.36477576693563524,
+    "95%": 0.9038686670038213
+   },
+   "GEF14, over origins": {
+    "correlation": 0.05758825683535661,
+    "5%": -0.4372116891056496,
+    "95%": 0.4706639029925135
+   },
+   "New England, all fits": {
+    "correlation": 0.06718293350546457,
+    "5%": -0.08312906655045592,
+    "95%": 0.20324294818647307
+   },
+   "New England, within series": {
+    "correlation": -0.2807850843619364,
+    "5%": -0.6348275154564246,
+    "95%": 0.3248512517711668
+   }
+  },
+  "per series": {
+   "GEF14": {
+    "strength, raw": 0.19143401597670603,
+    "strength, onestep": 0.09027778794691182,
+    "strength, ma": 0.46830577342684804,
+    "gain of Fa": 1.3279767272727272,
+    "s.e.": 0.26075185296453407,
+    "gain of C": 1.3304647272727272,
+    "Fa better": 0.9090909090909091
+   },
+   "ME": {
+    "strength, raw": 0.028835584829774465,
+    "strength, onestep": 0.0059446644551764995,
+    "strength, ma": 0.03857612036364695,
+    "gain of Fa": 0.14512518181818185,
+    "s.e.": 0.06376203808106545,
+    "gain of C": 0.07946363636363639,
+    "Fa better": 0.8181818181818182
+   },
+   "NH": {
+    "strength, raw": 0.032176943369440325,
+    "strength, onestep": 0.0063235992981716975,
+    "strength, ma": 0.04992919741400917,
+    "gain of Fa": 0.12401099999999997,
+    "s.e.": 0.07308904156500419,
+    "gain of C": 0.13655354545454543,
+    "Fa better": 0.6363636363636364
+   },
+   "VT": {
+    "strength, raw": 0.016195538893058015,
+    "strength, onestep": 0.004452223642479317,
+    "strength, ma": 0.027731292439628522,
+    "gain of Fa": 0.12693709090909092,
+    "s.e.": 0.05234305908392065,
+    "gain of C": 0.08149772727272722,
+    "Fa better": 0.7272727272727273
+   },
+   "CT": {
+    "strength, raw": 0.04869433168872923,
+    "strength, onestep": 0.009433465745497608,
+    "strength, ma": 0.08731366419193193,
+    "gain of Fa": 0.2355774545454546,
+    "s.e.": 0.12297345678836287,
+    "gain of C": 0.23822927272727282,
+    "Fa better": 0.7272727272727273
+   },
+   "RI": {
+    "strength, raw": 0.039545117954470146,
+    "strength, onestep": 0.008369624497446528,
+    "strength, ma": 0.07271005770274136,
+    "gain of Fa": 0.20366218181818185,
+    "s.e.": 0.10532166992088556,
+    "gain of C": 0.20658618181818184,
+    "Fa better": 0.6363636363636364
+   },
+   "SEMASS": {
+    "strength, raw": 0.0467471348235265,
+    "strength, onestep": 0.0094212601255943,
+    "strength, ma": 0.08431029224932632,
+    "gain of Fa": 0.2048466363636364,
+    "s.e.": 0.1170825767049807,
+    "gain of C": 0.20073454545454547,
+    "Fa better": 0.6363636363636364
+   },
+   "WCMASS": {
+    "strength, raw": 0.033273937126707814,
+    "strength, onestep": 0.007109457006479251,
+    "strength, ma": 0.06167910015953509,
+    "gain of Fa": 0.14011545454545454,
+    "s.e.": 0.08598895898061708,
+    "gain of C": 0.1256886363636364,
+    "Fa better": 0.6363636363636364
+   },
+   "NEMASSBOST": {
+    "strength, raw": 0.02962424220387833,
+    "strength, onestep": 0.006066223997068716,
+    "strength, ma": 0.055308227341519585,
+    "gain of Fa": 0.11969336363636364,
+    "s.e.": 0.08883931305547448,
+    "gain of C": 0.175529,
+    "Fa better": 0.6363636363636364
+   },
+   "MASS": {
+    "strength, raw": 0.03535134500022577,
+    "strength, onestep": 0.007169492066769057,
+    "strength, ma": 0.0645705568056267,
+    "gain of Fa": 0.1480570909090909,
+    "s.e.": 0.0976229727328055,
+    "gain of C": 0.07274754545454547,
+    "Fa better": 0.6363636363636364
+   },
+   "TOTAL": {
+    "strength, raw": 0.03762832359623253,
+    "strength, onestep": 0.007312702400267504,
+    "strength, ma": 0.06451604288863343,
+    "gain of Fa": 0.17649500000000004,
+    "s.e.": 0.10309318571705363,
+    "gain of C": 0.13248927272727276,
+    "Fa better": 0.6363636363636364
+   }
+  },
+  "quarters, raw": {
+   "0.01498 to 0.03027": {
+    "fits": "30",
+    "of which GEF14": "0",
+    "mean gain": 0.14567596666666668,
+    "median gain": 0.1207145,
+    "Fa better": 0.7333333333333333
+   },
+   "0.03027 to 0.03539": {
+    "fits": "30",
+    "of which GEF14": "0",
+    "mean gain": 0.13470293333333333,
+    "median gain": 0.06295149999999994,
+    "Fa better": 0.6666666666666666
+   },
+   "0.03539 to 0.04538": {
+    "fits": "30",
+    "of which GEF14": "0",
+    "mean gain": 0.17980643333333338,
+    "median gain": 0.0880245,
+    "Fa better": 0.6333333333333333
+   },
+   "0.04538 to 0.19805": {
+    "fits": "31",
+    "of which GEF14": "11",
+    "mean gain": 0.6023196451612903,
+    "median gain": 0.21479499999999996,
+    "Fa better": 0.7419354838709677
+   }
+  },
+  "rules, raw": {
+   "never (A)": {
+    "included": 0.0,
+    "included, GEF14": 0.0,
+    "included, New England": 0.0,
+    "mean RMSSE": 1.8539599008264462,
+    "less always": 0.2684088347107438,
+    "s.e.": 0.083627264398132,
+    "mean gain where included": NaN,
+    "mean gain where left out": 0.2684088347107438
+   },
+   "always (Fa)": {
+    "included": 1.0,
+    "included, GEF14": 1.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.5855510661157026,
+    "less always": 0.0,
+    "s.e.": 0.0,
+    "mean gain where included": 0.2684088347107438,
+    "mean gain where left out": NaN
+   },
+   "above null 95%, spectrum": {
+    "included": 1.0,
+    "included, GEF14": 1.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.5855510661157026,
+    "less always": 0.0,
+    "s.e.": 0.0,
+    "mean gain where included": 0.2684088347107438,
+    "mean gain where left out": NaN
+   },
+   "above null 95%, weeks": {
+    "included": 1.0,
+    "included, GEF14": 1.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.5855510661157026,
+    "less always": 0.0,
+    "s.e.": 0.0,
+    "mean gain where included": 0.2684088347107438,
+    "mean gain where left out": NaN
+   },
+   "F-test p < 0.05": {
+    "included": 1.0,
+    "included, GEF14": 1.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.5855510661157026,
+    "less always": 0.0,
+    "s.e.": 0.0,
+    "mean gain where included": 0.2684088347107438,
+    "mean gain where left out": NaN
+   },
+   "strength > 0.02795": {
+    "included": 0.8925619834710744,
+    "included, GEF14": 1.0,
+    "included, New England": 0.8818181818181818,
+    "mean RMSSE": 1.5972016280991737,
+    "less always": 0.011650561983471074,
+    "s.e.": 0.004789495403276239,
+    "mean gain where included": 0.2876643611111111,
+    "mean gain where left out": 0.10843984615384618
+   },
+   "strength > 0.02965": {
+    "included": 0.7933884297520661,
+    "included, GEF14": 1.0,
+    "included, New England": 0.7727272727272727,
+    "mean RMSSE": 1.618165214876033,
+    "less always": 0.032614148760330586,
+    "s.e.": 0.013647478770987298,
+    "mean gain where included": 0.2971995520833333,
+    "mean gain where left out": 0.15785248000000002
+   },
+   "strength > 0.03148": {
+    "included": 0.6942148760330579,
+    "included, GEF14": 1.0,
+    "included, New England": 0.6636363636363637,
+    "mean RMSSE": 1.628054603305785,
+    "less always": 0.042503537190082645,
+    "s.e.": 0.02096672753157701,
+    "mean gain where included": 0.3254112023809524,
+    "mean gain where left out": 0.13899805405405405
+   },
+   "strength > 0.03330": {
+    "included": 0.5950413223140496,
+    "included, GEF14": 1.0,
+    "included, New England": 0.5545454545454546,
+    "mean RMSSE": 1.6427994958677685,
+    "less always": 0.05724842975206612,
+    "s.e.": 0.027544469923891132,
+    "mean gain where included": 0.3548667916666666,
+    "mean gain where left out": 0.14136857142857143
+   },
+   "strength > 0.03539": {
+    "included": 0.49586776859504134,
+    "included, GEF14": 1.0,
+    "included, New England": 0.44545454545454544,
+    "mean RMSSE": 1.6598090578512397,
+    "less always": 0.0742579917355372,
+    "s.e.": 0.03790744345486867,
+    "mean gain where included": 0.3915375333333333,
+    "mean gain where left out": 0.14729863934426227
+   },
+   "strength > 0.03739": {
+    "included": 0.39669421487603307,
+    "included, GEF14": 1.0,
+    "included, New England": 0.33636363636363636,
+    "mean RMSSE": 1.6725117685950415,
+    "less always": 0.08696070247933885,
+    "s.e.": 0.046982858198984866,
+    "mean gain where included": 0.45740050000000004,
+    "mean gain where left out": 0.14414034246575338
+   },
+   "strength > 0.04150": {
+    "included": 0.2975206611570248,
+    "included, GEF14": 1.0,
+    "included, New England": 0.22727272727272727,
+    "mean RMSSE": 1.693372917355372,
+    "less always": 0.10782185123966943,
+    "s.e.": 0.05717215959992679,
+    "mean gain where included": 0.5397506944444445,
+    "mean gain where left out": 0.15348757647058825
+   },
+   "strength > 0.04714": {
+    "included": 0.19834710743801653,
+    "included, GEF14": 1.0,
+    "included, New England": 0.11818181818181818,
+    "mean RMSSE": 1.7172984132231404,
+    "less always": 0.13174734710743805,
+    "s.e.": 0.06970776987488843,
+    "mean gain where included": 0.6890016666666666,
+    "mean gain where left out": 0.1643446288659794
+   },
+   "strength > 0.05178": {
+    "included": 0.09917355371900827,
+    "included, GEF14": 1.0,
+    "included, New England": 0.00909090909090909,
+    "mean RMSSE": 1.732069950413223,
+    "less always": 0.1465188842975207,
+    "s.e.": 0.07934041110930043,
+    "mean gain where included": 1.229057,
+    "mean gain where left out": 0.1626494036697248
+   }
+  },
+  "quarters, onestep": {
+   "0.00418 to 0.00621": {
+    "fits": "30",
+    "of which GEF14": "0",
+    "mean gain": 0.11742216666666667,
+    "median gain": 0.1207145,
+    "Fa better": 0.7
+   },
+   "0.00621 to 0.00730": {
+    "fits": "30",
+    "of which GEF14": "0",
+    "mean gain": 0.1452613333333333,
+    "median gain": 0.08034449999999999,
+    "Fa better": 0.7333333333333333
+   },
+   "0.00730 to 0.00911": {
+    "fits": "30",
+    "of which GEF14": "0",
+    "mean gain": 0.2205495000000001,
+    "median gain": 0.092447,
+    "Fa better": 0.6
+   },
+   "0.00911 to 0.09461": {
+    "fits": "31",
+    "of which GEF14": "11",
+    "mean gain": 0.5800154516129032,
+    "median gain": 0.19833899999999993,
+    "Fa better": 0.7419354838709677
+   }
+  },
+  "rules, onestep": {
+   "never (A)": {
+    "included": 0.0,
+    "included, GEF14": 0.0,
+    "included, New England": 0.0,
+    "mean RMSSE": 1.8539599008264462,
+    "less always": 0.2684088347107438,
+    "s.e.": 0.083627264398132,
+    "mean gain where included": NaN,
+    "mean gain where left out": 0.2684088347107438
+   },
+   "always (Fa)": {
+    "included": 1.0,
+    "included, GEF14": 1.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.5855510661157026,
+    "less always": 0.0,
+    "s.e.": 0.0,
+    "mean gain where included": 0.2684088347107438,
+    "mean gain where left out": NaN
+   },
+   "above null 95%, spectrum": {
+    "included": 1.0,
+    "included, GEF14": 1.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.5855510661157026,
+    "less always": 0.0,
+    "s.e.": 0.0,
+    "mean gain where included": 0.2684088347107438,
+    "mean gain where left out": NaN
+   },
+   "above null 95%, weeks": {
+    "included": 1.0,
+    "included, GEF14": 1.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.5855510661157026,
+    "less always": 0.0,
+    "s.e.": 0.0,
+    "mean gain where included": 0.2684088347107438,
+    "mean gain where left out": NaN
+   },
+   "F-test p < 0.05": {
+    "included": 1.0,
+    "included, GEF14": 1.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.5855510661157026,
+    "less always": 0.0,
+    "s.e.": 0.0,
+    "mean gain where included": 0.2684088347107438,
+    "mean gain where left out": NaN
+   },
+   "strength > 0.00561": {
+    "included": 0.8925619834710744,
+    "included, GEF14": 1.0,
+    "included, New England": 0.8818181818181818,
+    "mean RMSSE": 1.5986093140495867,
+    "less always": 0.013058247933884302,
+    "s.e.": 0.008289522615222977,
+    "mean gain where included": 0.2860872314814815,
+    "mean gain where left out": 0.12154215384615388
+   },
+   "strength > 0.00606": {
+    "included": 0.7933884297520661,
+    "included, GEF14": 1.0,
+    "included, New England": 0.7727272727272727,
+    "mean RMSSE": 1.608638487603306,
+    "less always": 0.023087421487603316,
+    "s.e.": 0.013282019216818049,
+    "mean gain where included": 0.3092071979166667,
+    "mean gain where left out": 0.11174312000000004
+   },
+   "strength > 0.00630": {
+    "included": 0.6942148760330579,
+    "included, GEF14": 1.0,
+    "included, New England": 0.6636363636363637,
+    "mean RMSSE": 1.6228656776859505,
+    "less always": 0.03731461157024794,
+    "s.e.": 0.01996367522324603,
+    "mean gain where included": 0.3328857261904762,
+    "mean gain where left out": 0.12202886486486485
+   },
+   "strength > 0.00677": {
+    "included": 0.5950413223140496,
+    "included, GEF14": 1.0,
+    "included, New England": 0.5545454545454546,
+    "mean RMSSE": 1.6425679173553718,
+    "less always": 0.057016851239669424,
+    "s.e.": 0.02887734623841489,
+    "mean gain where included": 0.35525597222222216,
+    "mean gain where left out": 0.14079671428571428
+   },
+   "strength > 0.00730": {
+    "included": 0.49586776859504134,
+    "included, GEF14": 1.0,
+    "included, New England": 0.44545454545454544,
+    "mean RMSSE": 1.6518564793388428,
+    "less always": 0.06630541322314049,
+    "s.e.": 0.03454813535315503,
+    "mean gain where included": 0.40757523333333334,
+    "mean gain where left out": 0.13152385245901638
+   },
+   "strength > 0.00751": {
+    "included": 0.39669421487603307,
+    "included, GEF14": 1.0,
+    "included, New England": 0.33636363636363636,
+    "mean RMSSE": 1.666205041322314,
+    "less always": 0.08065397520661156,
+    "s.e.": 0.04370240732040583,
+    "mean gain where included": 0.4732987083333333,
+    "mean gain where left out": 0.13368672602739726
+   },
+   "strength > 0.00859": {
+    "included": 0.2975206611570248,
+    "included, GEF14": 1.0,
+    "included, New England": 0.22727272727272727,
+    "mean RMSSE": 1.6908582809917356,
+    "less always": 0.10530721487603306,
+    "s.e.": 0.0568766291558741,
+    "mean gain where included": 0.5482026666666667,
+    "mean gain where left out": 0.14990791764705882
+   },
+   "strength > 0.00937": {
+    "included": 0.19834710743801653,
+    "included, GEF14": 1.0,
+    "included, New England": 0.11818181818181818,
+    "mean RMSSE": 1.711296619834711,
+    "less always": 0.12574555371900828,
+    "s.e.": 0.06670795675497311,
+    "mean gain where included": 0.7192607083333332,
+    "mean gain where left out": 0.1568578556701031
+   },
+   "strength > 0.00989": {
+    "included": 0.09917355371900827,
+    "included, GEF14": 1.0,
+    "included, New England": 0.00909090909090909,
+    "mean RMSSE": 1.7356727603305784,
+    "less always": 0.15012169421487606,
+    "s.e.": 0.0780565277710052,
+    "mean gain where included": 1.1927286666666668,
+    "mean gain where left out": 0.16664885321100922
+   }
+  },
+  "quarters, ma": {
+   "0.02460 to 0.05111": {
+    "fits": "30",
+    "of which GEF14": "0",
+    "mean gain": 0.1641772666666667,
+    "median gain": 0.1707035,
+    "Fa better": 0.7666666666666667
+   },
+   "0.05111 to 0.06441": {
+    "fits": "30",
+    "of which GEF14": "0",
+    "mean gain": 0.11364213333333334,
+    "median gain": 0.06295149999999994,
+    "Fa better": 0.6666666666666666
+   },
+   "0.06441 to 0.08175": {
+    "fits": "30",
+    "of which GEF14": "0",
+    "mean gain": 0.20541360000000003,
+    "median gain": 0.09458899999999992,
+    "Fa better": 0.6
+   },
+   "0.08175 to 0.47258": {
+    "fits": "31",
+    "of which GEF14": "11",
+    "mean gain": 0.5800154516129032,
+    "median gain": 0.19833899999999993,
+    "Fa better": 0.7419354838709677
+   }
+  },
+  "rules, ma": {
+   "never (A)": {
+    "included": 0.0,
+    "included, GEF14": 0.0,
+    "included, New England": 0.0,
+    "mean RMSSE": 1.8539599008264462,
+    "less always": 0.2684088347107438,
+    "s.e.": 0.083627264398132,
+    "mean gain where included": NaN,
+    "mean gain where left out": 0.2684088347107438
+   },
+   "always (Fa)": {
+    "included": 1.0,
+    "included, GEF14": 1.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.5855510661157026,
+    "less always": 0.0,
+    "s.e.": 0.0,
+    "mean gain where included": 0.2684088347107438,
+    "mean gain where left out": NaN
+   },
+   "above null 95%, spectrum": {
+    "included": 1.0,
+    "included, GEF14": 1.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.5855510661157026,
+    "less always": 0.0,
+    "s.e.": 0.0,
+    "mean gain where included": 0.2684088347107438,
+    "mean gain where left out": NaN
+   },
+   "above null 95%, weeks": {
+    "included": 1.0,
+    "included, GEF14": 1.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.5855510661157026,
+    "less always": 0.0,
+    "s.e.": 0.0,
+    "mean gain where included": 0.2684088347107438,
+    "mean gain where left out": NaN
+   },
+   "F-test p < 0.05": {
+    "included": 1.0,
+    "included, GEF14": 1.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.5855510661157026,
+    "less always": 0.0,
+    "s.e.": 0.0,
+    "mean gain where included": 0.2684088347107438,
+    "mean gain where left out": NaN
+   },
+   "strength > 0.03732": {
+    "included": 0.8925619834710744,
+    "included, GEF14": 1.0,
+    "included, New England": 0.8818181818181818,
+    "mean RMSSE": 1.5987890661157025,
+    "less always": 0.013238000000000002,
+    "s.e.": 0.005714665792968064,
+    "mean gain where included": 0.2858858425925926,
+    "mean gain where left out": 0.12321523076923081
+   },
+   "strength > 0.04868": {
+    "included": 0.7933884297520661,
+    "included, GEF14": 1.0,
+    "included, New England": 0.7727272727272727,
+    "mean RMSSE": 1.6134206611570248,
+    "less always": 0.027869595041322318,
+    "s.e.": 0.011750511055864082,
+    "mean gain where included": 0.3031796666666667,
+    "mean gain where left out": 0.13488884
+   },
+   "strength > 0.05470": {
+    "included": 0.6942148760330579,
+    "included, GEF14": 1.0,
+    "included, New England": 0.6636363636363637,
+    "mean RMSSE": 1.624384314049587,
+    "less always": 0.038833247933884305,
+    "s.e.": 0.018023532434436662,
+    "mean gain where included": 0.3306981666666666,
+    "mean gain where left out": 0.1269952162162162
+   },
+   "strength > 0.06045": {
+    "included": 0.5950413223140496,
+    "included, GEF14": 1.0,
+    "included, New England": 0.5545454545454546,
+    "mean RMSSE": 1.6481374132231403,
+    "less always": 0.06258634710743803,
+    "s.e.": 0.03075903293047678,
+    "mean gain where included": 0.345896125,
+    "mean gain where left out": 0.15454995918367348
+   },
+   "strength > 0.06441": {
+    "included": 0.49586776859504134,
+    "included, GEF14": 1.0,
+    "included, New England": 0.44545454545454544,
+    "mean RMSSE": 1.6592554628099174,
+    "less always": 0.07370439669421487,
+    "s.e.": 0.03681947691730837,
+    "mean gain where included": 0.39265395,
+    "mean gain where left out": 0.14620052459016397
+   },
+   "strength > 0.06658": {
+    "included": 0.39669421487603307,
+    "included, GEF14": 1.0,
+    "included, New England": 0.33636363636363636,
+    "mean RMSSE": 1.6773485123966942,
+    "less always": 0.09179744628099175,
+    "s.e.": 0.04798957931635472,
+    "mean gain where included": 0.445207875,
+    "mean gain where left out": 0.15215741095890412
+   },
+   "strength > 0.07301": {
+    "included": 0.2975206611570248,
+    "included, GEF14": 1.0,
+    "included, New England": 0.22727272727272727,
+    "mean RMSSE": 1.693372917355372,
+    "less always": 0.10782185123966943,
+    "s.e.": 0.05717215959992679,
+    "mean gain where included": 0.5397506944444445,
+    "mean gain where left out": 0.15348757647058825
+   },
+   "strength > 0.08507": {
+    "included": 0.19834710743801653,
+    "included, GEF14": 1.0,
+    "included, New England": 0.11818181818181818,
+    "mean RMSSE": 1.7093169256198346,
+    "less always": 0.12376585950413223,
+    "s.e.": 0.06817275658333581,
+    "mean gain where included": 0.7292416666666665,
+    "mean gain where left out": 0.1543883402061856
+   },
+   "strength > 0.09096": {
+    "included": 0.09917355371900827,
+    "included, GEF14": 1.0,
+    "included, New England": 0.00909090909090909,
+    "mean RMSSE": 1.7318118347107436,
+    "less always": 0.14626076859504133,
+    "s.e.": 0.07922548237319019,
+    "mean gain where included": 1.2316596666666666,
+    "mean gain where left out": 0.16236287155963303
+   }
+  }
+ },
+ "daily": {
+  "series": [
+   "GEF14",
+   "ME",
+   "NH",
+   "VT",
+   "CT",
+   "RI",
+   "SEMASS",
+   "WCMASS",
+   "NEMASSBOST",
+   "MASS",
+   "TOTAL"
+  ],
+  "origins": [
+   "e01",
+   "e02",
+   "e03",
+   "e04",
+   "e05",
+   "e06",
+   "e07",
+   "e08",
+   "e09",
+   "e10",
+   "e11",
+   "e12",
+   "e13",
+   "e14",
+   "e15",
+   "e16",
+   "e17",
+   "e18",
+   "e19",
+   "e20",
+   "e21",
+   "e22",
+   "e23",
+   "e24",
+   "e25",
+   "e26",
+   "e27",
+   "e28",
+   "e29",
+   "e30",
+   "e31",
+   "e32",
+   "e33",
+   "e34",
+   "e35",
+   "e36",
+   "e37",
+   "e38",
+   "e39",
+   "e40",
+   "e41",
+   "e42",
+   "e43",
+   "e44",
+   "e45",
+   "e46",
+   "e47",
+   "e48",
+   "e49",
+   "e50"
+  ],
+  "strength, raw": {
+   "GEF14": {
+    "week:year": "0.00000 (0.00000)",
+    "week:trend": "0.00001 (0.00007)",
+    "year:trend": "0.02410 (0.00490)"
+   },
+   "ME": {
+    "week:year": "0.00347 (0.00406)",
+    "week:trend": "0.00004 (0.00016)",
+    "year:trend": "0.03110 (0.00949)"
+   },
+   "NH": {
+    "week:year": "0.00920 (0.01024)",
+    "week:trend": "0.00045 (0.00078)",
+    "year:trend": "0.01186 (0.00553)"
+   },
+   "VT": {
+    "week:year": "0.00781 (0.00480)",
+    "week:trend": "0.00059 (0.00092)",
+    "year:trend": "0.01079 (0.00385)"
+   },
+   "CT": {
+    "week:year": "0.00538 (0.00642)",
+    "week:trend": "0.00025 (0.00066)",
+    "year:trend": "0.01730 (0.00684)"
+   },
+   "RI": {
+    "week:year": "0.00513 (0.00600)",
+    "week:trend": "0.00013 (0.00036)",
+    "year:trend": "0.02002 (0.00737)"
+   },
+   "SEMASS": {
+    "week:year": "0.00756 (0.00870)",
+    "week:trend": "0.00012 (0.00039)",
+    "year:trend": "0.01928 (0.00587)"
+   },
+   "WCMASS": {
+    "week:year": "0.00773 (0.00872)",
+    "week:trend": "0.00020 (0.00052)",
+    "year:trend": "0.01525 (0.00673)"
+   },
+   "NEMASSBOST": {
+    "week:year": "0.01168 (0.01275)",
+    "week:trend": "0.00014 (0.00035)",
+    "year:trend": "0.01284 (0.00453)"
+   },
+   "MASS": {
+    "week:year": "0.00961 (0.01087)",
+    "week:trend": "0.00013 (0.00039)",
+    "year:trend": "0.01549 (0.00538)"
+   },
+   "TOTAL": {
+    "week:year": "0.00789 (0.00901)",
+    "week:trend": "0.00019 (0.00053)",
+    "year:trend": "0.01582 (0.00597)"
+   }
+  },
+  "strength, onestep": {
+   "GEF14": {
+    "week:year": "0.00246 (0.00266)",
+    "week:trend": "0.00466 (0.00414)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "ME": {
+    "week:year": "0.03956 (0.01488)",
+    "week:trend": "0.00114 (0.00167)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "NH": {
+    "week:year": "0.04400 (0.01866)",
+    "week:trend": "0.00332 (0.00261)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "VT": {
+    "week:year": "0.04202 (0.01128)",
+    "week:trend": "0.00310 (0.00281)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "CT": {
+    "week:year": "0.03923 (0.01352)",
+    "week:trend": "0.00140 (0.00223)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "RI": {
+    "week:year": "0.03902 (0.01423)",
+    "week:trend": "0.00084 (0.00167)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "SEMASS": {
+    "week:year": "0.04984 (0.02352)",
+    "week:trend": "0.00099 (0.00191)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "WCMASS": {
+    "week:year": "0.03984 (0.01418)",
+    "week:trend": "0.00133 (0.00180)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "NEMASSBOST": {
+    "week:year": "0.05160 (0.02203)",
+    "week:trend": "0.00143 (0.00171)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "MASS": {
+    "week:year": "0.04863 (0.02017)",
+    "week:trend": "0.00113 (0.00171)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "TOTAL": {
+    "week:year": "0.04574 (0.01752)",
+    "week:trend": "0.00123 (0.00194)",
+    "year:trend": "0.00000 (0.00000)"
+   }
+  },
+  "strength, ma": {
+   "GEF14": {
+    "week:year": "0.00451 (0.00492)",
+    "week:trend": "0.00193 (0.00258)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "ME": {
+    "week:year": "0.04730 (0.01867)",
+    "week:trend": "0.00169 (0.00241)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "NH": {
+    "week:year": "0.05573 (0.02669)",
+    "week:trend": "0.00503 (0.00363)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "VT": {
+    "week:year": "0.05762 (0.01722)",
+    "week:trend": "0.00540 (0.00469)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "CT": {
+    "week:year": "0.05072 (0.02008)",
+    "week:trend": "0.00296 (0.00386)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "RI": {
+    "week:year": "0.05081 (0.02063)",
+    "week:trend": "0.00154 (0.00307)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "SEMASS": {
+    "week:year": "0.06621 (0.03353)",
+    "week:trend": "0.00196 (0.00343)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "WCMASS": {
+    "week:year": "0.05261 (0.02042)",
+    "week:trend": "0.00255 (0.00306)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "NEMASSBOST": {
+    "week:year": "0.06634 (0.03180)",
+    "week:trend": "0.00269 (0.00306)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "MASS": {
+    "week:year": "0.06310 (0.02890)",
+    "week:trend": "0.00228 (0.00310)",
+    "year:trend": "0.00000 (0.00000)"
+   },
+   "TOTAL": {
+    "week:year": "0.05876 (0.02502)",
+    "week:trend": "0.00242 (0.00340)",
+    "year:trend": "0.00000 (0.00000)"
+   }
+  },
+  "null spectrum, raw": {
+   "GEF14, week:year": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 2.2300911473911822e-05,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 8.016032064128256e-05
+   },
+   "GEF14, week:trend": {
+    "observed": 1.0214017451080044e-05,
+    "null median": 0.0,
+    "null 95%": 0.0005401226991536013,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0045691382765531054
+   },
+   "GEF14, year:trend": {
+    "observed": 0.024101402439165996,
+    "null median": 0.014925710340153765,
+    "null 95%": 0.03973250492457283,
+    "above null 95%": 0.0,
+    "median p": 0.28200000000000003,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.8876152304609218
+   },
+   "New England, week:year": {
+    "observed": 0.007546275184132957,
+    "null median": 0.0,
+    "null 95%": 0.00037290068708644174,
+    "above null 95%": 0.55,
+    "median p": 0.020999999999999998,
+    "F-test p < 0.05": 0.44,
+    "F-test p < 0.05 under the null": 0.0020761523046092184
+   },
+   "New England, week:trend": {
+    "observed": 0.00022416305640613604,
+    "null median": 0.0,
+    "null 95%": 0.0011518675194782196,
+    "above null 95%": 0.1,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.01,
+    "F-test p < 0.05 under the null": 0.013314629258517037
+   },
+   "New England, year:trend": {
+    "observed": 0.016974870170932264,
+    "null median": 0.01124926832289329,
+    "null 95%": 0.029852323165735925,
+    "above null 95%": 0.116,
+    "median p": 0.311,
+    "F-test p < 0.05": 0.96,
+    "F-test p < 0.05 under the null": 0.8828857715430861
+   }
+  },
+  "null weeks, raw": {
+   "GEF14, week:year": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 8.135283978318658e-05,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0010821643286573145
+   },
+   "GEF14, week:trend": {
+    "observed": 1.0214017451080044e-05,
+    "null median": 0.0,
+    "null 95%": 0.0020330504554842833,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.014589178356713427
+   },
+   "GEF14, year:trend": {
+    "observed": 0.024101402439165996,
+    "null median": 0.008251795532665135,
+    "null 95%": 0.02387497880043798,
+    "above null 95%": 0.46,
+    "median p": 0.07200000000000001,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.7378356713426855
+   },
+   "New England, week:year": {
+    "observed": 0.007546275184132957,
+    "null median": 0.0,
+    "null 95%": 0.002744149706947063,
+    "above null 95%": 0.502,
+    "median p": 0.044,
+    "F-test p < 0.05": 0.44,
+    "F-test p < 0.05 under the null": 0.012701402805611224
+   },
+   "New England, week:trend": {
+    "observed": 0.00022416305640613604,
+    "null median": 0.0,
+    "null 95%": 0.0024882249849636703,
+    "above null 95%": 0.012,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.01,
+    "F-test p < 0.05 under the null": 0.03743486973947895
+   },
+   "New England, year:trend": {
+    "observed": 0.016974870170932264,
+    "null median": 0.0045446925939112755,
+    "null 95%": 0.013811394497567492,
+    "above null 95%": 0.64,
+    "median p": 0.028,
+    "F-test p < 0.05": 0.96,
+    "F-test p < 0.05 under the null": 0.6347414829659319
+   }
+  },
+  "null spectrum 6, raw": {
+   "GEF14, week:year": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 3.6469099817182744e-05,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.00012024048096192383
+   },
+   "GEF14, week:trend": {
+    "observed": 1.0214017451080044e-05,
+    "null median": 0.0,
+    "null 95%": 0.00021989655640198088,
+    "above null 95%": 0.02,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0019238476953907812
+   },
+   "GEF14, year:trend": {
+    "observed": 0.024101402439165996,
+    "null median": 0.011645422194809952,
+    "null 95%": 0.03288761138532639,
+    "above null 95%": 0.12,
+    "median p": 0.14,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.8121442885771545
+   },
+   "New England, week:year": {
+    "observed": 0.007546275184132957,
+    "null median": 0.0,
+    "null 95%": 0.0013401024371992615,
+    "above null 95%": 0.51,
+    "median p": 0.044,
+    "F-test p < 0.05": 0.44,
+    "F-test p < 0.05 under the null": 0.007987975951903807
+   },
+   "New England, week:trend": {
+    "observed": 0.00022416305640613604,
+    "null median": 0.0,
+    "null 95%": 0.002300057578409525,
+    "above null 95%": 0.124,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.01,
+    "F-test p < 0.05 under the null": 0.04059318637274549
+   },
+   "New England, year:trend": {
+    "observed": 0.016974870170932264,
+    "null median": 0.010659517068519066,
+    "null 95%": 0.02958926331582478,
+    "above null 95%": 0.128,
+    "median p": 0.212,
+    "F-test p < 0.05": 0.96,
+    "F-test p < 0.05 under the null": 0.847995991983968
+   }
+  },
+  "null spectrum 24, raw": {
+   "GEF14, week:year": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 5.5255364316151125e-05,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0010420841683366731
+   },
+   "GEF14, week:trend": {
+    "observed": 1.0214017451080044e-05,
+    "null median": 0.0,
+    "null 95%": 0.0023547004661586515,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.020841683366733463
+   },
+   "GEF14, year:trend": {
+    "observed": 0.024101402439165996,
+    "null median": 0.012688992841252387,
+    "null 95%": 0.0344365859385532,
+    "above null 95%": 0.02,
+    "median p": 0.197,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.8560320641282567
+   },
+   "New England, week:year": {
+    "observed": 0.007546275184132957,
+    "null median": 0.0,
+    "null 95%": 3.7167113253310364e-06,
+    "above null 95%": 0.61,
+    "median p": 0.006,
+    "F-test p < 0.05": 0.44,
+    "F-test p < 0.05 under the null": 0.00033266533066132265
+   },
+   "New England, week:trend": {
+    "observed": 0.00022416305640613604,
+    "null median": 0.0,
+    "null 95%": 0.000838180500798939,
+    "above null 95%": 0.114,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.01,
+    "F-test p < 0.05 under the null": 0.007851703406813628
+   },
+   "New England, year:trend": {
+    "observed": 0.016974870170932264,
+    "null median": 0.008336007094416363,
+    "null 95%": 0.02296277499157669,
+    "above null 95%": 0.19,
+    "median p": 0.15,
+    "F-test p < 0.05": 0.96,
+    "F-test p < 0.05 under the null": 0.827931863727455
+   }
+  },
+  "null spectrum, onestep": {
+   "GEF14, week:year": {
+    "observed": 0.0024612306818362698,
+    "null median": 7.326874100222853e-05,
+    "null 95%": 0.018529913164780133,
+    "above null 95%": 0.0,
+    "median p": 0.326,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.03859719438877755
+   },
+   "GEF14, week:trend": {
+    "observed": 0.004661076184587245,
+    "null median": 8.276972459106056e-06,
+    "null 95%": 0.008724036117348543,
+    "above null 95%": 0.12,
+    "median p": 0.125,
+    "F-test p < 0.05": 0.12,
+    "F-test p < 0.05 under the null": 0.04733466933867736
+   },
+   "GEF14, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, week:year": {
+    "observed": 0.04394727748327559,
+    "null median": 0.003923133978398252,
+    "null 95%": 0.01966671468737021,
+    "above null 95%": 0.936,
+    "median p": 0.004,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.19818436873747494
+   },
+   "New England, week:trend": {
+    "observed": 0.0015914186532681944,
+    "null median": 0.00021130687266986711,
+    "null 95%": 0.007162769829607983,
+    "above null 95%": 0.044,
+    "median p": 0.47,
+    "F-test p < 0.05": 0.112,
+    "F-test p < 0.05 under the null": 0.10610821643286573
+   },
+   "New England, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   }
+  },
+  "null weeks, onestep": {
+   "GEF14, week:year": {
+    "observed": 0.0024612306818362698,
+    "null median": 0.0034186290923840608,
+    "null 95%": 0.02844155657264699,
+    "above null 95%": 0.0,
+    "median p": 0.54,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.11298597194388776
+   },
+   "GEF14, week:trend": {
+    "observed": 0.004661076184587245,
+    "null median": 9.598001897563719e-06,
+    "null 95%": 0.011073658839828558,
+    "above null 95%": 0.12,
+    "median p": 0.20400000000000001,
+    "F-test p < 0.05": 0.12,
+    "F-test p < 0.05 under the null": 0.07683366733466934
+   },
+   "GEF14, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 9.392348184793281e-06,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, week:year": {
+    "observed": 0.04394727748327559,
+    "null median": 0.001426087034701132,
+    "null 95%": 0.015703367015613517,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.10282565130260521
+   },
+   "New England, week:trend": {
+    "observed": 0.0015914186532681944,
+    "null median": 2.5598222399121324e-06,
+    "null 95%": 0.006262634544345943,
+    "above null 95%": 0.046,
+    "median p": 0.404,
+    "F-test p < 0.05": 0.112,
+    "F-test p < 0.05 under the null": 0.07430861723446892
+   },
+   "New England, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0008786449849678218,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0013947895791583164
+   }
+  },
+  "null spectrum 6, onestep": {
+   "GEF14, week:year": {
+    "observed": 0.0024612306818362698,
+    "null median": 0.0004559114739306584,
+    "null 95%": 0.01821601652137131,
+    "above null 95%": 0.0,
+    "median p": 0.351,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.04348697394789578
+   },
+   "GEF14, week:trend": {
+    "observed": 0.004661076184587245,
+    "null median": 8.726505160047152e-06,
+    "null 95%": 0.008988872197728162,
+    "above null 95%": 0.14,
+    "median p": 0.129,
+    "F-test p < 0.05": 0.12,
+    "F-test p < 0.05 under the null": 0.05114228456913828
+   },
+   "GEF14, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, week:year": {
+    "observed": 0.04394727748327559,
+    "null median": 0.005741972050398019,
+    "null 95%": 0.023326431480739502,
+    "above null 95%": 0.776,
+    "median p": 0.008,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.2668176352705411
+   },
+   "New England, week:trend": {
+    "observed": 0.0015914186532681944,
+    "null median": 0.0007040851821181837,
+    "null 95%": 0.009625203748452988,
+    "above null 95%": 0.082,
+    "median p": 0.565,
+    "F-test p < 0.05": 0.112,
+    "F-test p < 0.05 under the null": 0.16163527054108215
+   },
+   "New England, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 1.3348749807254681e-05,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 4.809619238476954e-05
+   }
+  },
+  "null spectrum 24, onestep": {
+   "GEF14, week:year": {
+    "observed": 0.0024612306818362698,
+    "null median": 0.0007021865409104391,
+    "null 95%": 0.02579046802875061,
+    "above null 95%": 0.0,
+    "median p": 0.445,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.08689378757515032
+   },
+   "GEF14, week:trend": {
+    "observed": 0.004661076184587245,
+    "null median": 9.526551779178507e-06,
+    "null 95%": 0.011596405250041747,
+    "above null 95%": 0.1,
+    "median p": 0.193,
+    "F-test p < 0.05": 0.12,
+    "F-test p < 0.05 under the null": 0.08496993987975951
+   },
+   "GEF14, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, week:year": {
+    "observed": 0.04394727748327559,
+    "null median": 0.0015943441734104814,
+    "null 95%": 0.015626418726308173,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.11256112224448896
+   },
+   "New England, week:trend": {
+    "observed": 0.0015914186532681944,
+    "null median": 1.8057189259542554e-05,
+    "null 95%": 0.006087209545080734,
+    "above null 95%": 0.064,
+    "median p": 0.40800000000000003,
+    "F-test p < 0.05": 0.112,
+    "F-test p < 0.05 under the null": 0.07583166332665331
+   },
+   "New England, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   }
+  },
+  "null spectrum, ma": {
+   "GEF14, week:year": {
+    "observed": 0.004513446895044505,
+    "null median": 0.000131787239280368,
+    "null 95%": 0.025419262870924286,
+    "above null 95%": 0.0,
+    "median p": 0.329,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0769939879759519
+   },
+   "GEF14, week:trend": {
+    "observed": 0.0019286941499883,
+    "null median": 0.0,
+    "null 95%": 0.0124161504351803,
+    "above null 95%": 0.0,
+    "median p": 0.349,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.08412825651302605
+   },
+   "GEF14, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, week:year": {
+    "observed": 0.05692043859694134,
+    "null median": 0.006791176642569325,
+    "null 95%": 0.027759234228089468,
+    "above null 95%": 0.85,
+    "median p": 0.008,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.3677154308617234
+   },
+   "New England, week:trend": {
+    "observed": 0.0028512178281932432,
+    "null median": 0.0003062909856739247,
+    "null 95%": 0.010014761340336088,
+    "above null 95%": 0.098,
+    "median p": 0.409,
+    "F-test p < 0.05": 0.292,
+    "F-test p < 0.05 under the null": 0.18705811623246496
+   },
+   "New England, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   }
+  },
+  "null weeks, ma": {
+   "GEF14, week:year": {
+    "observed": 0.004513446895044505,
+    "null median": 0.003036941250302357,
+    "null 95%": 0.03367381030870446,
+    "above null 95%": 0.0,
+    "median p": 0.489,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.15466933867735472
+   },
+   "GEF14, week:trend": {
+    "observed": 0.0019286941499883,
+    "null median": 0.0,
+    "null 95%": 0.013394131112683016,
+    "above null 95%": 0.0,
+    "median p": 0.405,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.10300601202404809
+   },
+   "GEF14, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, week:year": {
+    "observed": 0.05692043859694134,
+    "null median": 0.0013837257470038318,
+    "null 95%": 0.017625939808829535,
+    "above null 95%": 1.0,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.1507054108216433
+   },
+   "New England, week:trend": {
+    "observed": 0.0028512178281932432,
+    "null median": 1.3598137038199079e-07,
+    "null 95%": 0.007096750552216163,
+    "above null 95%": 0.148,
+    "median p": 0.319,
+    "F-test p < 0.05": 0.292,
+    "F-test p < 0.05 under the null": 0.10569138276553107
+   },
+   "New England, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 4.554722946159055e-05,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 6.813627254509016e-05
+   }
+  },
+  "null spectrum 6, ma": {
+   "GEF14, week:year": {
+    "observed": 0.004513446895044505,
+    "null median": 0.0005937693889758023,
+    "null 95%": 0.027250704603338973,
+    "above null 95%": 0.0,
+    "median p": 0.36,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.09046092184368738
+   },
+   "GEF14, week:trend": {
+    "observed": 0.0019286941499883,
+    "null median": 2.9970664423590866e-05,
+    "null 95%": 0.009691664153392471,
+    "above null 95%": 0.02,
+    "median p": 0.39,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.05743486973947896
+   },
+   "GEF14, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, week:year": {
+    "observed": 0.05692043859694134,
+    "null median": 0.009951720804479525,
+    "null 95%": 0.0339629880422391,
+    "above null 95%": 0.612,
+    "median p": 0.020999999999999998,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.45529458917835675
+   },
+   "New England, week:trend": {
+    "observed": 0.0028512178281932432,
+    "null median": 0.0013863211915641758,
+    "null 95%": 0.01479549029987983,
+    "above null 95%": 0.134,
+    "median p": 0.519,
+    "F-test p < 0.05": 0.292,
+    "F-test p < 0.05 under the null": 0.2719318637274549
+   },
+   "New England, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   }
+  },
+  "null spectrum 24, ma": {
+   "GEF14, week:year": {
+    "observed": 0.004513446895044505,
+    "null median": 0.0035037161911906055,
+    "null 95%": 0.039233990670173115,
+    "above null 95%": 0.0,
+    "median p": 0.506,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.1877755511022044
+   },
+   "GEF14, week:trend": {
+    "observed": 0.0019286941499883,
+    "null median": 0.0,
+    "null 95%": 0.017235651519342064,
+    "above null 95%": 0.0,
+    "median p": 0.441,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.1439679358717435
+   },
+   "GEF14, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   },
+   "New England, week:year": {
+    "observed": 0.05692043859694134,
+    "null median": 0.003005462832575789,
+    "null 95%": 0.020628285824507764,
+    "above null 95%": 0.992,
+    "median p": 0.002,
+    "F-test p < 0.05": 1.0,
+    "F-test p < 0.05 under the null": 0.22733066132264532
+   },
+   "New England, week:trend": {
+    "observed": 0.0028512178281932432,
+    "null median": 2.7152907465472907e-05,
+    "null 95%": 0.007996860646026421,
+    "above null 95%": 0.136,
+    "median p": 0.344,
+    "F-test p < 0.05": 0.292,
+    "F-test p < 0.05 under the null": 0.13496993987975953
+   },
+   "New England, year:trend": {
+    "observed": 0.0,
+    "null median": 0.0,
+    "null 95%": 0.0,
+    "above null 95%": 0.0,
+    "median p": 1.0,
+    "F-test p < 0.05": 0.0,
+    "F-test p < 0.05 under the null": 0.0
+   }
+  },
+  "size": {
+   "raw": {
+    "week:year": 0.02727272727272727,
+    "week:trend": 0.056363636363636366,
+    "year:trend": 0.14545454545454545
+   },
+   "onestep": {
+    "week:year": 0.10727272727272727,
+    "week:trend": 0.04909090909090909,
+    "year:trend": 0.0
+   },
+   "ma": {
+    "week:year": 0.07636363636363637,
+    "week:trend": 0.06909090909090909,
+    "year:trend": 0.0
+   }
+  },
+  "inputs": {
+   "raw, GEF14": {
+    "3 harmonics": 0.0,
+    "orders of arm C": 0.0,
+    "lag 1": 0.7235763007575724
+   },
+   "raw, New England": {
+    "3 harmonics": 0.007546275184132957,
+    "orders of arm C": 0.007044139406713225,
+    "lag 1": 0.7265058381790815
+   },
+   "onestep, GEF14": {
+    "3 harmonics": 0.0024612306818362698,
+    "orders of arm C": 0.00162827851935445,
+    "lag 1": 0.1460047056130211
+   },
+   "onestep, New England": {
+    "3 harmonics": 0.04394727748327559,
+    "orders of arm C": 0.03574814174458289,
+    "lag 1": 0.10142852551732141
+   },
+   "ma, GEF14": {
+    "3 harmonics": 0.004513446895044505,
+    "orders of arm C": 0.001369923875461902,
+    "lag 1": 0.35933721951498654
+   },
+   "ma, New England": {
+    "3 harmonics": 0.05692043859694134,
+    "orders of arm C": 0.04871749071489525,
+    "lag 1": 0.33420636020726385
+   },
+   "level, GEF14": {
+    "3 harmonics": 6.459516523127257e-09,
+    "orders of arm C": 3.138186693260903e-09,
+    "lag 1": NaN
+   },
+   "level, New England": {
+    "3 harmonics": 1.9943184349508293e-05,
+    "orders of arm C": 1.6904095310220812e-05,
+    "lag 1": NaN
+   }
+  },
+  "correlation, raw, Fa": {
+   "all fits": {
+    "correlation": -0.10619378263325077,
+    "5%": -0.3009143157936471,
+    "95%": 0.0857204547811124
+   },
+   "all fits, ranks": {
+    "correlation": -0.11387358324719289,
+    "5%": -0.2919506618640229,
+    "95%": 0.0702430634299817
+   },
+   "means of the 11 series": {
+    "correlation": 0.769218857278454,
+    "5%": 0.1456980924443215,
+    "95%": 0.8926380402256133
+   },
+   "means of the 10 New England series": {
+    "correlation": 0.738713572628666,
+    "5%": 0.4479433043591514,
+    "95%": 0.825911146136334
+   },
+   "GEF14, over origins": {
+    "correlation": NaN,
+    "5%": NaN,
+    "95%": NaN
+   },
+   "New England, all fits": {
+    "correlation": -0.1243337424468619,
+    "5%": -0.3211207109988045,
+    "95%": 0.06907110983924676
+   },
+   "New England, within series": {
+    "correlation": -0.14957560240650802,
+    "5%": -0.35817750388014064,
+    "95%": 0.05713321897843712
+   }
+  },
+  "correlation, raw, C": {
+   "all fits": {
+    "correlation": -0.08934245863528723,
+    "5%": -0.2858109390180747,
+    "95%": 0.06504724437922559
+   },
+   "all fits, ranks": {
+    "correlation": -0.12582757948858586,
+    "5%": -0.293755495050296,
+    "95%": 0.03948634538747279
+   },
+   "means of the 11 series": {
+    "correlation": 0.6948032469727399,
+    "5%": 0.01901907319292097,
+    "95%": 0.7863745640612104
+   },
+   "means of the 10 New England series": {
+    "correlation": 0.398780753485416,
+    "5%": 0.06765703572210349,
+    "95%": 0.5691565265186465
+   },
+   "GEF14, over origins": {
+    "correlation": NaN,
+    "5%": NaN,
+    "95%": NaN
+   },
+   "New England, all fits": {
+    "correlation": -0.1151575629189225,
+    "5%": -0.336429000527396,
+    "95%": 0.0618762044662317
+   },
+   "New England, within series": {
+    "correlation": -0.12799503631083337,
+    "5%": -0.3569334267599058,
+    "95%": 0.054069772077418435
+   }
+  },
+  "correlation, onestep, Fa": {
+   "all fits": {
+    "correlation": -0.09683449519468364,
+    "5%": -0.26605194044109254,
+    "95%": 0.07206827876242707
+   },
+   "all fits, ranks": {
+    "correlation": -0.13415863450521096,
+    "5%": -0.2992707281400721,
+    "95%": 0.04551636326008713
+   },
+   "means of the 11 series": {
+    "correlation": 0.566165473917304,
+    "5%": -0.20583745133983697,
+    "95%": 0.8643719692692907
+   },
+   "means of the 10 New England series": {
+    "correlation": 0.5635574571500805,
+    "5%": 0.24951253589073216,
+    "95%": 0.7588030164911127
+   },
+   "GEF14, over origins": {
+    "correlation": 0.07323885087727666,
+    "5%": -0.17723983660930892,
+    "95%": 0.3137042389096524
+   },
+   "New England, all fits": {
+    "correlation": -0.1545875176266974,
+    "5%": -0.34534890162676024,
+    "95%": 0.038467605646186856
+   },
+   "New England, within series": {
+    "correlation": -0.17579441959237446,
+    "5%": -0.3748277339043377,
+    "95%": 0.029659419913617105
+   }
+  },
+  "correlation, onestep, C": {
+   "all fits": {
+    "correlation": -0.07605566996090543,
+    "5%": -0.22778258092736725,
+    "95%": 0.047009259829425755
+   },
+   "all fits, ranks": {
+    "correlation": -0.14120766396872989,
+    "5%": -0.28696914993300854,
+    "95%": 0.0027421023934093053
+   },
+   "means of the 11 series": {
+    "correlation": 0.7197689600456899,
+    "5%": -0.19468799085577954,
+    "95%": 0.8949390015653736
+   },
+   "means of the 10 New England series": {
+    "correlation": 0.26936401983792246,
+    "5%": -0.0528381495342633,
+    "95%": 0.45864279340708963
+   },
+   "GEF14, over origins": {
+    "correlation": 0.09260086824045594,
+    "5%": -0.10937806019175347,
+    "95%": 0.31504312031352616
+   },
+   "New England, all fits": {
+    "correlation": -0.1506904822288172,
+    "5%": -0.364645969434559,
+    "95%": 0.02534085166049618
+   },
+   "New England, within series": {
+    "correlation": -0.1618668809451887,
+    "5%": -0.3885761669124566,
+    "95%": 0.01891129469178145
+   }
+  },
+  "correlation, ma, Fa": {
+   "all fits": {
+    "correlation": -0.08808895620115684,
+    "5%": -0.2610080551276125,
+    "95%": 0.08848510607318563
+   },
+   "all fits, ranks": {
+    "correlation": -0.10639811354079738,
+    "5%": -0.27391376642024473,
+    "95%": 0.08085281606491378
+   },
+   "means of the 11 series": {
+    "correlation": 0.6347214578302075,
+    "5%": -0.11696898073495322,
+    "95%": 0.8985612681830597
+   },
+   "means of the 10 New England series": {
+    "correlation": 0.7305395676934557,
+    "5%": 0.46309011711884723,
+    "95%": 0.8446647589302758
+   },
+   "GEF14, over origins": {
+    "correlation": 0.09974964641572923,
+    "5%": -0.15329057377786032,
+    "95%": 0.34133571483150055
+   },
+   "New England, all fits": {
+    "correlation": -0.1364766205153436,
+    "5%": -0.3258488433652966,
+    "95%": 0.055918544506487436
+   },
+   "New England, within series": {
+    "correlation": -0.16100885972908244,
+    "5%": -0.36068766562187965,
+    "95%": 0.041289533038188775
+   }
+  },
+  "correlation, ma, C": {
+   "all fits": {
+    "correlation": -0.07293329270218583,
+    "5%": -0.23096697896080448,
+    "95%": 0.05357215800974397
+   },
+   "all fits, ranks": {
+    "correlation": -0.10223606562720364,
+    "5%": -0.24776346830165158,
+    "95%": 0.04243827162028381
+   },
+   "means of the 11 series": {
+    "correlation": 0.7825818661343253,
+    "5%": -0.10415983565690799,
+    "95%": 0.9203642442081763
+   },
+   "means of the 10 New England series": {
+    "correlation": 0.5122354703584578,
+    "5%": 0.1693838202378294,
+    "95%": 0.633659455898922
+   },
+   "GEF14, over origins": {
+    "correlation": 0.09366341834873407,
+    "5%": -0.09681072966671608,
+    "95%": 0.2973010306593357
+   },
+   "New England, all fits": {
+    "correlation": -0.13761224551800716,
+    "5%": -0.35164433709670523,
+    "95%": 0.03987376898739526
+   },
+   "New England, within series": {
+    "correlation": -0.15303298601313947,
+    "5%": -0.3793552723255271,
+    "95%": 0.03260735918096477
+   }
+  },
+  "per series": {
+   "GEF14": {
+    "strength, raw": 0.0,
+    "strength, onestep": 0.0024612306818362698,
+    "strength, ma": 0.004513446895044505,
+    "gain of Fa": 0.0037645999999999825,
+    "s.e.": 0.02326910089919984,
+    "gain of C": -0.014292679999999981,
+    "Fa better": 0.52
+   },
+   "ME": {
+    "strength, raw": 0.003470983379212495,
+    "strength, onestep": 0.039560330683718996,
+    "strength, ma": 0.047300238274305094,
+    "gain of Fa": -0.02805482,
+    "s.e.": 0.03907494131477636,
+    "gain of C": 0.0014587400000000107,
+    "Fa better": 0.52
+   },
+   "NH": {
+    "strength, raw": 0.009197195248743437,
+    "strength, onestep": 0.04399669276040439,
+    "strength, ma": 0.055734768425902796,
+    "gain of Fa": 0.036574199999999994,
+    "s.e.": 0.03377748184334573,
+    "gain of C": 0.039756319999999984,
+    "Fa better": 0.58
+   },
+   "VT": {
+    "strength, raw": 0.00780626158382404,
+    "strength, onestep": 0.04201894356229899,
+    "strength, ma": 0.057618239200639666,
+    "gain of Fa": 0.05332041999999999,
+    "s.e.": 0.027706400639225907,
+    "gain of C": 0.0893325,
+    "Fa better": 0.62
+   },
+   "CT": {
+    "strength, raw": 0.005384980318128068,
+    "strength, onestep": 0.03923142609322735,
+    "strength, ma": 0.05072037753094593,
+    "gain of Fa": 0.03533399999999999,
+    "s.e.": 0.03529247285949171,
+    "gain of C": 0.055730640000000005,
+    "Fa better": 0.64
+   },
+   "RI": {
+    "strength, raw": 0.005128687699351093,
+    "strength, onestep": 0.03901810634895406,
+    "strength, ma": 0.05080781699298405,
+    "gain of Fa": 0.044856000000000014,
+    "s.e.": 0.03131262097752996,
+    "gain of C": 0.06241378000000001,
+    "Fa better": 0.68
+   },
+   "SEMASS": {
+    "strength, raw": 0.00755724595145163,
+    "strength, onestep": 0.049844225134960514,
+    "strength, ma": 0.06621067363156354,
+    "gain of Fa": 0.05554590000000001,
+    "s.e.": 0.03659351352644346,
+    "gain of C": 0.07046488000000001,
+    "Fa better": 0.62
+   },
+   "WCMASS": {
+    "strength, raw": 0.007733683956077051,
+    "strength, onestep": 0.039835242402375466,
+    "strength, ma": 0.05261235351171658,
+    "gain of Fa": 0.04447740000000002,
+    "s.e.": 0.031585866907429934,
+    "gain of C": 0.05303716,
+    "Fa better": 0.68
+   },
+   "NEMASSBOST": {
+    "strength, raw": 0.01168345115432678,
+    "strength, onestep": 0.05159767144112946,
+    "strength, ma": 0.06634173422992377,
+    "gain of Fa": 0.06289406,
+    "s.e.": 0.037316022861526486,
+    "gain of C": 0.05489686,
+    "Fa better": 0.56
+   },
+   "MASS": {
+    "strength, raw": 0.009611618405524719,
+    "strength, onestep": 0.04863281355584022,
+    "strength, ma": 0.06309812053753389,
+    "gain of Fa": 0.06079454000000002,
+    "s.e.": 0.03591166170648453,
+    "gain of C": 0.060291060000000014,
+    "Fa better": 0.58
+   },
+   "TOTAL": {
+    "strength, raw": 0.007888644144690263,
+    "strength, onestep": 0.04573732284984647,
+    "strength, ma": 0.058760063633898005,
+    "gain of Fa": 0.04854553999999999,
+    "s.e.": 0.03569599867436365,
+    "gain of C": 0.061477699999999996,
+    "Fa better": 0.58
+   }
+  },
+  "quarters, raw": {
+   "0.00000 to 0.00045": {
+    "fits": "275",
+    "of which GEF14": "50",
+    "mean gain": 0.052295003636363635,
+    "median gain": 0.051086000000000076,
+    "Fa better": 0.6836363636363636
+   },
+   "0.00045 to 0.01351": {
+    "fits": "137",
+    "of which GEF14": "0",
+    "mean gain": 0.04290616788321167,
+    "median gain": 0.04723300000000008,
+    "Fa better": 0.5985401459854015
+   },
+   "0.01351 to 0.02809": {
+    "fits": "138",
+    "of which GEF14": "0",
+    "mean gain": 0.004661746376811598,
+    "median gain": -0.028426999999999952,
+    "Fa better": 0.427536231884058
+   }
+  },
+  "rules, raw": {
+   "never (A)": {
+    "included": 0.0,
+    "included, GEF14": 0.0,
+    "included, New England": 0.0,
+    "mean RMSSE": 1.1978365981818182,
+    "less always": 0.038004712727272724,
+    "s.e.": 0.02910946959185258,
+    "mean gain where included": NaN,
+    "mean gain where left out": 0.038004712727272724
+   },
+   "always (Fa)": {
+    "included": 1.0,
+    "included, GEF14": 1.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.1598318854545453,
+    "less always": 0.0,
+    "s.e.": 0.0,
+    "mean gain where included": 0.038004712727272724,
+    "mean gain where left out": NaN
+   },
+   "above null 95%, spectrum": {
+    "included": 0.5,
+    "included, GEF14": 0.0,
+    "included, New England": 0.55,
+    "mean RMSSE": 1.1857645636363634,
+    "less always": 0.02593267818181818,
+    "s.e.": 0.011934876487801645,
+    "mean gain where included": 0.024144069090909097,
+    "mean gain where left out": 0.05186535636363636
+   },
+   "above null 95%, weeks": {
+    "included": 0.45636363636363636,
+    "included, GEF14": 0.0,
+    "included, New England": 0.502,
+    "mean RMSSE": 1.1920824727272727,
+    "less always": 0.03225058727272727,
+    "s.e.": 0.014732943748828933,
+    "mean gain where included": 0.012608641434262947,
+    "mean gain where left out": 0.05932382274247493
+   },
+   "F-test p < 0.05": {
+    "included": 0.4,
+    "included, GEF14": 0.0,
+    "included, New England": 0.44,
+    "mean RMSSE": 1.1976074818181819,
+    "less always": 0.037775596363636366,
+    "s.e.": 0.016157273346746517,
+    "mean gain where included": 0.0005727909090909074,
+    "mean gain where left out": 0.06295932727272728
+   },
+   "strength > 0.00000": {
+    "included": 0.5563636363636364,
+    "included, GEF14": 0.0,
+    "included, New England": 0.612,
+    "mean RMSSE": 1.1787023381818182,
+    "less always": 0.018870452727272728,
+    "s.e.": 0.009836493507550248,
+    "mean gain where included": 0.03439164379084967,
+    "mean gain where left out": 0.04253585655737705
+   },
+   "strength > 0.00045": {
+    "included": 0.5,
+    "included, GEF14": 0.0,
+    "included, New England": 0.55,
+    "mean RMSSE": 1.1859793872727273,
+    "less always": 0.026147501818181818,
+    "s.e.": 0.011453180536010743,
+    "mean gain where included": 0.02371442181818182,
+    "mean gain where left out": 0.052295003636363635
+   },
+   "strength > 0.00591": {
+    "included": 0.4,
+    "included, GEF14": 0.0,
+    "included, New England": 0.44,
+    "mean RMSSE": 1.1971103872727273,
+    "less always": 0.03727850181818182,
+    "s.e.": 0.01622761966761598,
+    "mean gain where included": 0.0018155272727272717,
+    "mean gain where left out": 0.062130836363636366
+   },
+   "strength > 0.01247": {
+    "included": 0.3,
+    "included, GEF14": 0.0,
+    "included, New England": 0.33,
+    "mean RMSSE": 1.1994721327272728,
+    "less always": 0.039640247272727275,
+    "s.e.": 0.018662512232377502,
+    "mean gain where included": -0.00545178181818181,
+    "mean gain where left out": 0.056628924675324675
+   },
+   "strength > 0.01755": {
+    "included": 0.2,
+    "included, GEF14": 0.0,
+    "included, New England": 0.22,
+    "mean RMSSE": 1.1958192200000002,
+    "less always": 0.035987334545454545,
+    "s.e.": 0.022682707938065327,
+    "mean gain where included": 0.010086890909090908,
+    "mean gain where left out": 0.04498416818181818
+   },
+   "strength > 0.02113": {
+    "included": 0.1,
+    "included, GEF14": 0.0,
+    "included, New England": 0.11,
+    "mean RMSSE": 1.1982403654545455,
+    "less always": 0.03840848,
+    "s.e.": 0.02558933038393941,
+    "mean gain where included": -0.00403767272727272,
+    "mean gain where left out": 0.04267608888888889
+   }
+  },
+  "quarters, onestep": {
+   "0.00000 to 0.02756": {
+    "fits": "138",
+    "of which GEF14": "50",
+    "mean gain": 0.04636449275362319,
+    "median gain": 0.0500525,
+    "Fa better": 0.6884057971014492
+   },
+   "0.02756 to 0.03158": {
+    "fits": "137",
+    "of which GEF14": "0",
+    "mean gain": 0.06743928467153285,
+    "median gain": 0.07811999999999997,
+    "Fa better": 0.7153284671532847
+   },
+   "0.03158 to 0.05666": {
+    "fits": "137",
+    "of which GEF14": "0",
+    "mean gain": 0.08300524817518248,
+    "median gain": 0.04723300000000008,
+    "Fa better": 0.6058394160583942
+   },
+   "0.05666 to 0.08093": {
+    "fits": "138",
+    "of which GEF14": "0",
+    "mean gain": -0.044250789855072456,
+    "median gain": -0.03767399999999993,
+    "Fa better": 0.38405797101449274
+   }
+  },
+  "rules, onestep": {
+   "never (A)": {
+    "included": 0.0,
+    "included, GEF14": 0.0,
+    "included, New England": 0.0,
+    "mean RMSSE": 1.1978365981818182,
+    "less always": 0.038004712727272724,
+    "s.e.": 0.02910946959185258,
+    "mean gain where included": NaN,
+    "mean gain where left out": 0.038004712727272724
+   },
+   "always (Fa)": {
+    "included": 1.0,
+    "included, GEF14": 1.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.1598318854545453,
+    "less always": 0.0,
+    "s.e.": 0.0,
+    "mean gain where included": 0.038004712727272724,
+    "mean gain where left out": NaN
+   },
+   "above null 95%, spectrum": {
+    "included": 0.850909090909091,
+    "included, GEF14": 0.0,
+    "included, New England": 0.936,
+    "mean RMSSE": 1.1616565927272726,
+    "less always": 0.0018247072727272707,
+    "s.e.": 0.0027082892772358515,
+    "mean gain where included": 0.04251923717948718,
+    "mean gain where left out": 0.012238890243902432
+   },
+   "above null 95%, weeks": {
+    "included": 0.9090909090909091,
+    "included, GEF14": 0.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.1601741218181818,
+    "less always": 0.000342236363636362,
+    "s.e.": 0.002115372809018167,
+    "mean gain where included": 0.041428724,
+    "mean gain where left out": 0.0037645999999999825
+   },
+   "F-test p < 0.05": {
+    "included": 0.9090909090909091,
+    "included, GEF14": 0.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.1601741218181818,
+    "less always": 0.000342236363636362,
+    "s.e.": 0.002115372809018167,
+    "mean gain where included": 0.041428724,
+    "mean gain where left out": 0.0037645999999999825
+   },
+   "strength > 0.02353": {
+    "included": 0.9,
+    "included, GEF14": 0.0,
+    "included, New England": 0.99,
+    "mean RMSSE": 1.161691789090909,
+    "less always": 0.0018599036363636347,
+    "s.e.": 0.002218223830096403,
+    "mean gain where included": 0.040160898989899,
+    "mean gain where left out": 0.018599036363636353
+   },
+   "strength > 0.02689": {
+    "included": 0.8,
+    "included, GEF14": 0.0,
+    "included, New England": 0.88,
+    "mean RMSSE": 1.1689219254545455,
+    "less always": 0.00909004,
+    "s.e.": 0.00425209409651855,
+    "mean gain where included": 0.03614334090909091,
+    "mean gain where left out": 0.045450199999999996
+   },
+   "strength > 0.02825": {
+    "included": 0.7,
+    "included, GEF14": 0.0,
+    "included, New England": 0.77,
+    "mean RMSSE": 1.172845629090909,
+    "less always": 0.013013743636363638,
+    "s.e.": 0.005839389693916714,
+    "mean gain where included": 0.03570138441558442,
+    "mean gain where left out": 0.04337914545454546
+   },
+   "strength > 0.02998": {
+    "included": 0.6,
+    "included, GEF14": 0.0,
+    "included, New England": 0.66,
+    "mean RMSSE": 1.1813950254545453,
+    "less always": 0.02156314,
+    "s.e.": 0.008515070120761125,
+    "mean gain where included": 0.027402621212121208,
+    "mean gain where left out": 0.05390785
+   },
+   "strength > 0.03158": {
+    "included": 0.5,
+    "included, GEF14": 0.0,
+    "included, New England": 0.55,
+    "mean RMSSE": 1.188263670909091,
+    "less always": 0.028431785454545454,
+    "s.e.": 0.011028613262883737,
+    "mean gain where included": 0.01914585454545455,
+    "mean gain where left out": 0.056863570909090916
+   },
+   "strength > 0.04121": {
+    "included": 0.4,
+    "included, GEF14": 0.0,
+    "included, New England": 0.44,
+    "mean RMSSE": 1.197641610909091,
+    "less always": 0.03780972545454546,
+    "s.e.": 0.016061440579327728,
+    "mean gain where included": 0.00048746818181818574,
+    "mean gain where left out": 0.06301620909090909
+   },
+   "strength > 0.05520": {
+    "included": 0.3,
+    "included, GEF14": 0.0,
+    "included, New England": 0.33,
+    "mean RMSSE": 1.2070059327272726,
+    "less always": 0.047174047272727275,
+    "s.e.": 0.020274802647734513,
+    "mean gain where included": -0.030564448484848482,
+    "mean gain where left out": 0.06739149610389611
+   },
+   "strength > 0.05869": {
+    "included": 0.2,
+    "included, GEF14": 0.0,
+    "included, New England": 0.22,
+    "mean RMSSE": 1.2053210818181819,
+    "less always": 0.04548919636363637,
+    "s.e.": 0.022573595025997723,
+    "mean gain where included": -0.037422418181818184,
+    "mean gain where left out": 0.056861495454545455
+   },
+   "strength > 0.07040": {
+    "included": 0.1,
+    "included, GEF14": 0.0,
+    "included, New England": 0.11,
+    "mean RMSSE": 1.1977677672727272,
+    "less always": 0.037935881818181826,
+    "s.e.": 0.026240737910504353,
+    "mean gain where included": 0.0006883090909090864,
+    "mean gain where left out": 0.042150979797979805
+   }
+  },
+  "quarters, ma": {
+   "0.00000 to 0.03356": {
+    "fits": "138",
+    "of which GEF14": "50",
+    "mean gain": 0.04008825362318841,
+    "median gain": 0.040376999999999996,
+    "Fa better": 0.644927536231884
+   },
+   "0.03356 to 0.03870": {
+    "fits": "137",
+    "of which GEF14": "0",
+    "mean gain": 0.060277751824817524,
+    "median gain": 0.06490099999999999,
+    "Fa better": 0.7299270072992701
+   },
+   "0.03870 to 0.07646": {
+    "fits": "137",
+    "of which GEF14": "0",
+    "mean gain": 0.07765366423357663,
+    "median gain": 0.10172000000000003,
+    "Fa better": 0.635036496350365
+   },
+   "0.07646 to 0.10941": {
+    "fits": "138",
+    "of which GEF14": "0",
+    "mean gain": -0.02555210869565217,
+    "median gain": -0.033911,
+    "Fa better": 0.38405797101449274
+   }
+  },
+  "rules, ma": {
+   "never (A)": {
+    "included": 0.0,
+    "included, GEF14": 0.0,
+    "included, New England": 0.0,
+    "mean RMSSE": 1.1978365981818182,
+    "less always": 0.038004712727272724,
+    "s.e.": 0.02910946959185258,
+    "mean gain where included": NaN,
+    "mean gain where left out": 0.038004712727272724
+   },
+   "always (Fa)": {
+    "included": 1.0,
+    "included, GEF14": 1.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.1598318854545453,
+    "less always": 0.0,
+    "s.e.": 0.0,
+    "mean gain where included": 0.038004712727272724,
+    "mean gain where left out": NaN
+   },
+   "above null 95%, spectrum": {
+    "included": 0.7727272727272727,
+    "included, GEF14": 0.0,
+    "included, New England": 0.85,
+    "mean RMSSE": 1.1669422454545453,
+    "less always": 0.007110359999999999,
+    "s.e.": 0.004246910519989384,
+    "mean gain where included": 0.039980927058823536,
+    "mean gain where left out": 0.031285584
+   },
+   "above null 95%, weeks": {
+    "included": 0.9090909090909091,
+    "included, GEF14": 0.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.1601741218181818,
+    "less always": 0.000342236363636362,
+    "s.e.": 0.002115372809018167,
+    "mean gain where included": 0.041428724,
+    "mean gain where left out": 0.0037645999999999825
+   },
+   "F-test p < 0.05": {
+    "included": 0.9090909090909091,
+    "included, GEF14": 0.0,
+    "included, New England": 1.0,
+    "mean RMSSE": 1.1601741218181818,
+    "less always": 0.000342236363636362,
+    "s.e.": 0.002115372809018167,
+    "mean gain where included": 0.041428724,
+    "mean gain where left out": 0.0037645999999999825
+   },
+   "strength > 0.02905": {
+    "included": 0.9,
+    "included, GEF14": 0.0,
+    "included, New England": 0.99,
+    "mean RMSSE": 1.162396458181818,
+    "less always": 0.002564572727272726,
+    "s.e.": 0.0024328160353092776,
+    "mean gain where included": 0.03937793333333334,
+    "mean gain where left out": 0.02564572727272726
+   },
+   "strength > 0.03255": {
+    "included": 0.8,
+    "included, GEF14": 0.0,
+    "included, New England": 0.88,
+    "mean RMSSE": 1.1659149745454547,
+    "less always": 0.006083089090909091,
+    "s.e.": 0.003663554388721357,
+    "mean gain where included": 0.03990202954545455,
+    "mean gain where left out": 0.030415445454545456
+   },
+   "strength > 0.03430": {
+    "included": 0.7,
+    "included, GEF14": 0.0,
+    "included, New England": 0.77,
+    "mean RMSSE": 1.171964210909091,
+    "less always": 0.012132325454545454,
+    "s.e.": 0.00584172561388479,
+    "mean gain where included": 0.03696055324675325,
+    "mean gain where left out": 0.04044108484848485
+   },
+   "strength > 0.03649": {
+    "included": 0.6,
+    "included, GEF14": 0.0,
+    "included, New England": 0.66,
+    "mean RMSSE": 1.1775245527272729,
+    "less always": 0.017692667272727274,
+    "s.e.": 0.008570895949202356,
+    "mean gain where included": 0.0338534090909091,
+    "mean gain where left out": 0.04423166818181818
+   },
+   "strength > 0.03870": {
+    "included": 0.5,
+    "included, GEF14": 0.0,
+    "included, New England": 0.55,
+    "mean RMSSE": 1.1849050327272728,
+    "less always": 0.025073147272727272,
+    "s.e.": 0.010860137325113485,
+    "mean gain where included": 0.025863130909090908,
+    "mean gain where left out": 0.050146294545454544
+   },
+   "strength > 0.05449": {
+    "included": 0.4,
+    "included, GEF14": 0.0,
+    "included, New England": 0.44,
+    "mean RMSSE": 1.196033738181818,
+    "less always": 0.03620185272727273,
+    "s.e.": 0.015937081311985363,
+    "mean gain where included": 0.004507150000000001,
+    "mean gain where left out": 0.06033642121212121
+   },
+   "strength > 0.07449": {
+    "included": 0.3,
+    "included, GEF14": 0.0,
+    "included, New England": 0.33,
+    "mean RMSSE": 1.202634929090909,
+    "less always": 0.042803043636363634,
+    "s.e.": 0.020515397335611234,
+    "mean gain where included": -0.01599443636363636,
+    "mean gain where left out": 0.061147205194805196
+   },
+   "strength > 0.07826": {
+    "included": 0.2,
+    "included, GEF14": 0.0,
+    "included, New England": 0.22,
+    "mean RMSSE": 1.2031135290909092,
+    "less always": 0.04328164363636364,
+    "s.e.": 0.022166633162988277,
+    "mean gain where included": -0.02638465454545454,
+    "mean gain where left out": 0.054102054545454546
+   },
+   "strength > 0.09528": {
+    "included": 0.1,
+    "included, GEF14": 0.0,
+    "included, New England": 0.11,
+    "mean RMSSE": 1.1959536072727273,
+    "less always": 0.036121721818181816,
+    "s.e.": 0.02628367364116041,
+    "mean gain where included": 0.018829909090909088,
+    "mean gain where left out": 0.040135246464646473
+   }
+  }
+ },
+ "stick": {
+  "raw, GEF14": {
+   "day:week, stick": 0.004765509028622246,
+   "day:week, shtick, 3 harmonics": 0.004122059883154387,
+   "day:week, shtick, all harmonics": 0.004783019596120838,
+   "day:week, shtick with the year": 0.0035871233465796276,
+   "day:trend, stick": 0.20472364918983743,
+   "day:trend, shtick, 3 harmonics": 0.21103024494106914,
+   "day:trend, shtick, all harmonics": 0.20754125402618875
+  },
+  "raw, ME": {
+   "day:week, stick": 0.014404157695604804,
+   "day:week, shtick, 3 harmonics": 0.011088931805906635,
+   "day:week, shtick, all harmonics": 0.012762578232644796,
+   "day:week, shtick with the year": 0.01092563219487643,
+   "day:trend, stick": 0.03378263699708608,
+   "day:trend, shtick, 3 harmonics": 0.03232956017131212,
+   "day:trend, shtick, all harmonics": 0.03422734592599672
+  },
+  "raw, NH": {
+   "day:week, stick": 0.015253446935159556,
+   "day:week, shtick, 3 harmonics": 0.011486246589972979,
+   "day:week, shtick, all harmonics": 0.012594825663091752,
+   "day:week, shtick with the year": 0.011251417427824215,
+   "day:trend, stick": 0.036835810858701884,
+   "day:trend, shtick, 3 harmonics": 0.037025791098721894,
+   "day:trend, shtick, all harmonics": 0.03746456806567335
+  },
+  "raw, VT": {
+   "day:week, stick": 0.016412037166095683,
+   "day:week, shtick, 3 harmonics": 0.012178539396565635,
+   "day:week, shtick, all harmonics": 0.013869157955850807,
+   "day:week, shtick with the year": 0.011968893211723673,
+   "day:trend, stick": 0.021493360459756184,
+   "day:trend, shtick, 3 harmonics": 0.021629001925115937,
+   "day:trend, shtick, all harmonics": 0.02204763248727265
+  },
+  "raw, CT": {
+   "day:week, stick": 0.016320947171369362,
+   "day:week, shtick, 3 harmonics": 0.012796744438989571,
+   "day:week, shtick, all harmonics": 0.013566465877208146,
+   "day:week, shtick with the year": 0.012501044612997565,
+   "day:trend, stick": 0.054015021659143285,
+   "day:trend, shtick, 3 harmonics": 0.055035984841562656,
+   "day:trend, shtick, all harmonics": 0.054502514587656696
+  },
+  "raw, RI": {
+   "day:week, stick": 0.015394297001856324,
+   "day:week, shtick, 3 harmonics": 0.012213920251944774,
+   "day:week, shtick, all harmonics": 0.012669409910391083,
+   "day:week, shtick with the year": 0.011926539236346014,
+   "day:trend, stick": 0.04411247711225658,
+   "day:trend, shtick, 3 harmonics": 0.044776125345971085,
+   "day:trend, shtick, all harmonics": 0.04455622454187685
+  },
+  "raw, SEMASS": {
+   "day:week, stick": 0.011422402211907642,
+   "day:week, shtick, 3 harmonics": 0.008756392184598191,
+   "day:week, shtick, all harmonics": 0.009412761426935567,
+   "day:week, shtick with the year": 0.008485184744681943,
+   "day:trend, stick": 0.052038835474391705,
+   "day:trend, shtick, 3 harmonics": 0.053027953305644894,
+   "day:trend, shtick, all harmonics": 0.05261857710843099
+  },
+  "raw, WCMASS": {
+   "day:week, stick": 0.020281527581066296,
+   "day:week, shtick, 3 harmonics": 0.014066362113283111,
+   "day:week, shtick, all harmonics": 0.014949867560930674,
+   "day:week, shtick with the year": 0.01377015241158957,
+   "day:trend, stick": 0.03828306241487426,
+   "day:trend, shtick, 3 harmonics": 0.03930385185909276,
+   "day:trend, shtick, all harmonics": 0.03896596844244942
+  },
+  "raw, NEMASSBOST": {
+   "day:week, stick": 0.02266245133425011,
+   "day:week, shtick, 3 harmonics": 0.019865065747933664,
+   "day:week, shtick, all harmonics": 0.020401187441139803,
+   "day:week, shtick with the year": 0.01953583720019079,
+   "day:trend, stick": 0.03253654806697707,
+   "day:trend, shtick, 3 harmonics": 0.034424510090968384,
+   "day:trend, shtick, all harmonics": 0.03351777921521488
+  },
+  "raw, MASS": {
+   "day:week, stick": 0.018310909382896052,
+   "day:week, shtick, 3 harmonics": 0.01459457714549648,
+   "day:week, shtick, all harmonics": 0.015264730278221632,
+   "day:week, shtick with the year": 0.014294660222976782,
+   "day:trend, stick": 0.039504559004196804,
+   "day:trend, shtick, 3 harmonics": 0.04071842585652983,
+   "day:trend, shtick, all harmonics": 0.04025220932020865
+  },
+  "raw, TOTAL": {
+   "day:week, stick": 0.017010079763720865,
+   "day:week, shtick, 3 harmonics": 0.013352142298035115,
+   "day:week, shtick, all harmonics": 0.014180821904827655,
+   "day:week, shtick with the year": 0.013084502481797154,
+   "day:trend, stick": 0.04220400771693119,
+   "day:trend, shtick, 3 harmonics": 0.042707665275014996,
+   "day:trend, shtick, all harmonics": 0.04275715229750421
+  },
+  "onestep, GEF14": {
+   "day:week, stick": 0.01658921620189884,
+   "day:week, shtick, 3 harmonics": 0.008156774205113617,
+   "day:week, shtick, all harmonics": 0.01570408870586156,
+   "day:week, shtick with the year": 0.00814385338946279,
+   "day:trend, stick": 0.1121804967168948,
+   "day:trend, shtick, 3 harmonics": 0.09464393177053976,
+   "day:trend, shtick, all harmonics": 0.11220574480955599
+  },
+  "onestep, ME": {
+   "day:week, stick": 0.018051876377836697,
+   "day:week, shtick, 3 harmonics": 0.011027439908522016,
+   "day:week, shtick, all harmonics": 0.014189717723466685,
+   "day:week, shtick with the year": 0.011029277341714792,
+   "day:trend, stick": 0.01281772091758697,
+   "day:trend, shtick, 3 harmonics": 0.005969093861172278,
+   "day:trend, shtick, all harmonics": 0.012827363307593093
+  },
+  "onestep, NH": {
+   "day:week, stick": 0.022335788315346397,
+   "day:week, shtick, 3 harmonics": 0.016405096230159993,
+   "day:week, shtick, all harmonics": 0.01874352813687973,
+   "day:week, shtick with the year": 0.016405307760638116,
+   "day:trend, stick": 0.0114558079413571,
+   "day:trend, shtick, 3 harmonics": 0.006520661921928667,
+   "day:trend, shtick, all harmonics": 0.011474698157644103
+  },
+  "onestep, VT": {
+   "day:week, stick": 0.024465062351121402,
+   "day:week, shtick, 3 harmonics": 0.016288248163351986,
+   "day:week, shtick, all harmonics": 0.02022306877725642,
+   "day:week, shtick with the year": 0.016289705865227082,
+   "day:trend, stick": 0.010452664365744114,
+   "day:trend, shtick, 3 harmonics": 0.0046436482204489414,
+   "day:trend, shtick, all harmonics": 0.010466095815880082
+  },
+  "onestep, CT": {
+   "day:week, stick": 0.0290065560708129,
+   "day:week, shtick, 3 harmonics": 0.02174316817771692,
+   "day:week, shtick, all harmonics": 0.023877304552055983,
+   "day:week, shtick with the year": 0.02174303690103815,
+   "day:trend, stick": 0.014660843151497932,
+   "day:trend, shtick, 3 harmonics": 0.009899718597217137,
+   "day:trend, shtick, all harmonics": 0.014688125353340506
+  },
+  "onestep, RI": {
+   "day:week, stick": 0.027574402768377176,
+   "day:week, shtick, 3 harmonics": 0.021329784847200797,
+   "day:week, shtick, all harmonics": 0.022743929154290368,
+   "day:week, shtick with the year": 0.021329623883056897,
+   "day:trend, stick": 0.0143719607282359,
+   "day:trend, shtick, 3 harmonics": 0.008855629841269632,
+   "day:trend, shtick, all harmonics": 0.01440243197863242
+  },
+  "onestep, SEMASS": {
+   "day:week, stick": 0.020687675994941368,
+   "day:week, shtick, 3 harmonics": 0.015177549209496722,
+   "day:week, shtick, all harmonics": 0.016969269429860198,
+   "day:week, shtick with the year": 0.01517751340332991,
+   "day:trend, stick": 0.01552162433898934,
+   "day:trend, shtick, 3 harmonics": 0.009997394760789919,
+   "day:trend, shtick, all harmonics": 0.015551098620379976
+  },
+  "onestep, WCMASS": {
+   "day:week, stick": 0.033294571887152645,
+   "day:week, shtick, 3 harmonics": 0.021404658204618825,
+   "day:week, shtick, all harmonics": 0.023651166836632143,
+   "day:week, shtick with the year": 0.021404311242936513,
+   "day:trend, stick": 0.012394321092742388,
+   "day:trend, shtick, 3 harmonics": 0.007672794355198157,
+   "day:trend, shtick, all harmonics": 0.012421527860668401
+  },
+  "onestep, NEMASSBOST": {
+   "day:week, stick": 0.030006426325922684,
+   "day:week, shtick, 3 harmonics": 0.02430788160140961,
+   "day:week, shtick, all harmonics": 0.025948096697180786,
+   "day:week, shtick with the year": 0.02430823536180533,
+   "day:trend, stick": 0.009953142333205758,
+   "day:trend, shtick, 3 harmonics": 0.0065183175068686955,
+   "day:trend, shtick, all harmonics": 0.009984649128927029
+  },
+  "onestep, MASS": {
+   "day:week, stick": 0.030867967363888322,
+   "day:week, shtick, 3 harmonics": 0.0231773844050778,
+   "day:week, shtick, all harmonics": 0.02501689254592289,
+   "day:week, shtick with the year": 0.023177260172940518,
+   "day:trend, stick": 0.011970671075240915,
+   "day:trend, shtick, 3 harmonics": 0.007632350003770028,
+   "day:trend, shtick, all harmonics": 0.011999732291082995
+  },
+  "onestep, TOTAL": {
+   "day:week, stick": 0.02746308570467215,
+   "day:week, shtick, 3 harmonics": 0.020443778055343278,
+   "day:week, shtick, all harmonics": 0.02249648132925829,
+   "day:week, shtick with the year": 0.020443934328427435,
+   "day:trend, stick": 0.012384272462521155,
+   "day:trend, shtick, 3 harmonics": 0.007662099640165794,
+   "day:trend, shtick, all harmonics": 0.01240761541681947
+  }
+ },
+ "cost, seconds in parallel": {
+  "stick (24, 168)": 112.998506767035,
+  "shtick (24, 168, 8766)": 0.39957952551776543
+ }
+}
