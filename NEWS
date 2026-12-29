@@ -1,3 +1,10 @@
+twist v0.37.4 (Release date: unreleased)
+=======
+
+Changes:
+* New experiment only; the package is unchanged. `experiments/electricity/ar_diagnostic.py` measures the autocorrelation of the one-step errors of `TwistTS` on the exploration data of the electricity study, and whether an AR correction after the fit improves its forecasts 48 hours and 14 days ahead (`experiments/electricity/results/ar_diagnostic.md`, `.json`, `.csv`). Eleven series, 50 weekly origins; VIC is too short for the two-year window.
+* The errors are autocorrelated (lag 1: 0.55 hourly, 0.12 daily), but the correction helps the first hours only: mean RMSSE 1.675 without it, 1.648 with the best variant (lags 1 and 24) hourly; 1.198 without it and no gain from the same correction daily. The best variant closes 5% of the hourly gap to TBATS. The smoothing parameter of the level is at its upper bound (0.9999) in every hourly fit, so the level already is close to a random walk.
+
 twist v0.37.3 (Release date: unreleased)
 =======
 
