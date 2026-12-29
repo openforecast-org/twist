@@ -374,6 +374,10 @@ def evaluate(data):
                   for m, v in e.items() if m != "A"}
             put(f"RMSSE of A less that of each method, per series, {part}: mean (s.e. over the origins)", f"gain per series, {part}",
                 pd.DataFrame({m: {s: f"{closed[m][s]:.3f} ({se[m][s]:.3f})" for s in names} for m in closed}).rename_axis(""))
+        r, pairs = {m: rmsse(v).mean(0) for m, v in e.items()}, {}
+        for m, ref in (("C", "TBATS"), ("C", "B"), ("D", "C")):
+            pairs[f"{m} less {ref}"] = {"mean": float((r[m] - r[ref]).mean()), "s.e.": float((r[m] - r[ref]).std(ddof=1) / np.sqrt(O))}
+        put("Other paired differences of the RMSSE, all series", "pairs", pd.DataFrame(pairs).T.rename_axis(""))
         block = ea.BLOCK[freq]
         put(f"MSE: level and shape of a {'day' if freq == 'hourly' else 'week'}", "level and shape", pd.DataFrame(
             {m: {"level": float((ea.level(v, block) ** 2).mean()), "shape": float((ea.shape(v, block) ** 2).mean()),

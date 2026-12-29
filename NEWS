@@ -2,7 +2,8 @@ twist v0.37.6 (Release date: unreleased)
 =======
 
 Changes:
-* New experiment only; the package is unchanged. `experiments/electricity/interaction_diagnostic.py` compares `TwistTS` with a log transform, with forced day-by-year cross terms, and with both, against the defaults and TBATS on the exploration data of the electricity study.
+* New experiment only; the package is unchanged. `experiments/electricity/interaction_diagnostic.py` compares `TwistTS` with a log transform, with forced day-by-year cross terms, and with both, against the defaults and TBATS on the exploration data of the electricity study. (`experiments/electricity/results/interaction_diagnostic.md`, `.json`, `.csv`).
+* Hourly, 48 hours ahead (11 series, 11 origins), the cross terms bring the mean RMSSE from 1.854 to 1.601 (TBATS 1.594); the log transform alone gives 1.823, both together 1.636. Most of the evidence is GEF14; the gain in New England is within its error. The interaction is close to one yearly curve times one daily curve (91% of it), which is not the average daily profile. A fit costs about ten times as much. Daily, 14 days ahead, no arm is distinguishable from the defaults for the better (1.198; cross terms 1.149, TBATS 1.116).
 
 twist v0.37.5 (Release date: unreleased)
 =======
