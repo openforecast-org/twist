@@ -1,3 +1,9 @@
+twist v0.37.8 (Release date: unreleased)
+=======
+
+Changes:
+* The required version of greybox is now 1.0.13, for its `shtick()` and `stick(interactions=True)`. This version of greybox is NOT YET RELEASED: until it is on PyPI, install it from the branch `stick-interactions` of its repository first (`pip install ./python` there), otherwise pip cannot install twist. The code of the package is unchanged and does not use `shtick()` yet.
+
 twist v0.37.7 (Release date: unreleased)
 =======
 
