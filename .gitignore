@@ -13,3 +13,6 @@ verification/global_sim_parts_v021/
 # electricity experiment: data and forecast caches (hashes in data/manifest.json)
 experiments/electricity/data/
 experiments/electricity/output/
+
+# output of the claimset studies when run outside the lab
+/claimset-code/*/output/

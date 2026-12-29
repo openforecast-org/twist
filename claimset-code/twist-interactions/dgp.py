@@ -1,0 +1,83 @@
+# Copyright 2026 OpenForecast Ltd
+# SPDX-License-Identifier: Apache-2.0
+# Licensed under the Apache License, Version 2.0; see the LICENSE file.
+"""Simulated hourly and daily series with a known interaction of two seasonal cycles, or a trap without one.
+
+y = level + main seasonal effects + interaction + noise, total variance about 1 in the training sample.
+The interaction has the share `size` of it, the noise the share `noise`; the rest is split between
+the main effects and the level by MAIN. All curves have random harmonics and phases.
+
+  day-year   a1(year) (day curve + change) + 0.6 a2(year) (another day curve): amplitude and shape change
+  day-week   (weekend indicator, centred) x a day curve
+  week-year  a(year) x a week curve
+Day curves have harmonics 1 to 6 and the blocks fitted later only 1 to 4, so the block is not the true model.
+
+Traps, no interaction of two cycles:
+  mult    the short cycles (day and week) are multiplied by a trend, 0.7 to 1.3 over the training sample and
+          rising on, which is also in the level
+  warp    the shortest cycle is two harmonics of a warped clock (tan warp, k = 1/3 or 3)
+  drift   the profile of the shortest cycle changes as a random walk (one step a day), share 0.05
+"""
+import numpy as np
+from scipy.signal import lfilter
+
+SETUP = {"hourly": {"per_day": 24, "days": 1095, "lags": (24.0, 168.0, 8766.0), "H": 48},
+         "daily": {"per_day": 1, "days": 1826, "lags": (7.0, 365.25), "H": 14}}
+MAIN = {"hourly": (0.45, 0.10, 0.35, 0.10), "daily": (0.30, 0.50, 0.20)}      # the cycles, then the level
+ORIGINS, STEP = 12, 31                      # test origins every 31 days, so that weekdays and seasons vary
+TRAPS = ("mult", "warp", "drift")
+
+
+def curve(rng, u, orders, decay=1.0):
+    """Random harmonics of the position u in the cycle, amplitudes about h ** -decay."""
+    return sum(rng.uniform(0.5, 1.5) * h ** -decay * np.cos(2 * np.pi * h * u + rng.uniform(0, 2 * np.pi)) for h in orders)
+
+
+def simulate(freq, kind, size, phi, noise, seed):
+    """(y, target, n): the series with its future, n the training length; target(o) the conditional mean of
+    the H values from index o given everything before o and the true process."""
+    s, rng = SETUP[freq], np.random.default_rng(seed)
+    d, n = s["per_day"], s["days"] * s["per_day"]
+    N = n + (STEP * (ORIGINS - 1)) * d + s["H"]
+    t = np.arange(N, dtype=float)
+    unit = lambda x: (x - x[:n].mean()) / x[:n].std()
+    u = [(t / p + (rng.uniform() if p > 200 else 0)) for p in s["lags"]]
+    shapes = [range(1, 7), range(1, 4), (1, 2)] if freq == "hourly" else [range(1, 4), (1, 2)]
+    main = [unit(curve(rng, x, h)) for x, h in zip(u, shapes)]
+    if kind == "warp":
+        k, r = 3.0 ** rng.choice([-1, 1]), (u[0] + rng.uniform()) % 1
+        w = 0.5 + np.arctan2(-k * np.cos(np.pi * r), np.sin(np.pi * r)) / np.pi
+        main[0] = unit(curve(rng, w, (1, 2)))
+    share = 0.05 if kind == "drift" else size
+    parts = np.sqrt(np.array(MAIN[freq]) * (1 - share - noise))
+    grow = 0.7 + 0.6 * t / n if kind == "mult" else np.ones(N)
+    fixed = sum(a * m * (grow if i < len(main) - 1 else 1) for i, (a, m) in enumerate(zip(parts, main)))
+    walk = np.cumsum(rng.standard_normal(N))
+    level = parts[-1] * walk / walk[:n].std()
+    if kind == "mult":
+        fixed = fixed + 0.5 * unit(grow)
+    if kind == "day-year":
+        a1, a2 = unit(curve(rng, u[2], (1, 2), 1.5)), unit(curve(rng, u[2], (1, 2), 1.5))
+        X = a1 * unit(main[0] + 0.5 * unit(curve(rng, u[0], shapes[0]))) + 0.6 * a2 * unit(curve(rng, u[0], shapes[0]))
+    elif kind == "day-week":
+        weekend = (np.floor(t / 24) % 7 >= 5).astype(float)
+        X = (weekend - 2 / 7) * curve(rng, u[0], shapes[0])
+    elif kind == "week-year":
+        X = unit(curve(rng, u[-1], (1, 2), 1.5)) * curve(rng, u[-2], (1, 2, 3))
+    else:
+        X = None
+    if X is not None:
+        fixed = fixed + np.sqrt(size) * unit(X)
+    drift = Q = np.zeros(N)
+    if kind == "drift":
+        drift = np.repeat(np.cumsum(rng.standard_normal(N // d + 1)), d)[:N]
+        Q = unit(curve(rng, u[0], shapes[0]))
+        drift = (drift - drift[:n].mean()) * np.sqrt(share) / (((drift - drift[:n].mean()) * Q)[:n]).std()
+    burn = 500
+    e = lfilter([1.0], [1.0, -phi], rng.standard_normal(N + burn))[burn:] * np.sqrt(noise * (1 - phi ** 2))
+    y = fixed + level + drift * Q + e
+
+    def target(o):
+        h = np.arange(o, o + s["H"])
+        return fixed[h] + level[o - 1] + drift[o - 1] * Q[h] + phi ** (h - o + 1) * e[o - 1]
+    return y, target, n
