@@ -1,3 +1,9 @@
+twist v0.37.6 (Release date: unreleased)
+=======
+
+Changes:
+* New experiment only; the package is unchanged. `experiments/electricity/interaction_diagnostic.py` compares `TwistTS` with a log transform, with forced day-by-year cross terms, and with both, against the defaults and TBATS on the exploration data of the electricity study.
+
 twist v0.37.5 (Release date: unreleased)
 =======
 
