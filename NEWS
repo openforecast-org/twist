@@ -1,3 +1,10 @@
+twist v0.37.7 (Release date: unreleased)
+=======
+
+Changes:
+* New experiment only; the package is unchanged. `experiments/electricity/rank_one_prototype.py` replaces the forced day-by-year cross terms of 0.37.6 by one product of a yearly and a daily curve, estimated by alternating ridge least squares with the clocks of an ordinary fit held, on the exploration data of the electricity study (`experiments/electricity/results/rank_one_prototype.md`, `.json`, `.csv`).
+* Hourly, 48 hours ahead (11 series, 11 origins), the product gives a mean RMSSE of 1.679 (defaults 1.854, cross terms 1.601, TBATS 1.594), 0.078 (standard error 0.045) worse than the cross terms; on the training data two products are needed. The cost of the cross terms is in training the clocks with them: with the clocks of the default fit held, all 32 weights are one linear solve, a fit costs as much as the defaults (10 CPU seconds against 114) and the mean RMSSE is 1.586. Daily, 14 days ahead, the product equals the cross terms (1.147 and 1.149), and neither is clearly better than the defaults (1.198).
+
 twist v0.37.6 (Release date: unreleased)
 =======
 
