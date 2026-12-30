@@ -46,7 +46,7 @@ def warp(r, k):
 
 def swinging(rng, u, year, period, orders, wanted, n):
     """(curve of a clock whose log shape is a + s cos of the year, unit variance; share of the variance that differs
-    from the mean profile; s): s so that the share is `wanted`, at most 3."""
+    from the mean profile; [shift, a, phase of the year at time 0, s]): s so that the share is `wanted`, at most 3."""
     shift, a, phase, seed = rng.uniform(), rng.uniform(-0.5, 0.5), rng.uniform(), rng.integers(2 ** 31)
     place = (np.arange(len(u)) % period).astype(int)[:n]
 
@@ -59,7 +59,7 @@ def swinging(rng, u, year, period, orders, wanted, n):
     for _ in range(30):
         s = (lo + hi) / 2
         lo, hi = (s, hi) if at(s)[1] < wanted else (lo, s)
-    return *at(s), s
+    return *at(s), [float(v) for v in (shift, a, (year[0] + phase) % 1, s)]
 
 
 def simulate(freq, kind, size, phi, noise, seed):
@@ -82,7 +82,7 @@ def simulate(freq, kind, size, phi, noise, seed):
     if kind == "shape":                                 # the interaction is a part of the short cycle
         parts[0] = np.sqrt(parts[0] ** 2 + size)
         main[0], got, s_year = swinging(rng, u[0], u[-1], s["lags"][0], (1, 2, 3), size / parts[0] ** 2, n)
-        truth = {"share": float(got * parts[0] ** 2), "swing": float(s_year)}
+        truth = {"share": float(got * parts[0] ** 2), "swing": s_year[-1], "clock": s_year}
     grow = 0.7 + 0.6 * t / n if kind == "mult" else np.ones(N)
     fixed = sum(a * m * (grow if i < len(main) - 1 else 1) for i, (a, m) in enumerate(zip(parts, main)))
     walk = np.cumsum(rng.standard_normal(N))
