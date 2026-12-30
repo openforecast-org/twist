@@ -1,3 +1,11 @@
+twist v0.37.10 (Release date: unreleased)
+=======
+
+Changes:
+* New study only; the package is unchanged. `claimset-code/twist-interactions/` prototypes a second layer of warps for `TwistTS` (whole-number sums of the warped angles of two cycles, each with a warp of its own, and a rule that adds such nodes) and a season-dependent shape of the short clocks, and compares them with plain cross terms on simulated series and on the exploration data of the electricity study (`claimset-code/twist-interactions/results/second_warp_layer.md`).
+* The second layer is not recommended. With two nodes per pair of cycles the mean RMSSE is 0.989 hourly (352 series) against 0.862 for all blocks of cross terms solved at held clocks, and 0.500 against 0.489 daily (1,024 series). With the growth rule it is 0.836 and 0.446, but the same growth without second-layer warps gives 0.842 and 0.447, and on electricity the blocks are better (1.538 against 1.634). The warps help only where the simulated truth is a warped combined angle. A warp cannot turn day + year into 2 day + year; such terms need nodes of their own.
+* On daily data adding two yearly harmonics to the blocks lowers the mean RMSSE from 0.489 to 0.448.
+
 twist v0.37.9 (Release date: unreleased)
 =======
 
