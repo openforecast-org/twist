@@ -39,7 +39,8 @@ def tables(name, recs):
     limits, keys = sorted(recs), sorted(recs[min(recs)])
     real = "rmsse" in recs[limits[0]][keys[0]]
     R = {m: [recs[m][k] for k in keys] for m in limits}
-    E = {m: {a: np.array([r["rmsse"][a] if real else np.mean(r["test"][a]) for r in R[m]]) for a in ARMS} for m in limits}
+    arms = [a for a in ARMS if a in R[limits[0]][0]["rmsse" if real else "test"]]
+    E = {m: {a: np.array([r["rmsse"][a] if real else np.mean(r["test"][a]) for r in R[m]]) for a in arms} for m in limits}
     place = np.array([k[1] if real else i for i, k in enumerate(keys)], dtype=object)
 
     def spread(d, on=slice(None)):
@@ -55,13 +56,13 @@ def tables(name, recs):
         return f"{mean:+.4f} ({se:.4f})"
     text.append(f"\n## {name}: {len(keys)} {'fits, 11 origins' if real else 'series'}")
     for m in limits:
-        for a in ARMS:
+        for a in arms:
             result("mean RMSSE", E[m][a].mean(), data=name, arm=a, limit=m)
-    put("Mean RMSSE by limit (multiple of the default)", ["limit", *ARMS], [[m, *(f"{E[m][a].mean():.3f}" for a in ARMS)] for m in limits])
+    put("Mean RMSSE by limit (multiple of the default)", ["limit", *arms], [[m, *(f"{E[m][a].mean():.3f}" for a in arms)] for m in limits])
     put("Paired differences (standard error); negative: the first arm is better", ["limit", *(f"{a} less {b}" for a, b in PAIRS)],
         [[m, *(cell(E[m][a] - E[m][b], arm=a, against=b, limit=m) for a, b in PAIRS)] for m in limits])
-    put("Change of the RMSSE with the limit, same arm (standard error)", ["limit", *ARMS],
-        [[f"{m} less {b}", *(cell(E[m][a] - E[b][a], arm=a, against=f"limit {b}", limit=m) for a in ARMS)]
+    put("Change of the RMSSE with the limit, same arm (standard error)", ["limit", *arms],
+        [[f"{m} less {b}", *(cell(E[m][a] - E[b][a], arm=a, against=f"limit {b}", limit=m) for a in arms)]
          for m, b in [(m, limits[0]) for m in limits[1:]] + [(limits[i], limits[i - 1]) for i in range(2, len(limits))]])
     stages, rows = list(R[limits[0]][0]["stops"]), []
     for m in limits:
@@ -73,7 +74,7 @@ def tables(name, recs):
             result("share of training runs stopped by the limit", v[:, 0].sum() / max(v[:, 1].sum(), 1), data=name, stage=s, limit=m)
         rows.append(row)
     put("Share of fits with a training run stopped by the limit, of the stage itself (share of all its runs)", ["limit", *stages], rows)
-    trained = [a for a in ARMS if a in R[limits[0]][0]["slope"] and a != "grow0"]
+    trained = [a for a in arms if a in R[limits[0]][0]["slope"] and a != "grow0"]
     rows = []
     for m in limits:
         row = [m]
