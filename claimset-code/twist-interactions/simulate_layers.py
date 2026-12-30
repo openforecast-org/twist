@@ -9,7 +9,12 @@
   W2 k=1    the same nodes, not warped: the lowest cross terms and their harmonics
   W2j       W2, then all shapes and shifts of both layers trained together
   W2s, W2sj as W2 and W2j, with a shape and a location per node
-  auto      W2 and nodes added by the growth rule; autos: the same for W2s; "k=1": their nodes, not warped
+  auto      W2 and nodes added by the growth rule; "auto k=1": its nodes, not warped
+  autoj     auto, then all shapes and shifts of both layers trained together
+  autos     auto with a shape and a location per node (daily only: it costs as much as auto and was no different
+            in the pilot)
+  grow0     the growth rule with all shapes of the second layer 1 throughout: cross terms, chosen one by one
+  Fa6Y      hourly: FaY with harmonics 1 to 6 of the day in the products (the order of the simulated curves)
   K         AY with season-dependent shapes of the short clocks, trained with their shifts
   C         package fit with a yearly clock, its harmonics and forced cross terms (the first cells of --with-c)
 All arms: shapes, terms and alpha from the training sample; at every test origin the weights and the level are solved
@@ -65,9 +70,9 @@ def names(kind, idx, two=True):
     return [(kind, i, j) for i in idx for j in ((0, 1) if two else (0,))]
 
 
-def fa_rows(x, freq):
+def fa_rows(x, freq, orders):
     """The blocks of arm Fa: products of sines and centred cosines."""
-    z, orders, out = x.clocks(x.start), old.ORDERS[freq], []
+    z, out = x.clocks(x.start), []
     D = []
     for c, h in enumerate(orders):
         P = [sl.powers(z[c], m) for m in h]
@@ -90,7 +95,7 @@ def agreement(runs, plain):
 
 def fit_arms(x, freq, cv_windows, H, seed, only=None):
     """{arm: (layers, terms)} with records. only: names of arms (default all)."""
-    want = lambda *a: only is None or any(v in only for v in a)
+    want = lambda a: a in only if only is not None else a != "autos" or freq == "daily"
     rng, base, n = np.random.default_rng(seed), x.terms + x.year, x.n
     nodes = [node(freq, a, b, 1, sign, h) for a, b, h in PAIRS[freq] for sign in (1, -1)]
     first = sl.Layers(x.start.phi, x.start.s, nodes)
@@ -134,6 +139,18 @@ def fit_arms(x, freq, cv_windows, H, seed, only=None):
             arms[auto], arms[auto + " k=1"], rec["cv"][auto] = th, sl.Layers(th.phi, th.s, th.nodes), errors
             rec["f"][auto] = x.objective(th, base)
             rec.setdefault("nodes", {})[auto] = [list(map(int, v[:4])) for v in th.nodes[J:]]
+            if auto == "auto" and want("autoj"):
+                tic, L = time.process_time(), range(len(th.nodes))
+                both, runs = x.train([th], base, names("S", L, False) + names("phi", range(x.C), False) + names("s", range(x.C), False))
+                cpu["autoj"] = time.process_time() - tic
+                arms["autoj"], rec["f"]["autoj"], rec["steps"]["autoj"] = both["th"], both["f"], [runs[0]["steps"]]
+    if want("grow0"):
+        tic = time.process_time()
+        path, errors = x.grow(first, base, lambda j: [], candidates(freq), cv)
+        cpu["grow0"] = time.process_time() - tic
+        th = arms["grow0"] = path[int(np.argmin(errors))]
+        rec["cv"]["grow0"], rec["f"]["grow0"] = errors, x.objective(th, base)
+        rec["nodes"] = {**rec.get("nodes", {}), "grow0": [list(map(int, v[:4])) for v in th.nodes[J:]]}
     if want("K"):
         tic, short = time.process_time(), range(x.C - 1)
         mod = {(i, b): np.zeros(2) for i in short for b in range(i + 1, x.C)}
@@ -153,11 +170,13 @@ def fit_arms(x, freq, cv_windows, H, seed, only=None):
 def forecasts(x, freq, arms, windows, H):
     """{arm: forecasts (windows x H)}, {arm: (head columns, trained shapes and shifts beyond A)}."""
     base, own = x.columns(x.start, x.terms + x.year), 2 * len(x.terms)
-    F, four = fa_rows(x, freq)
-    W, use, top = [base, F], {}, len(base) + len(F)
+    F, four = fa_rows(x, freq, old.ORDERS[freq])
+    wide = freq == "hourly"
+    F6, four6 = fa_rows(x, freq, ((1, 2, 3, 4, 5, 6), *old.ORDERS[freq][1:])) if wide else (F[:0], [])
+    W, use, top = [base, F, F6], {}, len(base) + len(F) + len(F6)
     plain = np.arange(len(base))
     use["A"], use["AY"] = plain[:own], plain
-    fa = np.arange(len(base), top)
+    fa, fa6 = np.arange(len(base), len(base) + len(F)), np.arange(len(base) + len(F), top)
     for a, th in arms.items():
         moves = a.endswith("j") or a == "K"
         cols = x.columns(th, x.terms + x.year) if moves else sl.Series.rows(x.waves(th, []))
@@ -169,14 +188,12 @@ def forecasts(x, freq, arms, windows, H):
     out["Fa"], out["FaY"] = (solver.forecast(np.r_[u, fa], four) for u in (plain[:own], plain))
     size, C = {a: [len(u), 0] for a, u in use.items()}, x.C
     size["Fa"], size["FaY"] = [own + len(fa), 0], [len(base) + len(fa), 0]
+    if wide:
+        out["Fa6Y"], size["Fa6Y"] = solver.forecast(np.r_[plain, fa6], four6), [len(base) + len(fa6), 0]
     for a, th in arms.items():
-        if not a.endswith("k=1"):
-            size[a][1] = (2 * len(short_mod(th)) if a == "K" else len(th.nodes) * (2 if "s" in a else 1) + (2 if a.endswith("j") else 0))
+        if not a.endswith("k=1") and a != "grow0":      # joint training adds shape and shift of the yearly clock
+            size[a][1] = 2 * len(th.mod) if a == "K" else len(th.nodes) * (2 if "s" in a else 1) + (2 if a.endswith("j") else 0)
     return out, size
-
-
-def short_mod(th):
-    return th.mod
 
 
 def package_c(y, t, n, freq):
@@ -241,13 +258,13 @@ def main():
     ap.add_argument("--seed", type=int, default=20261231)
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--pilot", type=int, default=0, help="only this many random series per frequency")
-    ap.add_argument("--with-c", type=int, default=0, help="arm C on this many random series per frequency")
+    ap.add_argument("--with-c", type=int, default=0, help="arm C on this many random hourly series and 20 times as many daily ones")
     args = ap.parse_args()
     rng, jobs = np.random.default_rng(1), []
     for f, reps in (("hourly", args.reps_hourly), ("daily", args.reps_daily)):
         mine = [(f, c, r, args.seed) for c in cells(f) for r in range(reps)]
         mine = [mine[i] for i in rng.permutation(len(mine))][:args.pilot or None]
-        jobs += [(*j, i < args.with_c) for i, j in enumerate(mine)]
+        jobs += [(*j, i < args.with_c * (20 if f == "daily" else 1)) for i, j in enumerate(mine)]
     jobs = sorted(jobs, key=lambda j: not j[-1])        # the long ones first
     folder = Path(os.environ.get("CLAIMSET_RUN_DIR", ROOT / "claimset-code" / "twist-interactions" / "output"))
     folder.mkdir(parents=True, exist_ok=True)
