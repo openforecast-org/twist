@@ -14,5 +14,5 @@ verification/global_sim_parts_v021/
 experiments/electricity/data/
 experiments/electricity/output/
 
-# output of the claimset studies when run outside the lab
+# output of the scripts of claimset studies when run outside the lab
 /claimset-code/*/output/
