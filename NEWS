@@ -1,3 +1,9 @@
+twist v0.37.12 (Release date: unreleased)
+=======
+
+Changes:
+* New study only; the package is unchanged. `claimset-code/twist-interactions/` prototypes a second layer for `TwistTS` that mixes the signals of the first layer and squares the sum or raises it to a trained power (`mixing_layer.py`, `simulate_mixing.py`, `electricity_mixing.py`; `claimset-code/twist-interactions/results/square_power_layer.md`).
+
 twist v0.37.11 (Release date: unreleased)
 =======
 
