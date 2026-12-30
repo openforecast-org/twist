@@ -1,3 +1,10 @@
+twist v0.37.9 (Release date: unreleased)
+=======
+
+Changes:
+* New study only; the package is unchanged. `claimset-code/twist-interactions/` simulates hourly and daily series with a known interaction of two seasonal cycles, or none, and compares rules by which `TwistTS` could choose blocks of cross terms (`claimset-code/twist-interactions/results/shtick_simulation.md`).
+* No rule beats always adding all blocks, by one linear solve with the clocks held, by more than 0.002 in mean RMSSE: mean RMSSE 0.810 against 0.922 for the defaults hourly (1,008 series) and 0.521 against 0.581 daily (3,960 series), similar with two years of training. Rules on the strengths of `shtick()` differ from it by at most 0.002 at best, and the rule proposed in 0.37.8 (surrogate null and a floor of 0.001 on the one-step input) is 0.0085 worse hourly. A rolling origin inside the training sample is within 0.0012 everywhere. On daily data part of the gain is a yearly main effect, which the defaults lack.
+
 twist v0.37.8 (Release date: unreleased)
 =======
 
