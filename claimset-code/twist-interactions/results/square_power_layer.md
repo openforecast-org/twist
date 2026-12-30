@@ -44,11 +44,12 @@ The differences with the ridge come from the ridge alone: it depends on how the 
 ## Grid, fixed before the full run
 
 * **Arms:** Basic, Basic+, Full, Full+, Square 1, 2, 3, Square-auto, Power (one node, "Power 1"); extras: Power 2 and 3; joint training for Basic+, Square-auto and Power 1. Diagnostic: Square 4 to 8 and the rule with up to 8 nodes ("Square-auto 8"), two starts per size, to see how many squares are needed if three are not enough.
-* **hourly:** 176 series, the first two replications of the 88 cells of `second_warp_layer.md` ("More training steps"), seed 20261231, so Grown and Grown + warp of that run are on the same series.
+* **hourly:** 88 series, the first replication of the 88 cells of `second_warp_layer.md` ("More training steps"), seed 20261231, so Grown and Grown + warp of that run are on the same series.
 * **daily:** the same 64 cells, 8 replications (512 series), seed 20261231.
 * **four cycles:** hourly with 24, 168, 730.5 and 8766; interactions day-year, day-month, or day-year, day-month and week-year together, share 0.06 or 0.2, or none; AR 0 and 0.9, noise 0.02 and 0.2; 28 cells, 1 replication.
 * **short:** 548 days (1.5 years, under two yearly cycles) of the hourly (40 cells, 1 replication) and daily (32 cells, 4 replications) processes at interaction share 0.06.
 * **Test:** 12 origins 31 days apart, 48 hours or 14 days; electricity: the 121 exploration fits (11 series, 11 origins, 48 hours) with TBATS from the cache.
 * **Limits on training steps:** the default (50) and 4 times it, for all arms and for Basic itself (its search and final polish), as in the last run.
 * **Seeds:** pilot 20261233, used for run time only (RN20: 8 series of every data set); nothing about the arms was changed after it. The design was not chosen on the series of seed 20261231, but earlier designs were assessed on them.
-* **Cut for time** (at most about 3 hours): 8 instead of 16 daily replications; hourly without Square 4 to 8, and Power 2 and 3 there only on the first replication; Power 2 and 3 only at the default limit for hourly and four cycles (they cost 2 to 5 times the default fit at the higher one).
+* **Cut for time** (at most about 3 hours): 8 instead of 16 daily replications; one hourly replication; hourly without Square 4 to 8; Power 2 and 3 only at the default limit for hourly and four cycles (they cost 2 to 5 times the default fit at the higher one).
+* **Second cut, for run time only:** the plan was two hourly replications. The first 10 electricity fits took about 9 CPU minutes each, twice the estimate, so the second was dropped before the simulation started and before any error of the main runs was looked at.
