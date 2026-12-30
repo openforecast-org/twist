@@ -54,8 +54,9 @@ class Data:
         self.cvgain = gain.mean(2)
         self.cvz = self.cvgain / np.maximum(gain.std(2, ddof=1) / np.sqrt(gain.shape[2]), 1e-12)
         mse, rho = a(lambda r: r["mse"]), a(lambda r: r["rho"])
-        n = {"hourly": 26280, "daily": 1826}[freq]
-        neff = n * np.minimum((1 - rho) / (1 + rho), 1)[:, None]
+        n = a(lambda r: r.get("n", {"hourly": 26280, "daily": 1826}[freq]))
+        neff = n * np.minimum((1 - rho) / (1 + rho), 1)
+        neff = neff[:, None]
         fall, p = neff * np.log(mse[:, :1] / mse[:, self.single]), a(lambda r: r["p"])
         self.aic, self.bic = fall > 2 * p, fall > p * np.log(neff)
         cell = self.info[["kind", "size", "phi", "noise"]].astype(str).agg("|".join, axis=1)
@@ -96,6 +97,7 @@ def rules(D):
         for null in ("spectrum", "weeks"):
             out[f"null {null}, {i}"] = (D.p[i, null] <= 0.05, None)
             out[f"null {null} and floor, {i}"] = tuned(lambda c: (D.p[i, null] <= 0.05) & (D.adj[i] > c), FLOORS)
+    out["null spectrum and floor 0.001, onestep"] = ((D.p["onestep", "spectrum"] <= 0.05) & (D.adj["onestep"] > 0.001), None)
     out["cv, gain > 0"] = (D.cvgain > 0, None)
     out["cv, gain > 1 s.e."] = (D.cvz > 1, None)
     out["cv, gain > z s.e."] = tuned(lambda z: D.cvz > z, MARGINS)

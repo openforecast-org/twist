@@ -39,7 +39,6 @@ BLOCKS = {"hourly": {"day-year": (0, 2), "day-week": (0, 1), "week-year": (1, 2)
 NAMES = {"day-year": "day:year", "day-week": "day:week", "week-year": "week:year"}
 ORDERS = {"hourly": ((1, 2, 3, 4), (1, 2, 3), (1, 2)), "daily": ((1, 2, 3), (1, 2))}
 CV = {"hourly": (12, 31), "daily": (26, 14)}            # origins, days between them
-WEEKS = {"hourly": 156, "daily": 260}                   # length of the series given to the strengths
 DRAWS = 199
 NONE_TIMES = 3                                          # replications of the cells without interaction, times this
 OTHERS = 8                                              # wait while other jobs of the machine use more cores
@@ -132,7 +131,7 @@ def one(job, check=False):
     y, target, n = simulate(freq, kind, size, phi, noise, [seed, *key(job)])
     s, sets, cpu = SETUP[freq], subsets(freq), {}
     scale = np.sqrt(np.mean(np.diff(y[:n]) ** 2))
-    rec = {"freq": freq, "kind": kind, "size": size, "phi": phi, "noise": noise, "rep": rep}
+    rec = {"freq": freq, "kind": kind, "size": size, "phi": phi, "noise": noise, "rep": rep, "n": n}
     tic = time.process_time()
     m = TwistTS(periods=s["lags"][:-1], seed=1).fit(np.arange(n, dtype=float), y[:n])
     cpu["A"] = time.process_time() - tic
@@ -163,7 +162,7 @@ def one(job, check=False):
         for i, g in enumerate(solver.window(y, 0, o, sets)[0]):
             cv[i, j] = np.sqrt(np.mean((y[o:o + s["H"]] - g[0]) ** 2)) / scale
     cpu["cv"], rec["cv"] = time.process_time() - tic, np.round(cv, 5).tolist()
-    length = WEEKS[freq] * ss.WEEK[freq]
+    length = s["days"] // 7 * ss.WEEK[freq]             # whole weeks
     level = m.level_["values"]
     x = {"raw": y[:n][-length:], "onestep": (y[1:n] - level[:n - 1] - m.level_["slope"])[-length:]}
     rng = np.random.default_rng([seed, 1, *key(job)])
@@ -224,8 +223,11 @@ def main():
     ap.add_argument("--reps-daily", type=int, default=1)
     ap.add_argument("--seed", type=int, default=20261229)
     ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--days-hourly", type=int, default=SETUP["hourly"]["days"], help="training length")
+    ap.add_argument("--days-daily", type=int, default=SETUP["daily"]["days"])
     ap.add_argument("--pilot", type=int, default=0, help="only this many cells per frequency, with refits at three origins")
     args = ap.parse_args()
+    SETUP["hourly"]["days"], SETUP["daily"]["days"] = args.days_hourly, args.days_daily
     reps = {"hourly": args.reps_hourly, "daily": args.reps_daily}
     jobs = [(f, c, r, args.seed) for f in SETUP for c in cells(f)
             for r in range(reps[f] * (NONE_TIMES if c[0] == "none" else 1))]
