@@ -6,7 +6,8 @@ experiments/electricity/rank_one_prototype.py. Reads data/explore_hourly.csv and
 read_data) and, for comparison, results/rank_one_prototype.csv; no holdout file. Fa: all three blocks here; day-year
 alone, as in rank_one_prototype.py, comes from that file, as do C (day-year) and TBATS.
 
-Usage: python electricity_layers.py --workers W
+Usage: python electricity_layers.py --workers W [--limits 1,4,16] (as in simulate_layers.py: the tables are then those of
+evaluate_steps.py)
 """
 import argparse
 import json
@@ -24,54 +25,63 @@ import rank_one_prototype as r1
 import second_layer as sl
 from common import FREQS, scale, time_index, window
 
-ONLY = ("W2j", "auto", "autoj", "grow0", "K")
+ONLY = ("W2", "W2s", "W2j", "auto", "autoj", "grow0", "K")
 
 
 def fit(job):
-    s, label, H, times, y, future = job
+    s, label, H, times, y, future, limits = job
     import torch
     torch.set_num_threads(1)
     while old.others_busy() > old.OTHERS:
         time.sleep(15)
-    rec = {"series": s, "origin": label}
+    out, m, stages = [], None, None
     try:
         n, t = len(y), time_index(times, "hourly")
         t = np.r_[t, t[-1] + np.arange(1, H + 1)]
-        tic = time.process_time()
-        m = idg.model("hourly", "A").fit(t[:n], y)
-        cpu = {"A": time.process_time() - tic}
         lags = (*map(float, FREQS["hourly"]["periods"]), idg.YEAR["hourly"])
-        x = sl.Series(np.r_[y, np.zeros(H)], t, n, lags, m.get_params())            # the future is not given
         count, gap = old.CV["hourly"]
-        arms, more, extra = new.fit_arms(x, "hourly", [(0, n - H - j * gap * 24) for j in range(count)], H, [1, n], ONLY)
-        fc, rec["columns"] = new.forecasts(x, "hourly", arms, [(0, n)], H)
-        rec.update(more, cpu={**cpu, **extra}, n=n)
-        rec["rmsse"] = {a: float(np.sqrt(np.mean((future - v[0]) ** 2)) / scale(y)) for a, v in fc.items()}
+        for k in limits:
+            rec = {"series": s, "origin": label, **({} if limits == (1,) else {"limit": k})}
+            if m is None or stops["search"][0] or stops["polish"][0]:       # else a higher limit gives the same A
+                m, seconds, stops = new.default_fit(idg.model("hourly", "A"), t[:n], y, k)
+                stages = None
+            x = sl.Series(np.r_[y, np.zeros(H)], t, n, lags, m.get_params())        # the future is not given
+            arms, more, extra, stages = new.fit_arms(x, "hourly", [(0, n - H - j * gap * 24) for j in range(count)], H, [1, n],
+                                                     ONLY if limits == (1,) else new.STEP_ARMS, k, stages)
+            fc, rec["columns"] = new.forecasts(x, "hourly", arms, [(0, n)], H)
+            rec.update(more, cpu={"A": seconds, **extra}, n=n, alpha=x.alpha)
+            rec["stops"].update({"A " + w: v for w, v in stops.items()})
+            rec["rmsse"] = {a: float(np.sqrt(np.mean((future - v[0]) ** 2)) / scale(y)) for a, v in fc.items()}
+            out.append(rec)
     except Exception as error:              # a failure is a result: recorded and reported
-        rec["failed"] = repr(error)
-    return rec
+        return [{"series": s, "origin": label, "failed": repr(error)}]
+    return out
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--limits", type=lambda v: tuple(map(int, v.split(","))), default=(1,), help="ascending multiples of the step limits")
     args = ap.parse_args()
     data, jobs = r1.ad.read_data(), []
     for s in r1.ad.included(data):
         times, y = data["hourly"][s]
         for o in r1.used_origins(data, "hourly", s):
             i = o["origin"]
-            jobs.append((s, o["label"], o["H"], *window(times, y, "hourly", i), y[i:i + o["H"]]))
+            jobs.append((s, o["label"], o["H"], *window(times, y, "hourly", i), y[i:i + o["H"]], args.limits))
     folder = Path(os.environ.get("CLAIMSET_RUN_DIR", new.ROOT / "claimset-code" / "twist-interactions" / "output"))
     folder.mkdir(parents=True, exist_ok=True)
     recs = []
     with multiprocessing.get_context("fork").Pool(args.workers) as pool, open(folder / "electricity.jsonl", "w") as out:
-        for rec in pool.imap_unordered(fit, jobs):
-            recs.append(rec)
-            out.write(json.dumps(rec) + "\n")
+        for new_recs in pool.imap_unordered(fit, jobs):
+            recs += new_recs
+            out.writelines(json.dumps(rec) + "\n" for rec in new_recs)
             out.flush()
     good = [r for r in recs if "failed" not in r]
     print(len(recs), "fits,", len(recs) - len(good), "failed", {r["failed"] for r in recs if "failed" in r})
+    if args.limits != (1,):
+        import evaluate_steps
+        return evaluate_steps.main([folder / "electricity.jsonl"])
     d = pd.DataFrame([{"series": r["series"], "origin": r["origin"], **r["rmsse"]} for r in good])
     known = pd.read_csv(r1.ad.RESULTS / "rank_one_prototype.csv").query("freq == 'hourly'")
     known = known[["series", "origin", "rmsse_A", "rmsse_Fa", "rmsse_C", "rmsse_TBATS"]]

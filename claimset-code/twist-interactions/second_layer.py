@@ -27,6 +27,7 @@ from scipy.signal import lfilter
 
 RIDGE, WIDE, TOL, MOST_STEPS = 1e-6, np.log(10.0), 1e-7, 50
 PATIENCE, MOST = 4, 20                                  # as twist/search.py
+STOPS = []                                              # why every descent ended: "limit", "tolerance", "no step"
 
 
 def filtered(alpha, W):
@@ -257,7 +258,7 @@ class Training:
         return FE, F @ F.T / n - FE[:, 1:] @ np.linalg.solve(M, FE[:, 1:].T)
 
     def descend(self, th):
-        st, lam, steps = self.state(th), 1e-3, 0
+        st, lam, steps, stop = self.state(th), 1e-3, 0, "limit"
         while self.free and steps < MOST_STEPS:
             FE, J = self.inverse_rows(st, self.slopes(st))
             g = FE @ np.r_[1.0, -st["c"]]
@@ -269,11 +270,27 @@ class Training:
                     break
                 lam *= 10
             if new is None:
+                stop = "no step"
                 break
             steps, gain, st, lam = steps + 1, st["f"] - new["f"], new, max(lam / 10, 1e-9)
             if gain < TOL * st["f"]:
+                stop = "tolerance"
                 break
+        if self.free:
+            STOPS.append(stop)
         return {"th": st["th"], "f": st["f"], "mse": st["mse"], "steps": steps}
+
+    def slope(self, th):
+        """Size of the gradient, free of units: the largest absolute correlation-like ratio g_i / sqrt(J_ii f) of the
+        errors and the change of the fit with a parameter; 0 at a minimum. A log shape on its bound that is pushed
+        outwards does not count."""
+        if not self.free:
+            return 0.0
+        st = self.state(th)
+        FE, J = self.inverse_rows(st, self.slopes(st))
+        g, now = FE @ np.r_[1.0, -st["c"]], np.array([th.get(v) for v in self.free])
+        held = np.array([v[0] != "phi" for v in self.free]) & (np.abs(now) >= WIDE) & (g * now > 0)
+        return float(np.max(np.where(held, 0.0, np.abs(g)) / np.sqrt(np.maximum(np.diag(J), 1e-12 * st["f"]) * st["f"])))
 
     def gains(self, th, blocks):
         """Drop in the objective when a block of filtered, projected rows is added, shapes held."""

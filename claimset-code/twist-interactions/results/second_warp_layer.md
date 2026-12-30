@@ -689,3 +689,33 @@ Process shape: the search of K reaches the objective from the true start in 0.98
 K true start less K: +0.0019 (0.0011)
 K true start less FaY: +0.0132 (0.0033)
 K less FaY: +0.0113 (0.0031)
+
+# More training steps
+
+## Design, fixed before any new result
+
+The supervisor asked for this run in the words "More training steps", because many joint fits above stopped at the limit of 50 steps. **It departs, on that request, from the rule of the repository against changing step counts.** The results above, at the default limits, stay as they are. Learning rates, tolerances, ridge, bounds, starts, the patience and the largest number of nodes of the growth rule are unchanged.
+
+**Which limit stopped the fits** (RN10 and RN12; share of training runs that took all 50 steps of the Levenberg-Marquardt training of `second_layer.py`, `MOST_STEPS`):
+
+| stage | trained | hourly | daily | electricity |
+| --- | --- | --- | --- | --- |
+| W2 | layer 2 | 0.001 | 0.007 | 0.010 |
+| W2s | layer 2, with locations | 0.045 | 0.011 | 0.035 |
+| W2j | both layers | 0.331 | 0.160 | 0.909 |
+| W2sj | both layers, with locations | 0.497 | 0.290 | |
+| autoj | both layers after the growth | 0.247 | 0.210 | 0.570 |
+| Fa, FaY, Fa6Y, W2 k=1, grow0 | nothing beyond A: one linear solve | | | |
+| A, and the runs inside the growth of W2-auto | | not recorded | not recorded | not recorded |
+
+In 45% (hourly), 23% (daily) and 98% (electricity) of the W2j fits at least one of the two starts was stopped. So the limit bound the arms that train both layers, and hardly W2. The control of W2-auto without warps (`grow0`) trains nothing, so more steps cannot change it except through A.
+
+**Limits.** All limits on training steps are multiplied by 1 (repeated with the same code), 4 and 16: the 50 steps of the second layer; in arm A, from which every arm starts, the 50 evaluations of each fit of the search of the package and the 200 iterations of its final L-BFGS. The same multiple holds for every arm. The package is not edited: the study code passes the limits.
+
+**Arms.** A, AY, Fa, FaY, Fa6Y, W2, W2-auto (`auto`), `grow0`; and, because the limit binds in joint training, W2j and `autoj` with their controls: "W2 k=1 j" and `grow0j`, the same nodes without warps and layer 1 trained. Left out: W2s, W2sj, `autos`, K and C.
+
+**Measures.** Per arm and limit: mean RMSSE; paired differences with standard errors (simulation over series, electricity over origins), above all `auto` less `grow0`, `autoj` less `grow0j`, `auto` and `autoj` less Fa; share of fits with a run stopped by the limit; the scaled gradient at the end, the largest of |g_i| / sqrt(J_ii f) over the trained parameters (0 at a minimum); the drop of the training objective from one limit to the next; agreement of the starts; CPU seconds.
+
+**Series.** Those of the main run (seed 20261231), all processes, sizes and noises in equal numbers; the number of replications is set from the CPU time of a pilot with the pilot seed. Electricity: the same 121 fits of `explore_hourly.csv`.
+
+**Reuse.** The training is deterministic. A stage that did not meet a lower limit, and whose inputs did not change, gives the same result at a higher one and is taken over, with its CPU time. Checked on 13 series against a run at 16 alone: no difference. The code at limit 1 repeats the RMSSE of RN10 and RN13 to all digits stored.
