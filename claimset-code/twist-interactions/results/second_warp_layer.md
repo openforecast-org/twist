@@ -719,3 +719,5 @@ In 45% (hourly), 23% (daily) and 98% (electricity) of the W2j fits at least one 
 **Series.** Those of the main run (seed 20261231), all processes, sizes and noises in equal numbers; the number of replications is set from the CPU time of a pilot with the pilot seed. Electricity: the same 121 fits of `explore_hourly.csv`.
 
 **Reuse.** The training is deterministic. A stage that did not meet a lower limit, and whose inputs did not change, gives the same result at a higher one and is taken over, with its CPU time. RN14 checks this on 23 series against a run at 16 alone: no difference. At limit 1 the code repeats the RMSSE of RN10 and RN13 within rounding (5e-6).
+
+**Size, fixed after the pilot (RN15; its CPU times and counts of stopped runs only).** The first two of the four replications of the main run hourly (176 series, those of RN13), all 16 daily (1,024 series), all 121 fits of electricity; the three limits on every one of them, so the limit 16 needs no subset. 12 workers. Cut for time: two hourly replications of the main run, and the arms named above.
