@@ -52,7 +52,7 @@ Weaknesses of this evidence:
 
 * The three new processes were written with one arm each in mind, and their share of the grid is arbitrary; read the processes one by one, not only the mean.
 * If combined angles that are truly warped are common in practice, the joint version is better than FaY: on node -0.061 (0.016) hourly and -0.025 (0.003) daily (`autoj`). Nothing in the electricity data suggests this.
-* 45% of the hourly W2j fits, 50% of W2sj and 25% of `autoj` stopped at the limit of 50 steps (that of `twist/search.py`); more steps might change the joint arms.
+* 45% of the hourly W2j fits, 50% of W2sj and 25% of `autoj` stopped at the limit of 50 steps (that of `twist/search.py`); more steps might change the joint arms. (They do not: see "More training steps" at the end.)
 * The errors of electricity rest on 11 origins and about two independent series. Fa was suggested by these same data.
 * RN13 uses the series of RN10, half of them hourly; the arms it adds were chosen after seeing RN11.
 * CPU seconds are from 8 fits at a time; alone a fit is about 3 times faster.
@@ -61,7 +61,7 @@ Weaknesses of this evidence:
 
 * Nodes of three cycles; more than two layers; a second layer on features.
 * Combined angles of day and week, or week and year, as the truth hourly.
-* Joint training to full convergence, or inside the package's own training.
+* Joint training inside the package's own training. (With up to 16 times the steps: "More training steps" at the end.)
 * K with harmonics chosen for it, or with a season-dependent shift.
 * Daily electricity; other real data; horizons beyond 48 hours and 14 days; less than three years of hourly data in the simulation.
 
@@ -721,3 +721,162 @@ In 45% (hourly), 23% (daily) and 98% (electricity) of the W2j fits at least one 
 **Reuse.** The training is deterministic. A stage that did not meet a lower limit, and whose inputs did not change, gives the same result at a higher one and is taken over, with its CPU time. RN14 checks this on 23 series against a run at 16 alone: no difference. At limit 1 the code repeats the RMSSE of RN10 and RN13 within rounding (5e-6).
 
 **Size, fixed after the pilot (RN15; its CPU times and counts of stopped runs only).** The first two of the four replications of the main run hourly (176 series, those of RN13), all 16 daily (1,024 series), all 121 fits of electricity; the three limits on every one of them, so the limit 16 needs no subset. 12 workers. Cut for time: two hourly replications of the main run, and the arms named above.
+
+## Results (RN16 simulation, RN17 its tables, RN18 electricity)
+
+No fit failed. Everything is in `RN17/steps.md` and in the output of RN18; the main tables are below. Limit 1 repeats the earlier numbers.
+
+**More steps change nothing that matters.** With 16 times the steps almost no run stops at the limit, and every conclusion above stands.
+
+* **Convergence.** Fits with a W2j run stopped by the limit: hourly 45% at 1, 7% at 4, 0.6% at 16; daily 22%, 2%, 0.5%; electricity 98%, 54%, 7%. `autoj`: electricity 57%, 10%, 0; hourly 26%, 1%, 0. Arm A was limited too, which had not been recorded: in 41% of the hourly, 11% of the daily and 40% of the electricity fits at least one of the many small fits of the search of the package stopped at 50 evaluations. It does not matter: the mean RMSSE of A changes by at most 0.0004.
+* **Do the warps of the second layer add anything to the same nodes without them?** Only what they added before. At limit 16, `auto` less `grow0`: hourly -0.0055 (0.0037), daily -0.0011 (0.0003), electricity -0.020 (0.017). With both layers trained, `autoj` less `grow0j`: hourly -0.010 (0.006), daily -0.0027 (0.0006), electricity -0.023 (0.028). Without the process node, whose truth is a warped combined angle: hourly -0.005 (0.004) and -0.005 (0.005), daily +0.0001 (0.0002) and -0.0001 (0.0004). On node: `autoj` less `grow0j` -0.046 (0.028) hourly and -0.014 (0.002) daily.
+* **Does W2-auto beat Fa on the electricity data?** No. `auto` less Fa is +0.096 (0.065) at 1 and +0.098 (0.065) at 16; `autoj` less Fa +0.123 (0.092) and +0.116 (0.087). The point estimates favour Fa; the errors do not exclude equality.
+* **In the simulation** W2-auto stays ahead of Fa (hourly -0.023 (0.006), daily -0.044 (0.002)), and so does the control without warps (-0.018 (0.006), -0.042 (0.001)).
+* **From limit to limit** the mean RMSSE of any arm moves by at most 0.003 hourly and 0.0003 daily. From 4 to 16 it moves by at most 0.0011 hourly. On electricity the arms with two nodes per pair and joint training still move: "W2 k=1 j" +0.034 (0.034) from 1 to 16, W2j +0.015 (0.027) from 4 to 16. All moves on electricity are within about two standard errors, and none goes clearly in the direction of better forecasts.
+* **The shapes are not better identified.** Starts other than the best that reach the best objective, W2j: hourly 17% at 1 and 20% at 16, daily 42% and 43%, electricity 10% and 13%; W2 is unchanged (6%, 40%, 5%).
+* **Cost.** Mean CPU seconds at 16 against 1: W2j 83 against 70 hourly and 84 against 33 on electricity; `autoj` 156 against 145 and 107 against 88; Fa is A and one solve (42 and 13).
+
+**The recommendation above is unchanged:** no second warp layer; all blocks of cross terms by the held-clock solve.
+
+Limits of this run:
+
+* "Converged" means that a step lowered the objective by less than 1e-7 of it (tolerance not changed) or that no step lowered it. On electricity 10% of the W2j fits still end with a scaled gradient above 0.025, and 7% at the limit, so W2j is not fully converged there; `autoj` is, by this rule.
+* The scaled gradient shows the same: on electricity its median falls from 0.0087 to 0.0024 for W2j, from 0.0054 to 0.0002 for "W2 k=1 j" and from 0.0032 to 0.0019 for `autoj`; in the simulation it hardly moves.
+* `autoj` trains the clocks with the cross terms and Fa does not; no arm trains the clocks with all blocks of Fa here (C did, on 8 hourly and 160 daily series).
+* The growth rule still stops at 20 nodes; this is a limit on the size of the model, not on steps.
+* The objective of arms that start from a changed A, or select another number of nodes, can rise with the limit; the drops in the runs are therefore not all positive.
+* Hourly 176 of the 352 series; W2s, W2sj, `autos`, K and C were not repeated. The runs took 2.9 hours with up to 12 workers, fewer while other jobs needed the cores.
+
+### More steps: mean RMSSE
+
+| data | limit | A | Fa | FaY | W2 k=1 | W2 | W2 k=1 j | W2j | grow0 | auto | grow0j | autoj |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| hourly | 1 | 1.097 | 0.870 | 0.871 | 1.001 | 0.999 | 0.973 | 0.967 | 0.852 | 0.846 | 0.858 | 0.846 |
+| hourly | 4 | 1.096 | 0.870 | 0.870 | 1.001 | 0.999 | 0.975 | 0.968 | 0.852 | 0.846 | 0.857 | 0.847 |
+| hourly | 16 | 1.096 | 0.870 | 0.870 | 1.001 | 0.999 | 0.976 | 0.967 | 0.852 | 0.846 | 0.857 | 0.847 |
+| daily | 1 | 0.607 | 0.489 | 0.448 | 0.501 | 0.500 | 0.480 | 0.477 | 0.447 | 0.446 | 0.445 | 0.442 |
+| daily | 4 | 0.607 | 0.489 | 0.448 | 0.501 | 0.500 | 0.480 | 0.477 | 0.447 | 0.446 | 0.445 | 0.442 |
+| daily | 16 | 0.607 | 0.489 | 0.448 | 0.501 | 0.500 | 0.480 | 0.477 | 0.447 | 0.446 | 0.445 | 0.442 |
+| electricity | 1 | 1.854 | 1.538 | 1.531 | 1.745 | 1.753 | 1.780 | 1.784 | 1.656 | 1.634 | 1.671 | 1.661 |
+| electricity | 4 | 1.854 | 1.538 | 1.531 | 1.745 | 1.753 | 1.813 | 1.773 | 1.656 | 1.635 | 1.677 | 1.654 |
+| electricity | 16 | 1.854 | 1.538 | 1.531 | 1.745 | 1.753 | 1.814 | 1.787 | 1.656 | 1.636 | 1.677 | 1.654 |
+
+### More steps: paired differences (standard error); negative: the first arm is better
+
+| data | limit | auto less grow0 | autoj less grow0j | W2 less W2 k=1 | W2j less W2 k=1 j | auto less Fa | autoj less Fa | grow0 less Fa | grow0j less Fa | W2 less Fa | W2j less Fa | autoj less auto | autoj less FaY |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| hourly | 1 | -0.0059 (0.0036) | -0.0126 (0.0056) | -0.0020 (0.0017) | -0.0067 (0.0063) | -0.0240 (0.0063) | -0.0243 (0.0068) | -0.0182 (0.0060) | -0.0117 (0.0071) | +0.1288 (0.0175) | +0.0966 (0.0156) | -0.0003 (0.0045) | -0.0249 (0.0068) |
+| hourly | 4 | -0.0055 (0.0037) | -0.0104 (0.0058) | -0.0023 (0.0017) | -0.0072 (0.0065) | -0.0234 (0.0062) | -0.0234 (0.0067) | -0.0179 (0.0060) | -0.0129 (0.0070) | +0.1286 (0.0175) | +0.0978 (0.0157) | +0.0001 (0.0044) | -0.0239 (0.0067) |
+| hourly | 16 | -0.0055 (0.0037) | -0.0104 (0.0058) | -0.0023 (0.0017) | -0.0087 (0.0065) | -0.0234 (0.0062) | -0.0234 (0.0067) | -0.0179 (0.0060) | -0.0129 (0.0070) | +0.1286 (0.0175) | +0.0973 (0.0156) | +0.0001 (0.0044) | -0.0239 (0.0067) |
+| daily | 1 | -0.0011 (0.0003) | -0.0028 (0.0005) | -0.0004 (0.0001) | -0.0034 (0.0006) | -0.0436 (0.0015) | -0.0470 (0.0016) | -0.0424 (0.0014) | -0.0442 (0.0015) | +0.0112 (0.0027) | -0.0123 (0.0020) | -0.0035 (0.0006) | -0.0060 (0.0008) |
+| daily | 4 | -0.0011 (0.0003) | -0.0028 (0.0006) | -0.0004 (0.0001) | -0.0036 (0.0007) | -0.0436 (0.0015) | -0.0470 (0.0016) | -0.0425 (0.0014) | -0.0442 (0.0015) | +0.0110 (0.0026) | -0.0127 (0.0019) | -0.0034 (0.0006) | -0.0059 (0.0008) |
+| daily | 16 | -0.0011 (0.0003) | -0.0027 (0.0006) | -0.0004 (0.0001) | -0.0034 (0.0007) | -0.0436 (0.0015) | -0.0470 (0.0016) | -0.0425 (0.0014) | -0.0442 (0.0015) | +0.0109 (0.0026) | -0.0127 (0.0019) | -0.0034 (0.0006) | -0.0059 (0.0008) |
+| electricity | 1 | -0.0220 (0.0165) | -0.0104 (0.0303) | +0.0082 (0.0068) | +0.0035 (0.0453) | +0.0961 (0.0654) | +0.1227 (0.0924) | +0.1181 (0.0620) | +0.1331 (0.0737) | +0.2148 (0.0731) | +0.2454 (0.1330) | +0.0266 (0.0485) | +0.1298 (0.0874) |
+| electricity | 4 | -0.0214 (0.0165) | -0.0235 (0.0282) | +0.0079 (0.0068) | -0.0402 (0.0258) | +0.0967 (0.0655) | +0.1157 (0.0873) | +0.1181 (0.0620) | +0.1392 (0.0729) | +0.2146 (0.0730) | +0.2347 (0.1291) | +0.0190 (0.0437) | +0.1227 (0.0819) |
+| electricity | 16 | -0.0198 (0.0165) | -0.0233 (0.0280) | +0.0079 (0.0068) | -0.0266 (0.0316) | +0.0982 (0.0654) | +0.1159 (0.0872) | +0.1181 (0.0620) | +0.1392 (0.0729) | +0.2146 (0.0730) | +0.2492 (0.1382) | +0.0176 (0.0435) | +0.1229 (0.0816) |
+
+### More steps: share of fits with a training run stopped by the limit, of the stage itself (share of all its runs)
+
+| data | limit | W2 | W2j | auto | autoj | W2 k=1 j | grow0 | grow0j | A search | A polish |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| hourly | 1 | 0.006 (0.001) | 0.455 (0.315) | 0.136 (0.014) | 0.256 (0.256) | 0.278 (0.278) | 0.000 (0.000) | 0.085 (0.085) | 0.415 (0.013) | 0.085 (0.085) |
+| hourly | 4 | 0.000 (0.000) | 0.074 (0.043) | 0.006 (0.000) | 0.011 (0.011) | 0.080 (0.080) | 0.000 (0.000) | 0.011 (0.011) | 0.051 (0.001) | 0.011 (0.011) |
+| hourly | 16 | 0.000 (0.000) | 0.006 (0.003) | 0.000 (0.000) | 0.000 (0.000) | 0.006 (0.006) | 0.000 (0.000) | 0.000 (0.000) | 0.006 (0.000) | 0.006 (0.006) |
+| daily | 1 | 0.020 (0.007) | 0.223 (0.154) | 0.199 (0.020) | 0.207 (0.207) | 0.118 (0.118) | 0.000 (0.000) | 0.034 (0.034) | 0.112 (0.011) | 0.023 (0.023) |
+| daily | 4 | 0.001 (0.000) | 0.022 (0.014) | 0.043 (0.004) | 0.040 (0.040) | 0.017 (0.017) | 0.000 (0.000) | 0.001 (0.001) | 0.024 (0.002) | 0.004 (0.004) |
+| daily | 16 | 0.000 (0.000) | 0.005 (0.002) | 0.009 (0.001) | 0.006 (0.006) | 0.000 (0.000) | 0.000 (0.000) | 0.000 (0.000) | 0.010 (0.001) | 0.000 (0.000) |
+| electricity | 1 | 0.041 (0.010) | 0.983 (0.909) | 0.198 (0.018) | 0.570 (0.570) | 0.876 (0.876) | 0.000 (0.000) | 0.306 (0.306) | 0.405 (0.007) | 0.058 (0.058) |
+| electricity | 4 | 0.000 (0.000) | 0.537 (0.343) | 0.033 (0.003) | 0.099 (0.099) | 0.198 (0.198) | 0.000 (0.000) | 0.025 (0.025) | 0.033 (0.001) | 0.017 (0.017) |
+| electricity | 16 | 0.000 (0.000) | 0.074 (0.037) | 0.008 (0.000) | 0.000 (0.000) | 0.000 (0.000) | 0.000 (0.000) | 0.000 (0.000) | 0.017 (0.001) | 0.008 (0.008) |
+
+### More steps: scaled gradient at the end, median, 90% point
+
+| data | limit | W2 | W2 k=1 j | W2j | auto | grow0j | autoj |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| hourly | 1 | 3.8e-04, 1.6e-03 | 1.5e-04, 3.8e-03 | 9.8e-04, 5.7e-03 | 6.8e-04, 3.9e-03 | 1.1e-04, 6.9e-04 | 1.2e-03, 7.5e-03 |
+| hourly | 4 | 3.8e-04, 1.5e-03 | 1.5e-04, 3.1e-03 | 8.6e-04, 4.1e-03 | 6.8e-04, 3.3e-03 | 1.1e-04, 2.2e-04 | 1.1e-03, 8.3e-03 |
+| hourly | 16 | 3.8e-04, 1.5e-03 | 1.5e-04, 2.2e-03 | 7.8e-04, 3.9e-03 | 6.9e-04, 3.3e-03 | 1.1e-04, 2.1e-04 | 1.1e-03, 8.3e-03 |
+| daily | 1 | 1.1e-04, 7.4e-04 | 1.1e-04, 2.8e-03 | 2.9e-04, 5.7e-03 | 4.0e-04, 5.9e-03 | 8.3e-05, 3.5e-04 | 8.7e-04, 1.0e-02 |
+| daily | 4 | 1.1e-04, 7.5e-04 | 1.1e-04, 1.2e-03 | 2.1e-04, 3.2e-03 | 4.0e-04, 5.9e-03 | 8.2e-05, 2.8e-04 | 7.5e-04, 7.9e-03 |
+| daily | 16 | 1.1e-04, 7.4e-04 | 1.1e-04, 1.1e-03 | 2.1e-04, 3.1e-03 | 4.0e-04, 6.4e-03 | 8.2e-05, 2.8e-04 | 7.2e-04, 8.0e-03 |
+| electricity | 1 | 3.6e-04, 2.3e-03 | 5.4e-03, 2.9e-02 | 8.7e-03, 3.5e-02 | 4.4e-04, 3.4e-03 | 1.7e-04, 1.1e-02 | 3.2e-03, 2.7e-02 |
+| electricity | 4 | 3.4e-04, 2.3e-03 | 2.1e-04, 2.2e-02 | 3.0e-03, 2.6e-02 | 4.4e-04, 4.0e-03 | 1.5e-04, 2.7e-03 | 2.0e-03, 1.3e-02 |
+| electricity | 16 | 3.4e-04, 2.3e-03 | 2.0e-04, 2.2e-02 | 2.4e-03, 2.5e-02 | 4.4e-04, 4.0e-03 | 1.5e-04, 2.7e-03 | 1.9e-03, 1.1e-02 |
+
+### More steps: change of the mean RMSSE with the limit, same arm (standard error)
+
+| data | limit | A | Fa | W2 | W2 k=1 j | W2j | grow0 | auto | grow0j | autoj |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| hourly | 4 less 1 | -0.0004 (0.0004) | -0.0002 (0.0001) | -0.0003 (0.0002) | +0.0015 (0.0016) | +0.0010 (0.0015) | +0.0001 (0.0001) | +0.0004 (0.0006) | -0.0014 (0.0010) | +0.0008 (0.0016) |
+| hourly | 16 less 1 | -0.0004 (0.0004) | -0.0002 (0.0001) | -0.0003 (0.0002) | +0.0026 (0.0019) | +0.0005 (0.0014) | +0.0001 (0.0001) | +0.0004 (0.0006) | -0.0014 (0.0010) | +0.0008 (0.0016) |
+| hourly | 16 less 4 | -0.0000 (0.0000) | -0.0000 (0.0000) | +0.0000 (0.0000) | +0.0011 (0.0008) | -0.0005 (0.0008) | -0.0000 (0.0000) | -0.0000 (0.0000) | -0.0000 (0.0001) | -0.0000 (0.0000) |
+| daily | 4 less 1 | -0.0000 (0.0001) | +0.0002 (0.0002) | -0.0000 (0.0001) | +0.0000 (0.0003) | -0.0002 (0.0004) | +0.0001 (0.0002) | +0.0002 (0.0002) | +0.0002 (0.0002) | +0.0003 (0.0002) |
+| daily | 16 less 1 | -0.0000 (0.0001) | +0.0002 (0.0002) | -0.0000 (0.0001) | -0.0001 (0.0004) | -0.0002 (0.0004) | +0.0001 (0.0002) | +0.0002 (0.0002) | +0.0002 (0.0002) | +0.0003 (0.0002) |
+| daily | 16 less 4 | +0.0000 (0.0000) | +0.0000 (0.0000) | -0.0000 (0.0000) | -0.0001 (0.0001) | -0.0000 (0.0000) | -0.0000 (0.0000) | +0.0000 (0.0000) | -0.0000 (0.0000) | +0.0000 (0.0001) |
+| electricity | 4 less 1 | -0.0000 (0.0000) | -0.0000 (0.0000) | -0.0002 (0.0002) | +0.0330 (0.0331) | -0.0107 (0.0212) | +0.0000 (0.0000) | +0.0006 (0.0005) | +0.0060 (0.0035) | -0.0071 (0.0087) |
+| electricity | 16 less 1 | -0.0000 (0.0000) | -0.0000 (0.0000) | -0.0002 (0.0002) | +0.0339 (0.0342) | +0.0038 (0.0357) | +0.0000 (0.0000) | +0.0021 (0.0020) | +0.0060 (0.0035) | -0.0069 (0.0091) |
+| electricity | 16 less 4 | -0.0000 (0.0000) | -0.0000 (0.0000) | -0.0000 (0.0000) | +0.0009 (0.0038) | +0.0145 (0.0267) | +0.0000 (0.0000) | +0.0015 (0.0015) | +0.0000 (0.0000) | +0.0002 (0.0009) |
+
+### More steps: agreement of the starts (W2: four, W2j: two)
+
+| data | limit | arm | other starts at the best | fits whose equally good starts differ in a shape by over 0.1 |
+| --- | --- | --- | --- | --- |
+| hourly | 1 | W2 | 0.062 | 0.125 |
+| hourly | 1 | W2j | 0.170 | 0.165 |
+| hourly | 4 | W2 | 0.061 | 0.125 |
+| hourly | 4 | W2j | 0.193 | 0.193 |
+| hourly | 16 | W2 | 0.061 | 0.125 |
+| hourly | 16 | W2j | 0.199 | 0.193 |
+| daily | 1 | W2 | 0.403 | 0.036 |
+| daily | 1 | W2j | 0.419 | 0.299 |
+| daily | 4 | W2 | 0.404 | 0.037 |
+| daily | 4 | W2j | 0.427 | 0.300 |
+| daily | 16 | W2 | 0.404 | 0.037 |
+| daily | 16 | W2j | 0.427 | 0.300 |
+| electricity | 1 | W2 | 0.050 | 0.091 |
+| electricity | 1 | W2j | 0.099 | 0.091 |
+| electricity | 4 | W2 | 0.047 | 0.083 |
+| electricity | 4 | W2j | 0.099 | 0.074 |
+| electricity | 16 | W2 | 0.047 | 0.083 |
+| electricity | 16 | W2j | 0.132 | 0.099 |
+
+### More steps: CPU seconds of a fit, all its stages, with up to 12 fits at a time: median, mean
+
+| data | limit | W2 | W2 k=1 j | W2j | grow0 | auto | grow0j | autoj | A |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| hourly | 1 | 44.75, 50.88 | 41.66, 46.96 | 64.70, 69.72 | 50.71, 56.65 | 98.89, 126.40 | 57.80, 63.11 | 116.03, 144.80 | 35.39, 41.04 |
+| hourly | 4 | 45.87, 51.34 | 45.37, 51.34 | 68.57, 79.18 | 51.90, 56.76 | 99.49, 133.90 | 58.38, 64.03 | 121.82, 156.16 | 35.78, 41.43 |
+| hourly | 16 | 44.88, 51.74 | 45.08, 56.88 | 68.38, 82.62 | 52.21, 57.19 | 99.49, 133.23 | 58.84, 64.76 | 121.82, 155.73 | 34.99, 41.83 |
+| daily | 1 | 0.32, 0.34 | 0.30, 0.32 | 0.43, 0.46 | 0.36, 0.38 | 0.76, 0.81 | 0.41, 0.43 | 0.91, 0.95 | 0.26, 0.28 |
+| daily | 4 | 0.33, 0.37 | 0.30, 0.35 | 0.45, 0.51 | 0.37, 0.40 | 0.77, 0.92 | 0.41, 0.46 | 0.94, 1.14 | 0.26, 0.30 |
+| daily | 16 | 0.33, 0.39 | 0.30, 0.38 | 0.45, 0.55 | 0.37, 0.43 | 0.77, 1.02 | 0.41, 0.48 | 0.94, 1.30 | 0.26, 0.33 |
+| electricity | 1 | 18.10, 18.93 | 17.71, 18.27 | 32.65, 33.15 | 20.79, 22.16 | 59.24, 74.58 | 26.31, 28.98 | 72.63, 88.46 | 11.41, 12.19 |
+| electricity | 4 | 17.57, 19.20 | 25.42, 26.36 | 53.90, 57.62 | 20.28, 22.26 | 59.24, 79.86 | 28.97, 32.08 | 86.34, 102.57 | 10.72, 12.33 |
+| electricity | 16 | 17.81, 19.77 | 25.42, 30.22 | 69.91, 84.31 | 20.35, 22.86 | 59.24, 82.26 | 28.97, 32.90 | 87.19, 107.08 | 10.83, 12.94 |
+
+### More steps: differences by group at limit 16
+
+| data | group | limit | auto less grow0 | autoj less grow0j | W2 less W2 k=1 | W2j less W2 k=1 j | auto less Fa | autoj less Fa | grow0 less Fa | grow0j less Fa |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| hourly | all but node | 16 | -0.0051 (0.0040) | -0.0048 (0.0049) | -0.0022 (0.0019) | -0.0049 (0.0072) | -0.0169 (0.0065) | -0.0125 (0.0063) | -0.0119 (0.0065) | -0.0077 (0.0076) |
+| hourly | amp | 16 | +0.0040 (0.0074) | +0.0047 (0.0162) | -0.0003 (0.0020) | -0.0380 (0.0227) | -0.0401 (0.0247) | -0.0257 (0.0226) | -0.0441 (0.0250) | -0.0303 (0.0289) |
+| hourly | day-week | 16 | -0.0050 (0.0037) | -0.0028 (0.0050) | -0.0193 (0.0101) | +0.0344 (0.0244) | -0.0457 (0.0169) | -0.0435 (0.0171) | -0.0407 (0.0165) | -0.0407 (0.0156) |
+| hourly | day-year | 16 | -0.0350 (0.0210) | -0.0292 (0.0161) | -0.0006 (0.0027) | +0.0033 (0.0173) | -0.0394 (0.0159) | -0.0200 (0.0152) | -0.0044 (0.0177) | +0.0092 (0.0243) |
+| hourly | drift | 16 | -0.0227 (0.0158) | -0.0671 (0.0422) | +0.0103 (0.0097) | -0.0534 (0.0474) | +0.0469 (0.0217) | -0.0052 (0.0306) | +0.0696 (0.0284) | +0.0619 (0.0309) |
+| hourly | mult | 16 | +0.0030 (0.0025) | +0.0007 (0.0053) | +0.0024 (0.0025) | +0.0047 (0.0039) | -0.0011 (0.0100) | -0.0008 (0.0097) | -0.0040 (0.0077) | -0.0015 (0.0047) |
+| hourly | node | 16 | -0.0085 (0.0107) | -0.0460 (0.0282) | -0.0025 (0.0040) | -0.0332 (0.0120) | -0.0646 (0.0183) | -0.0923 (0.0245) | -0.0561 (0.0124) | -0.0464 (0.0175) |
+| hourly | none | 16 | -0.0053 (0.0033) | +0.0031 (0.0045) | -0.0035 (0.0033) | +0.0067 (0.0045) | +0.0068 (0.0075) | +0.0080 (0.0082) | +0.0120 (0.0086) | +0.0048 (0.0063) |
+| hourly | shape | 16 | -0.0037 (0.0022) | +0.0027 (0.0068) | +0.0000 (0.0016) | -0.0282 (0.0161) | -0.0122 (0.0105) | -0.0001 (0.0119) | -0.0086 (0.0098) | -0.0028 (0.0144) |
+| hourly | warp | 16 | +0.0171 (0.0087) | +0.0115 (0.0111) | +0.0047 (0.0021) | +0.0043 (0.0067) | +0.0197 (0.0143) | +0.0156 (0.0115) | +0.0026 (0.0091) | +0.0041 (0.0032) |
+| hourly | week-year | 16 | +0.0102 (0.0060) | +0.0116 (0.0093) | +0.0016 (0.0013) | +0.0102 (0.0077) | +0.0061 (0.0141) | +0.0045 (0.0168) | -0.0041 (0.0131) | -0.0071 (0.0157) |
+| daily | all but node | 16 | +0.0001 (0.0002) | -0.0001 (0.0004) | +0.0001 (0.0001) | -0.0006 (0.0005) | -0.0418 (0.0016) | -0.0433 (0.0017) | -0.0420 (0.0016) | -0.0432 (0.0017) |
+| daily | amp | 16 | +0.0011 (0.0003) | +0.0012 (0.0006) | +0.0000 (0.0001) | -0.0032 (0.0015) | -0.0432 (0.0033) | -0.0476 (0.0034) | -0.0444 (0.0032) | -0.0488 (0.0034) |
+| daily | drift | 16 | +0.0001 (0.0003) | -0.0029 (0.0018) | +0.0003 (0.0002) | +0.0005 (0.0010) | -0.0313 (0.0043) | -0.0300 (0.0045) | -0.0314 (0.0043) | -0.0270 (0.0046) |
+| daily | mult | 16 | +0.0003 (0.0005) | -0.0003 (0.0010) | +0.0003 (0.0003) | +0.0008 (0.0009) | -0.0406 (0.0040) | -0.0390 (0.0039) | -0.0409 (0.0041) | -0.0387 (0.0039) |
+| daily | node | 16 | -0.0062 (0.0011) | -0.0140 (0.0022) | -0.0027 (0.0006) | -0.0160 (0.0028) | -0.0512 (0.0036) | -0.0629 (0.0042) | -0.0450 (0.0034) | -0.0489 (0.0034) |
+| daily | none | 16 | +0.0002 (0.0004) | -0.0005 (0.0010) | -0.0002 (0.0003) | +0.0012 (0.0012) | -0.0381 (0.0057) | -0.0379 (0.0056) | -0.0382 (0.0057) | -0.0374 (0.0057) |
+| daily | shape | 16 | -0.0013 (0.0005) | -0.0015 (0.0009) | -0.0001 (0.0002) | -0.0013 (0.0011) | -0.0504 (0.0037) | -0.0522 (0.0038) | -0.0491 (0.0036) | -0.0506 (0.0037) |
+| daily | warp | 16 | +0.0009 (0.0004) | +0.0009 (0.0013) | +0.0001 (0.0004) | +0.0009 (0.0014) | -0.0328 (0.0061) | -0.0322 (0.0061) | -0.0337 (0.0060) | -0.0332 (0.0060) |
+| daily | week-year | 16 | +0.0002 (0.0005) | +0.0007 (0.0010) | +0.0002 (0.0001) | +0.0010 (0.0012) | -0.0401 (0.0035) | -0.0415 (0.0038) | -0.0402 (0.0035) | -0.0422 (0.0037) |
+| electricity | GEF14 | 16 | -0.0065 (0.0449) | +0.0035 (0.0764) | +0.0142 (0.0283) | -0.0602 (0.1196) | +0.1690 (0.1140) | +0.1520 (0.1145) | +0.1755 (0.1212) | +0.1485 (0.1028) |
+| electricity | New England | 16 | -0.0212 (0.0167) | -0.0260 (0.0286) | +0.0073 (0.0077) | -0.0232 (0.0399) | +0.0911 (0.0746) | +0.1123 (0.0977) | +0.1123 (0.0738) | +0.1382 (0.0825) |

@@ -1,3 +1,10 @@
+twist v0.37.11 (Release date: unreleased)
+=======
+
+Changes:
+* New study only; the package is unchanged. The second layer of warps for `TwistTS` is run again with 4 and 16 times the default limits on training steps, for every arm alike and the default fit included (section "More training steps" of `claimset-code/twist-interactions/results/second_warp_layer.md`; option `--limits` of `simulate_layers.py` and `electricity_layers.py`). The supervisor asked for it in the words "More training steps", because up to half of the hourly fits that train both layers had stopped at 50 steps. This is a declared departure from the rule of the repository against changing step counts; defaults, learning rates and tolerances are unchanged, and the results at the default limits stay in the record.
+* More steps do not change the conclusions. At 16 times the steps at most 1% of the simulated fits stop at the limit in any stage; on electricity 7% for the two-node model with both layers trained and at most 2% elsewhere. The growth rule with second-layer warps less the same rule without them is -0.0055 (standard error 0.0037) in mean RMSSE hourly (176 series), -0.0011 (0.0003) daily (1,024 series) and -0.020 (0.017) on the exploration data of electricity, where all blocks of cross terms remain better (1.538 against 1.636, difference 0.098 (0.065)). The second layer is still not recommended.
+
 twist v0.37.10 (Release date: unreleased)
 =======
 
