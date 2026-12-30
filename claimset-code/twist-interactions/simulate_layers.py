@@ -1,0 +1,282 @@
+# Copyright 2026 OpenForecast Ltd
+# SPDX-License-Identifier: Apache-2.0
+# Licensed under the Apache License, Version 2.0; see the LICENSE file.
+"""Simulation: does a second layer of warps forecast better than cross terms? Arms (see second_layer.py):
+
+  A         defaults of TwistTS                     AY       A and two harmonics of the year
+  Fa        A and all products of the clocks        FaY      Fa and the harmonics of the year
+  W2        AY and two nodes per pair of cycles (sum, difference), a shape per node; layer 1 held
+  W2 k=1    the same nodes, not warped: the lowest cross terms and their harmonics
+  W2j       W2, then all shapes and shifts of both layers trained together
+  W2s, W2sj as W2 and W2j, with a shape and a location per node
+  auto      W2 and nodes added by the growth rule; autos: the same for W2s; "k=1": their nodes, not warped
+  K         AY with season-dependent shapes of the short clocks, trained with their shifts
+  C         package fit with a yearly clock, its harmonics and forced cross terms (the first cells of --with-c)
+All arms: shapes, terms and alpha from the training sample; at every test origin the weights and the level are solved
+again on a window of the same length.
+
+Usage: python simulate_layers.py --reps-hourly R --reps-daily R --workers W [--seed S] [--pilot N] [--with-c N]
+Writes layers.jsonl (one line per series) to $CLAIMSET_RUN_DIR (or ./output) and a summary to $CLAIMSET_RESULTS.
+"""
+import argparse
+import itertools
+import json
+import multiprocessing
+import os
+import time
+from math import gcd
+from pathlib import Path
+
+import simulate as old                      # first: it pins the numerical libraries to one thread
+import numpy as np
+import second_layer as sl
+from dgp import ORIGINS, SETUP, STEP, TRAPS, simulate
+
+ROOT = Path(__file__).resolve().parents[2]
+SIZES, PHIS, NOISES = (0.015, 0.06, 0.2), (0.0, 0.9), (0.02, 0.2)
+KINDS = {"hourly": ("day-year", "day-week", "week-year", "node", "shape", "amp"), "daily": ("week-year", "node", "shape", "amp")}
+PAIRS = {"hourly": ((0, 2, 4), (0, 1, 4), (1, 2, 3)), "daily": ((0, 1, 3),)}         # clocks, harmonics of a node
+STARTS = 3                                  # random starts of the second layer, next to all shapes 1
+
+
+def cells(freq):
+    what = [(k, s) for k in KINDS[freq] for s in SIZES] + [("none", 0.0)] + [(k, 0.0) for k in TRAPS]
+    return [(k, s, p, v) for k, s in what for p in PHIS for v in NOISES]
+
+
+def node(freq, a, b, na, nb, H):
+    """Harmonics of a node up to H, below half the samples per cycle of the first clock."""
+    limit = SETUP[freq]["lags"][a]
+    return (a, b, na, nb, max(m for m in range(1, H + 1) if 2 * m * na < limit))
+
+
+def candidates(freq):
+    def of(nodes):
+        out = []
+        for a, b, H in PAIRS[freq]:
+            top = max(x[2] for x in nodes if x[:2] == (a, b)) + 2
+            out += [node(freq, a, b, na, nb, H) for na in range(1, top + 1) for nb in (1, -1, 2, -2)
+                    if gcd(na, nb) == 1 and 2 * na < SETUP[freq]["lags"][a]]
+        return out
+    return of
+
+
+def names(kind, idx, two=True):
+    return [(kind, i, j) for i in idx for j in ((0, 1) if two else (0,))]
+
+
+def fa_rows(x, freq):
+    """The blocks of arm Fa: products of sines and centred cosines."""
+    z, orders, out = x.clocks(x.start), old.ORDERS[freq], []
+    D = []
+    for c, h in enumerate(orders):
+        P = [sl.powers(z[c], m) for m in h]
+        D.append(np.array([p.imag for p in P] + [p.real - np.tanh(x.start.s[c] / 2) ** m for p, m in zip(P, h)]))
+    four = [(len(orders[i]), len(orders[j])) for i, j in old.BLOCKS[freq].values()]
+    for i, j in old.BLOCKS[freq].values():
+        out.append((D[i][:, None, :] * D[j][None, :, :]).reshape(-1, D[0].shape[1]))
+    return np.vstack(out), four
+
+
+def agreement(runs, plain):
+    """Of the random starts: share that reaches the best objective (within 1% of the gain over shapes 1), and
+    the largest difference of a shape number among those."""
+    best = min(r["f"] for r in runs)
+    gain = max(plain - best, 1e-12)
+    S = [r["th"].S for r in runs if r["f"] - best <= 0.01 * gain]
+    far = max(np.abs(a - b).max() for a in S for b in S)
+    return {"same": (len(S) - 1) / max(len(runs) - 1, 1), "far": float(far), "gain": float(gain / plain)}
+
+
+def fit_arms(x, freq, cv_windows, H, seed, only=None):
+    """{arm: (layers, terms)} with records. only: names of arms (default all)."""
+    want = lambda *a: only is None or any(v in only for v in a)
+    rng, base, n = np.random.default_rng(seed), x.terms + x.year, x.n
+    nodes = [node(freq, a, b, 1, sign, h) for a, b, h in PAIRS[freq] for sign in (1, -1)]
+    first = sl.Layers(x.start.phi, x.start.s, nodes)
+    arms, rec, cpu, J = {"W2 k=1": first}, {"f": {}, "agree": {}, "cv": {}}, {}, len(nodes)
+    rec["f"]["AY"] = x.objective(x.start, base)
+    plain = rec["f"]["W2 k=1"] = x.objective(first, base)
+
+    def cv(th):
+        W = x.columns(th, base)
+        fc = sl.Windows(x.alpha, x.y, W, cv_windows, H).forecast(np.arange(len(W)))
+        return float(np.mean([(x.y[o:o + H] - f) ** 2 for (_, o), f in zip(cv_windows, fc)]))
+    for arm, two in (("W2", False), ("W2s", True)):
+        S = (names("S", range(J), two))
+        starts = [first]
+        for _ in range(STARTS):
+            q, a = rng.uniform(0.3, 1.5, J), rng.uniform(0, 2 * np.pi, J)
+            starts.append(sl.Layers(first.phi, first.s, nodes, np.stack([q * np.cos(a), q * np.sin(a)]).T if two
+                                    else np.stack([q * np.sign(np.cos(a)), 0 * q]).T))
+        tic = time.process_time()
+        best, runs = x.train(starts, base, S)
+        cpu[arm] = time.process_time() - tic
+        arms[arm], rec["f"][arm], rec["agree"][arm] = best["th"], best["f"], agreement(runs, plain)
+        rec.setdefault("steps", {})[arm] = [r["steps"] for r in runs]
+        if want(arm + "j"):
+            tic, joint = time.process_time(), S + names("phi", range(x.C), False) + names("s", range(x.C), False)
+            starts = [best["th"]]
+            if not two:                     # the location of a node follows from the shifts: another yearly shift
+                moved = first.copy()
+                moved.phi[-1] += 0.25
+                starts.append(moved)
+            both, runs = x.train(starts, base, joint)
+            cpu[arm + "j"] = time.process_time() - tic
+            arms[arm + "j"], rec["f"][arm + "j"] = both["th"], both["f"]
+            rec["steps"][arm + "j"] = [r["steps"] for r in runs]
+        auto = "auto" + ("s" if two else "")
+        if want(auto):
+            tic = time.process_time()
+            path, errors = x.grow(best["th"], base, lambda j: names("S", [j], two), candidates(freq), cv)
+            cpu[auto] = time.process_time() - tic
+            th = path[int(np.argmin(errors))]
+            arms[auto], arms[auto + " k=1"], rec["cv"][auto] = th, sl.Layers(th.phi, th.s, th.nodes), errors
+            rec["f"][auto] = x.objective(th, base)
+            rec.setdefault("nodes", {})[auto] = [list(map(int, v[:4])) for v in th.nodes[J:]]
+    if want("K"):
+        tic, short = time.process_time(), range(x.C - 1)
+        mod = {(i, b): np.zeros(2) for i in short for b in range(i + 1, x.C)}
+        free = names("phi", short, False) + names("s", short, False) + [("mod", i, (b, j)) for i, b in mod for j in (0, 1)]
+        starts = [sl.Layers(x.start.phi, x.start.s, mod=mod)]
+        for q in range(4):                  # half a cycle: the other half is the same function with 1 / k
+            starts.append(sl.Layers(np.r_[np.full(x.C - 1, q / 8), 0.0], np.zeros(x.C), mod=mod))
+        best, runs = x.train(starts, base, free)
+        cpu["K"] = time.process_time() - tic
+        arms["K"], rec["f"]["K"] = best["th"], best["f"]
+        rec["K"] = {"mod": {f"{i}{b}": v.tolist() for (i, b), v in best["th"].mod.items()}, "k": np.exp(best["th"].s[:-1]).tolist(),
+                    "starts at the best": float(np.mean([r["f"] - best["f"] <= 0.01 * max(rec["f"]["AY"] - best["f"], 1e-12) for r in runs]))}
+    rec["S"] = {a: np.round(arms[a].S, 4).tolist() for a in ("W2", "W2s")}
+    return arms, rec, cpu
+
+
+def forecasts(x, freq, arms, windows, H):
+    """{arm: forecasts (windows x H)}, {arm: (head columns, trained shapes and shifts beyond A)}."""
+    base, own = x.columns(x.start, x.terms + x.year), 2 * len(x.terms)
+    F, four = fa_rows(x, freq)
+    W, use, top = [base, F], {}, len(base) + len(F)
+    plain = np.arange(len(base))
+    use["A"], use["AY"] = plain[:own], plain
+    fa = np.arange(len(base), top)
+    for a, th in arms.items():
+        moves = a.endswith("j") or a == "K"
+        cols = x.columns(th, x.terms + x.year) if moves else sl.Series.rows(x.waves(th, []))
+        W.append(cols)
+        use[a] = np.r_[plain if not moves else np.zeros(0, int), np.arange(top, top + len(cols))].astype(int)
+        top += len(cols)
+    solver = sl.Windows(x.alpha, x.y, np.vstack(W), windows, H)
+    out = {a: solver.forecast(u) for a, u in use.items()}
+    out["Fa"], out["FaY"] = (solver.forecast(np.r_[u, fa], four) for u in (plain[:own], plain))
+    size, C = {a: [len(u), 0] for a, u in use.items()}, x.C
+    size["Fa"], size["FaY"] = [own + len(fa), 0], [len(base) + len(fa), 0]
+    for a, th in arms.items():
+        if not a.endswith("k=1"):
+            size[a][1] = (2 * len(short_mod(th)) if a == "K" else len(th.nodes) * (2 if "s" in a else 1) + (2 if a.endswith("j") else 0))
+    return out, size
+
+
+def short_mod(th):
+    return th.mod
+
+
+def package_c(y, t, n, freq):
+    """Arm C: the package trains all clocks with the forced cross terms of every pair."""
+    from twist import TwistTS
+    lags, orders, C = SETUP[freq]["lags"], old.ORDERS[freq], len(SETUP[freq]["lags"])
+    cross = [{i: a, j: s * b} for i, j in old.BLOCKS[freq].values() for a in orders[i] for b in orders[j] for s in (1, -1)]
+    return TwistTS(periods=lags, harmonics=["auto"] * (C - 1) + [2], cross_terms=cross, seed=1).fit(t[:n], y[:n])
+
+
+def one(job, with_c=False):
+    freq, (kind, size, phi, noise), rep, seed = job
+    import torch
+    from twist import TwistTS
+    torch.set_num_threads(1)
+    s = SETUP[freq]
+    key = [seed, list(SETUP).index(freq), cells(freq).index((kind, size, phi, noise)), rep]
+    y, target, n = simulate(freq, kind, size, phi, noise, key)
+    H, d, t = s["H"], s["per_day"], np.arange(len(y), dtype=float)
+    scale = np.sqrt(np.mean(np.diff(y[:n]) ** 2))
+    rec = {"freq": freq, "kind": kind, "size": size, "phi": phi, "noise": noise, "rep": rep, "truth": target.truth}
+    tic = time.process_time()
+    m = TwistTS(periods=s["lags"][:-1], seed=1).fit(t[:n], y[:n])
+    cpu = {"A": time.process_time() - tic}
+    x = sl.Series(y, t, n, s["lags"], m.get_params())
+    count, gap = old.CV[freq]
+    cv = [(0, n - H - j * gap * d) for j in range(count)]
+    arms, more, extra = fit_arms(x, freq, cv, H, key)
+    rec.update(more, alpha=x.alpha)
+    cpu.update(extra)
+    test = [(j * STEP * d, n + j * STEP * d) for j in range(ORIGINS)]
+    tic = time.process_time()
+    fc, rec["columns"] = forecasts(x, freq, arms, test, H)
+    cpu["all test solves"] = time.process_time() - tic
+    if with_c:
+        tic = time.process_time()
+        c = package_c(y, t, n, freq)
+        cpu["C"] = time.process_time() - tic
+        xc = sl.Series(y, t, n, s["lags"], c.get_params(), year=0)
+        W = xc.columns(xc.start, xc.terms)
+        fc["C"], rec["columns"]["C"] = sl.Windows(xc.alpha, y, W, test, H).forecast(np.arange(len(W))), [len(W), 2]
+    rec["test"] = {a: [round(float(np.sqrt(np.mean((y[o:o + H] - f) ** 2)) / scale), 5) for (_, o), f in zip(test, v)] for a, v in fc.items()}
+    rec["signal"] = {a: float(np.mean([np.mean((target(o) - f) ** 2) for (_, o), f in zip(test, v)]) / scale ** 2) for a, v in fc.items()}
+    rec["cpu"] = {k: round(v, 3) for k, v in cpu.items()}
+    return rec
+
+
+def safe(job):
+    *job, with_c = job
+    while old.others_busy() > old.OTHERS:
+        time.sleep(15)
+    try:
+        return one(job, with_c)
+    except Exception as error:              # a failure is a result: recorded and reported
+        return {"freq": job[0], "kind": job[1][0], "size": job[1][1], "phi": job[1][2], "noise": job[1][3], "rep": job[2], "failed": repr(error)}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--reps-hourly", type=int, default=1)
+    ap.add_argument("--reps-daily", type=int, default=1)
+    ap.add_argument("--seed", type=int, default=20261231)
+    ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--pilot", type=int, default=0, help="only this many random series per frequency")
+    ap.add_argument("--with-c", type=int, default=0, help="arm C on this many random series per frequency")
+    args = ap.parse_args()
+    rng, jobs = np.random.default_rng(1), []
+    for f, reps in (("hourly", args.reps_hourly), ("daily", args.reps_daily)):
+        mine = [(f, c, r, args.seed) for c in cells(f) for r in range(reps)]
+        mine = [mine[i] for i in rng.permutation(len(mine))][:args.pilot or None]
+        jobs += [(*j, i < args.with_c) for i, j in enumerate(mine)]
+    jobs = sorted(jobs, key=lambda j: not j[-1])        # the long ones first
+    folder = Path(os.environ.get("CLAIMSET_RUN_DIR", ROOT / "claimset-code" / "twist-interactions" / "output"))
+    folder.mkdir(parents=True, exist_ok=True)
+    tic, recs = time.time(), []
+    with multiprocessing.get_context("fork").Pool(args.workers) as pool, open(folder / "layers.jsonl", "w") as out:
+        for i, rec in enumerate(pool.imap_unordered(safe, jobs), 1):
+            recs.append(rec)
+            out.write(json.dumps(rec) + "\n")
+            out.flush()
+            if i % 50 == 0:
+                print(i, "of", len(jobs), round(time.time() - tic), "s", flush=True)
+    good = [r for r in recs if "failed" not in r]
+    results = [{"variable": v, "value": k, "conditions": {"data": "all"}} for v, k in
+               (("series fitted", len(good)), ("series failed", len(recs) - len(good)), ("wall-clock seconds", round(time.time() - tic)))]
+    for f in SETUP:
+        mine = [r for r in good if r["freq"] == f]
+        for a in sorted({a for r in mine for a in r["cpu"]}):
+            results.append({"variable": "median CPU seconds", "value": float(np.median([r["cpu"][a] for r in mine if a in r["cpu"]])),
+                            "conditions": {"data": f, "arm": a}})
+        for a in sorted({a for r in mine for a in r["test"]}):
+            both = [r for r in mine if a in r["test"]]
+            results.append({"variable": "mean RMSSE", "value": float(np.mean([r["test"][a] for r in both])),
+                            "conditions": {"data": f, "arm": a, "series": len(both)}})
+    for r in results:
+        print(r["variable"], r["conditions"], round(r["value"], 4))
+    print({r["failed"] for r in recs if "failed" in r})
+    if os.environ.get("CLAIMSET_RESULTS"):
+        Path(os.environ["CLAIMSET_RESULTS"]).write_text(json.dumps(results))
+
+
+if __name__ == "__main__":
+    main()

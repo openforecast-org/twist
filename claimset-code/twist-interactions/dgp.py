@@ -12,6 +12,12 @@ the main effects and the level by MAIN. All curves have random harmonics and pha
   week-year  a(year) x a week curve
 Day curves have harmonics 1 to 6 and the blocks fitted later only 1 to 4, so the block is not the true model.
 
+Added for the second warp layer (simulate_layers.py), short: day or, in daily data, week:
+  node    two harmonics of a warped combined angle, W(short + sign year + location; k), k = 1/3 or 3
+  shape   the shortest cycle is a curve of a clock whose log k swings over the year as a + s cos; size is the share
+          of what differs from its average profile, s is found from it
+  amp     every harmonic of the shortest cycle (hourly 1 to 4, daily 1 to 3) has a yearly wave of its own as amplitude
+
 Traps, no interaction of two cycles:
   mult    the short cycles (day and week) are multiplied by a trend, 0.7 to 1.3 over the training sample and
           rising on, which is also in the level
@@ -33,6 +39,29 @@ def curve(rng, u, orders, decay=1.0):
     return sum(rng.uniform(0.5, 1.5) * h ** -decay * np.cos(2 * np.pi * h * u + rng.uniform(0, 2 * np.pi)) for h in orders)
 
 
+def warp(r, k):
+    """The tan warp of positions r in [0, 1)."""
+    return 0.5 + np.arctan2(-k * np.cos(np.pi * r), np.sin(np.pi * r)) / np.pi
+
+
+def swinging(rng, u, year, period, orders, wanted, n):
+    """(curve of a clock whose log shape is a + s cos of the year, unit variance; share of the variance that differs
+    from the mean profile; s): s so that the share is `wanted`, at most 3."""
+    shift, a, phase, seed = rng.uniform(), rng.uniform(-0.5, 0.5), rng.uniform(), rng.integers(2 ** 31)
+    place = (np.arange(len(u)) % period).astype(int)[:n]
+
+    def at(s):
+        w = warp((u + shift) % 1, np.exp(a + s * np.cos(2 * np.pi * (year + phase))))
+        x = curve(np.random.default_rng(seed), w, orders)
+        x = (x - x[:n].mean()) / x[:n].std()
+        return x, 1 - np.var((np.bincount(place, x[:n]) / np.bincount(place))[place])
+    lo, hi = 0.0, 3.0
+    for _ in range(30):
+        s = (lo + hi) / 2
+        lo, hi = (s, hi) if at(s)[1] < wanted else (lo, s)
+    return *at(s), s
+
+
 def simulate(freq, kind, size, phi, noise, seed):
     """(y, target, n): the series with its future, n the training length; target(o) the conditional mean of
     the H values from index o given everything before o and the true process."""
@@ -48,8 +77,12 @@ def simulate(freq, kind, size, phi, noise, seed):
         k, r = 3.0 ** rng.choice([-1, 1]), (u[0] + rng.uniform()) % 1
         w = 0.5 + np.arctan2(-k * np.cos(np.pi * r), np.sin(np.pi * r)) / np.pi
         main[0] = unit(curve(rng, w, (1, 2)))
-    share = 0.05 if kind == "drift" else size
+    share, truth = 0.05 if kind == "drift" else size, {}
     parts = np.sqrt(np.array(MAIN[freq]) * (1 - share - noise))
+    if kind == "shape":                                 # the interaction is a part of the short cycle
+        parts[0] = np.sqrt(parts[0] ** 2 + size)
+        main[0], got, s_year = swinging(rng, u[0], u[-1], s["lags"][0], (1, 2, 3), size / parts[0] ** 2, n)
+        truth = {"share": float(got * parts[0] ** 2), "swing": float(s_year)}
     grow = 0.7 + 0.6 * t / n if kind == "mult" else np.ones(N)
     fixed = sum(a * m * (grow if i < len(main) - 1 else 1) for i, (a, m) in enumerate(zip(parts, main)))
     walk = np.cumsum(rng.standard_normal(N))
@@ -64,6 +97,13 @@ def simulate(freq, kind, size, phi, noise, seed):
         X = (weekend - 2 / 7) * curve(rng, u[0], shapes[0])
     elif kind == "week-year":
         X = unit(curve(rng, u[-1], (1, 2), 1.5)) * curve(rng, u[-2], (1, 2, 3))
+    elif kind == "node":
+        k, sign = 3.0 ** rng.choice([-1, 1]), rng.choice([-1, 1])
+        X = curve(rng, warp((u[0] + sign * u[-1] + rng.uniform()) % 1, k), (1, 2))
+        truth = {"k": float(k), "sign": int(sign)}
+    elif kind == "amp":
+        X = sum(rng.uniform(0.5, 1.5) / h * np.cos(2 * np.pi * (h * u[0] + rng.uniform())) * np.cos(2 * np.pi * (u[-1] + rng.uniform()))
+                for h in ((1, 2, 3, 4) if freq == "hourly" else (1, 2, 3)))
     else:
         X = None
     if X is not None:
@@ -80,4 +120,5 @@ def simulate(freq, kind, size, phi, noise, seed):
     def target(o):
         h = np.arange(o, o + s["H"])
         return fixed[h] + level[o - 1] + drift[o - 1] * Q[h] + phi ** (h - o + 1) * e[o - 1]
+    target.truth = truth
     return y, target, n
