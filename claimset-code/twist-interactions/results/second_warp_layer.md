@@ -696,7 +696,7 @@ K less FaY: +0.0113 (0.0031)
 
 The supervisor asked for this run in the words "More training steps", because many joint fits above stopped at the limit of 50 steps. **It departs, on that request, from the rule of the repository against changing step counts.** The results above, at the default limits, stay as they are. Learning rates, tolerances, ridge, bounds, starts, the patience and the largest number of nodes of the growth rule are unchanged.
 
-**Which limit stopped the fits** (RN10 and RN12; share of training runs that took all 50 steps of the Levenberg-Marquardt training of `second_layer.py`, `MOST_STEPS`):
+**Which limit stopped the fits** (RN14, from the outputs of RN10 and RN12; share of training runs that took all 50 steps of the Levenberg-Marquardt training of `second_layer.py`, `MOST_STEPS`):
 
 | stage | trained | hourly | daily | electricity |
 | --- | --- | --- | --- | --- |
@@ -718,4 +718,4 @@ In 45% (hourly), 23% (daily) and 98% (electricity) of the W2j fits at least one 
 
 **Series.** Those of the main run (seed 20261231), all processes, sizes and noises in equal numbers; the number of replications is set from the CPU time of a pilot with the pilot seed. Electricity: the same 121 fits of `explore_hourly.csv`.
 
-**Reuse.** The training is deterministic. A stage that did not meet a lower limit, and whose inputs did not change, gives the same result at a higher one and is taken over, with its CPU time. Checked on 13 series against a run at 16 alone: no difference. The code at limit 1 repeats the RMSSE of RN10 and RN13 to all digits stored.
+**Reuse.** The training is deterministic. A stage that did not meet a lower limit, and whose inputs did not change, gives the same result at a higher one and is taken over, with its CPU time. RN14 checks this on 23 series against a run at 16 alone: no difference. At limit 1 the code repeats the RMSSE of RN10 and RN13 within rounding (5e-6).
