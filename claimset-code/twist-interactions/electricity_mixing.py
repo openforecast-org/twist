@@ -5,7 +5,7 @@
 series and origins of electricity_layers.py. Reads data/explore_hourly.csv and explore_daily.csv (a check of
 read_data) only; no holdout file. TBATS is joined later, by evaluate_mixing.py, from results/rank_one_prototype.csv.
 
-Usage: python electricity_mixing.py --workers W [--limits 1,4] [--more]
+Usage: python electricity_mixing.py --workers W [--limits 1,4]
 Writes electricity.jsonl to $CLAIMSET_RUN_DIR (or ./output) and a summary to $CLAIMSET_RESULTS.
 """
 import argparse
@@ -25,7 +25,7 @@ from common import scale, time_index, window
 
 
 def fit(job):
-    s, label, H, times, y, future, limits, more = job
+    s, label, H, times, y, future, limits = job
     import torch
     torch.set_num_threads(1)
     while old.others_busy() > old.OTHERS:
@@ -35,7 +35,7 @@ def fit(job):
         t = np.r_[t, t[-1] + np.arange(1, H + 1)]
         count, gap = sm.CV["hourly"]
         cv = [(0, n - H - j * gap * 24) for j in range(count)]
-        recs = sm.study(np.r_[y, np.zeros(H)], t, n, "hourly", lambda: idg.model("hourly", "A"), cv, [(0, n)], H, [1, n], limits, more,
+        recs = sm.study(np.r_[y, np.zeros(H)], t, n, "hourly", lambda: idg.model("hourly", "A"), cv, [(0, n)], H, [1, n], limits, lambda times: (sm.MORE, sm.MOST),
                         scale(y), lambda i: future)             # the future is used for the errors only
         return [{"data": "electricity", "series": s, "origin": label, **r} for r in recs]
     except Exception as error:              # a failure is a result: recorded and reported
@@ -45,7 +45,6 @@ def fit(job):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, default=1)
-    ap.add_argument("--more", action="store_true")
     ap.add_argument("--limits", type=lambda v: tuple(map(int, v.split(","))), default=(1,))
     args = ap.parse_args()
     data, jobs = r1.ad.read_data(), []
@@ -53,7 +52,7 @@ def main():
         times, y = data["hourly"][s]
         for o in r1.used_origins(data, "hourly", s):
             i = o["origin"]
-            jobs.append((s, o["label"], o["H"], *window(times, y, "hourly", i), y[i:i + o["H"]], args.limits, args.more))
+            jobs.append((s, o["label"], o["H"], *window(times, y, "hourly", i), y[i:i + o["H"]], args.limits))
     folder = Path(os.environ.get("CLAIMSET_RUN_DIR", new.ROOT / "claimset-code" / "twist-interactions" / "output"))
     folder.mkdir(parents=True, exist_ok=True)
     recs, tic = [], time.time()

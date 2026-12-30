@@ -12,7 +12,7 @@
   Square k   Basic+ and k = 1, 2, 3 square nodes (each larger model grown from the best one before)
   Square-auto  the number of nodes, 0 to 3, by rolling origins inside the training sample
   Power k    Basic+ and k power nodes; "Power 1" is the arm Power
-  Square 4 to 8, Square-auto 8   a diagnostic (--more): how many squares would be needed
+  Square 4 to 8, Square-auto 8   a diagnostic: how many squares would be needed
   ... joint  then the shifts and shapes of layer 1 trained with the nodes: Basic+, Square-auto, Power 1
 
 Data: hourly and daily, the processes of dgp.py; "hourly short" and "daily short", the last 548 days of the same
@@ -20,8 +20,11 @@ training samples; "four": hourly with the cycles 24, 168, 730.5 and 8766 (dgp_fo
 All arms: warps, terms, alpha and nodes from the training sample; at every test origin the head and the level are
 solved again on a window of the same length.
 
-Usage: python simulate_mixing.py --reps DATA=R,... --workers W [--seed S] [--pilot N] [--limits 1,4] [--more N]
-  --pilot N  only N random series of every data set;  --more N  Square 4 to 8 on the first N replications
+Cut for time (extra() below): hourly without Square 4 to 8, and Power 2 and 3 only on the first replication; hourly and
+four without Power 2 and 3 at the higher limit.
+
+Usage: python simulate_mixing.py --reps DATA=R,... --workers W [--seed S] [--pilot N] [--limits 1,4]
+  --pilot N  only N random series of every data set
 Writes mixing.jsonl to $CLAIMSET_RUN_DIR (or ./output) and a summary to $CLAIMSET_RESULTS.
 """
 import argparse
@@ -48,6 +51,11 @@ CV = {"hourly": (12, 31), "daily": (26, 14), "four": (12, 31),
       "hourly short": (5, 31), "daily short": (12, 14)}   # origins, days between; the first with over a year before it
 DATA = tuple(CV)
 STEPS, MOST, MORE = sl.MOST_STEPS, 3, 8
+
+
+def extra(data, rep, times):
+    """(largest number of square nodes, of power nodes) fitted at the limit `times`."""
+    return MOST if data == "hourly" else MORE, 1 if data == "hourly" and rep or data in ("hourly", "four") and times > 1 else MOST
 
 
 def cells(data):
@@ -86,7 +94,7 @@ def dgp_four(kind, size, phi, noise, seed):
     return fixed + level + e, target, n
 
 
-def fit_arms(x, orders, cv, H, seed, limit, more, before):
+def fit_arms(x, orders, cv, H, seed, limit, most, before):
     """{arm: (layer, share of other starts, ...)}. before: the stages of the same fit of Basic at a lower limit; a stage
     is taken over if its inputs did not change and none of its descents met the limit."""
     model, stages, same = ml.Model(x, orders), {}, set()
@@ -109,8 +117,9 @@ def fit_arms(x, orders, cv, H, seed, limit, more, before):
         return run
     arms = {"Basic+": model.start()}
     runs, cpu, rec = {}, {}, {"cv": {}, "f": {"Basic+": zero}, "stops": {}, "steps": {}, "nodes": {}}
-    for kind, most in (("square", MORE if more else MOST), ("power", MOST)):
-        out, seconds = stage(kind, grown(kind, most))
+    for kind, count in zip(("square", "power"), most):
+        out, seconds = stage(kind, grown(kind, count))
+        out = out[:count]                                   # taken over from a lower limit: it can have more nodes
         for k, r in enumerate(out, 1):
             name = f"{kind.capitalize()} {k}"
             best = min(r, key=lambda v: v["f"])
@@ -122,7 +131,7 @@ def fit_arms(x, orders, cv, H, seed, limit, more, before):
         W = model.columns(th)
         fc = ml.Windows(x.alpha, x.y, W, cv, H).forecast(np.arange(len(W)), (), len(th.V))
         return float(np.mean([(x.y[o:o + H] - f) ** 2 for (_, o), f in zip(cv, fc)]))
-    for name, top in (("Square-auto", MOST), *((("Square-auto 8", MORE),) if more else ())):
+    for name, top in (("Square-auto", MOST), *((("Square-auto 8", MORE),) if most[0] == MORE else ())):
         tic = time.process_time()
         path = ["Basic+"] + [f"Square {k}" for k in range(1, top + 1)]
         rec["cv"][name] = [error(arms[a]) for a in path]
@@ -184,8 +193,8 @@ def agreement(runs, starts, zero, scale):
     return out
 
 
-def study(y, t, n, data, model_of, cv, windows, H, seed, limits, more, scale, truth):
-    """One record per limit. truth: function of (window number) -> the values forecast."""
+def study(y, t, n, data, model_of, cv, windows, H, seed, limits, most, scale, truth):
+    """One record per limit. most: limit -> numbers of nodes (extra). truth: window number -> the values forecast."""
     freq, m, stages, out = data.split()[0], None, None, []
     lags = SETUP[freq]["lags"]
     for times in limits:
@@ -194,7 +203,7 @@ def study(y, t, n, data, model_of, cv, windows, H, seed, limits, more, scale, tr
             stages = None
         x = sl.Series(y, t, n, lags, m.get_params())
         hits = ml.FLOOR_HITS[0]
-        model, arms, runs, rec, cpu, stages = fit_arms(x, old.ORDERS[freq], cv, H, seed, 50 * times, more, stages)
+        model, arms, runs, rec, cpu, stages = fit_arms(x, old.ORDERS[freq], cv, H, seed, STEPS * times, most(times), stages)
         tic = time.process_time()
         fc, columns, starts = forecasts(x, freq, model, arms, runs, windows, H)
         rec.update({"limit": times, "alpha": x.alpha, "columns": columns, "floor hits": ml.FLOOR_HITS[0] - hits,
@@ -208,7 +217,7 @@ def study(y, t, n, data, model_of, cv, windows, H, seed, limits, more, scale, tr
 
 
 def one(job):
-    data, (kind, size, phi, noise), rep, seed, limits, more = job
+    data, (kind, size, phi, noise), rep, seed, limits = job
     import torch
     from twist import TwistTS
     torch.set_num_threads(1)
@@ -223,7 +232,7 @@ def one(job):
     count, gap = CV[data]
     cv = [(0, n - H - j * gap * d) for j in range(count)]
     test = [(j * STEP * d, n + j * STEP * d) for j in range(ORIGINS)]
-    recs = study(y, np.arange(len(y), dtype=float), n, data, lambda: TwistTS(periods=s["lags"][:-1], seed=1), cv, test, H, key, limits, more,
+    recs = study(y, np.arange(len(y), dtype=float), n, data, lambda: TwistTS(periods=s["lags"][:-1], seed=1), cv, test, H, key, limits, lambda times: extra(data, rep, times),
                  np.sqrt(np.mean(np.diff(y[:n]) ** 2)), lambda i: y[test[i][1]:test[i][1] + H])
     return [{"data": data, "kind": kind, "size": size, "phi": phi, "noise": noise, "rep": rep, **r} for r in recs]
 
@@ -243,13 +252,12 @@ def main():
     ap.add_argument("--seed", type=int, default=20261231)
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--pilot", type=int, default=0)
-    ap.add_argument("--more", type=int, default=0)
     ap.add_argument("--limits", type=lambda v: tuple(map(int, v.split(","))), default=(1,))
     args = ap.parse_args()
     rng, jobs = np.random.default_rng(1), []
     for part in args.reps.split(","):
         data, reps = part.split("=")
-        mine = [(data, c, r, args.seed, args.limits, r < args.more) for c in cells(data) for r in range(int(reps))]
+        mine = [(data, c, r, args.seed, args.limits) for c in cells(data) for r in range(int(reps))]
         jobs += [mine[i] for i in rng.permutation(len(mine))][:args.pilot or None]
     jobs.sort(key=lambda j: DATA.index(j[0]) if j[0] != "four" else -1)       # the long ones first
     folder = Path(os.environ.get("CLAIMSET_RUN_DIR", new.ROOT / "claimset-code" / "twist-interactions" / "output"))
