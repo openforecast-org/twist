@@ -1,3 +1,13 @@
+twist v0.38.0 (Release date: unreleased)
+=======
+
+Changes:
+* The tan warp of `TwistTS` and `TwistGlobal` is written in a simpler form: `psi = pi (t + t0) / m`, `psi' = atan(k tan(psi))`, and harmonic n is `cos(2 n psi')`, `sin(2 n psi')`; cross terms use whole-number sums of `2 psi'`. The warp `w(u) = 1/2 + atan(k tan(pi (u - 1/2))) / pi` of the earlier versions is the same function with the zero of the clock half a period away, so fits, forecasts and k do not change beyond rounding. Where (k, t0) and (1/k, t0 + m/2) fit equally well, rounding can decide which of the two is reported, as before.
+* The reported shift `t0` moves by half a period, and now says where the warp acts: at `t = -t0`, and every m later, the warped angle moves k times as fast as the angle, half a period away 1/k times. With k < 1 the cycle is stretched most at `t = -t0`; with k > 1 it is squeezed most there and stretched most half a period away. The starting shifts move by the same half period, so every restart starts from the same function as before.
+* The head coefficients (`a`, `e`) of terms whose multipliers add up to an odd number change sign, and the means of the cosines are products of `rho^|n|` with `rho = (1 - k) / (1 + k)` (`(k - 1) / (k + 1)` before). `hidden_values()` returns the tan clocks as `psi' / pi`, from -1/2 to 1/2. Parameters saved by earlier versions with `warp="tan"` are not converted: subtract m/2 from `t0` and change those signs.
+* `warp="power"` is unchanged, bit for bit. The case with the tan warp in `tests/data/default_cases.npz` was regenerated (the signs above; its fitted values and forecasts differ by at most 4e-12).
+* `README.md`, `docs/details.md` and the figure of `TwistTS` give the new form and call the shift `tau_j` (`t0` in `get_params()`).
+
 twist v0.37.12 (Release date: unreleased)
 =======
 

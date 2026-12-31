@@ -27,26 +27,33 @@ def _warp(u, d):
                        torch.zeros_like(u))
 
 
-def _warp_tan(u, k):
-    """w(u) = 1/2 + atan(k tan(pi (u - 1/2))) / pi on [0, 1), continued as floor(u) + w(u mod 1).
+def _warp_tan(psi, k):
+    """psi' = atan(k tan(psi)), from -pi/2 to pi/2 over one cycle (psi from -pi/2 to pi/2), and
+    continued beyond it: psi + pi gives psi' + pi. The slope is k at psi = 0 and 1/k at +-pi/2.
 
-    Computed as 1/2 + atan2(-k cos(pi r), sin(pi r)) / pi with r = u mod 1, which is the same
-    function without evaluating tan at its pole: at r = 0 it is atan2(-k, 0) = -pi/2, so w = 0
-    exactly, and its derivatives there are finite (slope 1/k at both ends, k in the middle)."""
-    whole = torch.floor(u)
-    r = u - whole
-    return whole + 0.5 + torch.atan2(-k * torch.cos(math.pi * r), torch.sin(math.pi * r)) / math.pi
+    Computed as atan2(k sin(r), cos(r)) with r = psi less the nearest whole number of cycles
+    (each is pi), which is the same function without evaluating tan at its pole."""
+    whole = math.pi * torch.round(psi / math.pi)
+    r = psi - whole
+    return whole + torch.atan2(k * torch.sin(r), torch.cos(r))
 
 
-WARPS = {"power": _warp, "tan": _warp_tan}
+def _clock_tan(v, k):
+    """The tan warp of a clock counted in cycles, v = psi / pi: psi' / pi."""
+    return _warp_tan(math.pi * v, k) / math.pi
+
+
+WARPS = {"power": _warp, "tan": _clock_tan}
 TAN_START_K = 0.5          # starting shape of the tan warp in every restart (see _build)
 
 
 class SeasonalNet(nn.Module):
-    """Layer 1: clocks c = w(u), u = ((t + t0) mod m) / m, with w(u) = u ** d (warp "power") or
-    1/2 + atan(k tan(pi (u - 1/2))) / pi (warp "tan"); the shape (d or k) is exp(delta).
-    Layer 2: g_k = 2 pi * sum_c N_kc * clock_c, N whole numbers (fixed), no offset
-    (the head's sine-cosine pair absorbs the phase).
+    """Layer 1: the warped clocks; the shape (k or d) is exp(delta).
+    warp "tan": psi = pi (t + t0) / m and psi' = atan(k tan(psi)), one cycle being pi;
+    warp "power": u ** d with u = ((t + t0) mod m) / m.
+    Layer 2: g_k = sum_c N_kc * 2 psi'_c ("tan") or 2 pi * sum_c N_kc * u_c ** d_c ("power"),
+    N whole numbers (fixed), no offset (the head's sine-cosine pair absorbs the phase).
+    The code holds every clock in cycles, psi' / pi for "tan", so that g = 2 pi N clocks for both.
 
     trend = (M, start, end) (smoother="twist"): one more clock, the last, at
     u = (min(t, end) - start) / M, neither shifted nor wrapped and not warped (d = 1 whatever
@@ -83,8 +90,14 @@ class SeasonalNet(nn.Module):
     def set_t0(self, t0):
         self.phi.copy_(torch.as_tensor(np.asarray(t0, dtype=float), dtype=DTYPE) / self.shift_scale)
 
+    def _in_cycle(self, shifted):
+        """Position in the cycle of the shifted times t + t0, in cycles: from 0 to 1 for "power",
+        from -1/2 to 1/2 for "tan" (psi / pi less whole cycles, which change no phase)."""
+        u = torch.remainder(shifted, self.m) / self.m
+        return u - torch.round(u) if self.warp == "tan" else u
+
     def positions(self, t):
-        u = torch.remainder(t[:, None] + self.t0(), self.m) / self.m
+        u = self._in_cycle(t[:, None] + self.t0())
         if self.has_trend:
             u = torch.cat([u, ((torch.clamp(t, max=self.trend[2]) - self.trend[1]) / self.trend[0])[:, None]], dim=1)
         return u
@@ -106,15 +119,15 @@ class SeasonalNet(nn.Module):
 
     def cos_means(self):
         """Mean of the cosine of every term over whole cycles, which the design subtracts with warp
-        "tan"; None with "power" (not centred). exp(2 pi i w(u)) is a Moebius map of exp(2 pi i u)
+        "tan"; None with "power" (not centred). exp(2 i psi') is a Moebius map of exp(2 i psi)
         and analytic inside the unit circle, so its n-th power has the mean rho^|n|,
-        rho = (k - 1) / (k + 1), whatever the shift: the cosine has this mean, the sine 0. A cross
+        rho = (1 - k) / (1 + k), whatever the shift: the cosine has this mean, the sine 0. A cross
         term has the product of the means of its clocks, its mean over independent phases. The
         terms of the trend clock are not centred (0)."""
         if self.warp != "tan":
             return None
         N = self.N[:, :len(self.m)]
-        rho = torch.tanh(self.delta / 2)                       # (k - 1) / (k + 1), k = exp(delta)
+        rho = -torch.tanh(self.delta / 2)                      # (1 - k) / (1 + k), k = exp(delta)
         return torch.where((N != 0).any(dim=1), torch.prod(rho ** N.abs(), dim=1), torch.zeros((), dtype=DTYPE))
 
     def phase_steps(self, prep, create_graph=False):
@@ -191,8 +204,9 @@ def parse_clocks(n_periods, harmonics, cross_terms, twist):
     return searched, given
 
 
-def start_shifts(periods, n_restarts, seed, off_grid, t):
-    """Starting t0 of every restart (R x clocks), evenly spread over each cycle (see TwistTS)."""
+def start_shifts(periods, n_restarts, seed, off_grid, t, warp):
+    """Starting t0 of every restart (R x clocks), evenly spread over each cycle (see TwistTS):
+    between 0 and m for "power", between -m/2 and m/2 for "tan"."""
     R, m = n_restarts, np.array(periods)
     order = np.random.default_rng(seed)
     q = np.column_stack([np.arange(R)] + [order.permutation(R) for _ in m[1:]])
@@ -205,7 +219,7 @@ def start_shifts(periods, n_restarts, seed, off_grid, t):
                 pos = np.remainder(ts + t0[r, c], m[c])
                 if np.any(np.isclose(pos, 0, atol=1e-9) | np.isclose(pos, m[c], atol=1e-9)):
                     t0[r, c] += 0.5 * step
-    return t0
+    return t0 - m / 2 if warp == "tan" else t0        # "tan": the cycle is centred on psi = 0
 
 
 def default_span(level, periods, t):
@@ -245,19 +259,22 @@ class TwistTS(_TwistBase):
     off_grid : bool
         Restart r of R starts clock c at t0 = m_c * (q_c(r) + 0.5) / R: evenly spread over
         the cycle, in an order q_c shuffled independently per clock (the first clock in
-        order), so that several clocks are not moved in lockstep. off_grid=True moves any
-        start that puts a sampled time exactly on a cycle boundary by half a sampling step.
+        order), so that several clocks are not moved in lockstep; with warp='tan' less m_c / 2, so
+        that the starts lie between -m_c / 2 and m_c / 2. off_grid=True moves any start that puts a
+        sampled time exactly on a cycle boundary by half a sampling step.
     warp : 'tan' (the default since 0.36.0) or 'power'
-        The clock warp. 'power': w = u ** d, which has slope 0 or infinity at the
-        start of a cycle and d at its end, so the fit has a kink at every cycle boundary for
-        d != 1. 'tan': w = 1/2 + atan(k tan(pi (u - 1/2))) / pi, which is smooth across the
-        boundary (slope 1/k at both ends, k in the middle); k < 1 stretches the middle of the
-        cycle, k > 1 its ends. The warp with k and shift t0 fits exactly as the warp with 1/k
-        and shift t0 + m/2, so k and t0 are identified only up to that swap. Restarts of the
-        tan warp start at k = 1/2 (at k = 1 they would all start at the same function; with
-        fix_exponents=True the warp is held at k = 1); those of the power warp at d = 1. get_params gives the shape as "d" or "k" accordingly.
+        The clock warp. 'tan': psi' = atan(k tan(psi)) with psi = pi (t + t0) / m, one cycle being
+        pi; harmonic n is the sine and cosine of 2 n psi'. It is smooth everywhere. At t = -t0 (and
+        every m later) psi' moves k times as fast as psi, half a period away 1/k times: k < 1
+        stretches the cycle most at t = -t0, k > 1 half a period away. 'power': w = u ** d with
+        u = ((t + t0) mod m) / m, which has slope 0 or infinity at the start of a cycle and d at
+        its end, so the fit has a kink at every cycle boundary for d != 1. The tan warp with k and
+        shift t0 fits exactly as the warp with 1/k and shift t0 + m/2, so k and t0 are identified
+        only up to that swap. Restarts of the tan warp start at k = 1/2 (at k = 1 they would all
+        start at the same function; with fix_exponents=True the warp is held at k = 1); those of
+        the power warp at d = 1. get_params gives the shape as "d" or "k" accordingly.
         With 'tan' the waves of the cycles are centred (0.37.0): their mean over whole cycles,
-        rho ** n with rho = (k - 1) / (k + 1) for the cosine of harmonic n and 0 for the sine, is
+        rho ** n with rho = (1 - k) / (1 + k) for the cosine of harmonic n and 0 for the sine, is
         subtracted, so c0 is the mean level and the cycles average to zero. With 'power' they are
         not centred, and c0 also carries minus the mean of the cycles.
     shift_units : 'period' or 'time'
@@ -367,7 +384,7 @@ class TwistTS(_TwistBase):
 
     def start_shifts(self, t):
         """Starting t0 of every restart (R x clocks), evenly spread over each cycle."""
-        return start_shifts(self.periods, self.n_restarts, self.seed, self.off_grid, t)
+        return start_shifts(self.periods, self.n_restarts, self.seed, self.off_grid, t, self.warp)
 
     def _restart_summary(self, net):
         return {"exponents": net.exponents().detach().numpy().copy(),

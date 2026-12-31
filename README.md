@@ -95,16 +95,18 @@ The forecast is the sum of a level, which can change over time, and a seasonal p
 of period `m_j` and phase `i`:
 
 ```
-u_j     = ((t + t0_j) mod m_j) / m_j                               position in the cycle, 0 to 1
-w_j     = 1/2 + atan(k_j tan(pi (u_j - 1/2))) / pi                 warped position, 0 to 1
-g_i     = 2 pi sum_j n_ij w_j                                      phase
+psi_j   = pi (t + tau_j) / m_j                                     angle of the cycle, pi per cycle
+psi'_j  = atan(k_j tan(psi_j))                                     warped angle, -pi/2 to pi/2
+g_i     = 2 sum_j n_ij psi'_j                                      phase
 s_t     = c_0 + sum_i (c_1i sin(g_i) + c_2i (cos(g_i) - r_i))      seasonal part
 y_hat_t = level_t + s_t                                            prediction
 ```
 
-* `t0_j` is the learned shift of the cycle, in the units of `t`.
-* `k_j` is the learned warp shape. `k_j = 1` means no warp; with `k_j > 1` the cycle runs faster in
-  its middle and slower at its ends; with `k_j < 1` the reverse.
+* `tau_j` is the learned shift of the cycle, in the units of `t`. It sets where the warp acts: at
+  `t = -tau_j`, and every `m_j` later, the warped angle moves `k_j` times as fast as the angle; half a
+  period away it moves `1 / k_j` times as fast.
+* `k_j` is the learned warp shape. `k_j = 1` means no warp. With `k_j < 1` the cycle is stretched most
+  at `t = -tau_j`; with `k_j > 1` it is squeezed there and stretched most half a period away.
 * `n_ij` are fixed whole numbers. A phase that uses one cycle is a harmonic of that cycle; a phase
   that uses two or more cycles is a cross term.
 * `r_i` is the mean of `cos(g_i)` over whole cycles. Subtracting `r_i` makes the cycles average to
@@ -116,7 +118,7 @@ With every `k_j = 1`, the seasonal part is an ordinary harmonic regression.
 The figure shows the model for hourly data with three cycles and three harmonics per cycle. Its
 values are an illustration, not a fit.
 
-![Structure of TwistTS for hourly data, from left to right: the time t; one clock per cycle (day, week, year) giving the position u_j; the warp of each position with shape k_j, giving w_j; the phases g_i; the head, a weighted sum of sines and centred cosines, giving s_t; and the output, level_t plus s_t](docs/twist_hourly_explainer.png)
+![Structure of TwistTS for hourly data, from left to right: the time t; one clock per cycle (day, week, year) giving the angle psi_j; the warp of each angle with shape k_j, giving psi'_j; the phases g_i; the head, a weighted sum of sines and centred cosines, giving s_t; and the output, level_t plus s_t](docs/twist_hourly_explainer.png)
 
 ### Example of `TwistTS`
 
@@ -169,10 +171,10 @@ effect = model.feature_effect(X)                     # the effect of the feature
 | `periods` | `(24,)` | Periods of the cycles, in the units of `t`. |
 | `harmonics` | `"auto"` | `"auto"`: `fit` chooses the harmonics and cross terms by their forecasts from four rolling origins inside the training sample. A whole number `K`: harmonics 1 to `K` of every cycle. A list: one entry per period, each a whole number, a list of harmonics or `"auto"`. |
 | `cross_terms` | `()` | Cross terms that are always in the model, given as `{position in periods: multiplier}`, with positions counted from 0. For example, `[{0: 1, 1: 1}]` adds the phase `2 pi (w_j + w_l)` of the first period `j` and the second period `l`. |
-| `warp` | `"tan"` | `"tan"`: the warp above. `"power"`: `w_j = u_j^d_j` with a learned exponent `d_j`, and without `r_i`. |
+| `warp` | `"tan"` | `"tan"`: the warp above. `"power"`: `g_i = 2 pi sum_j n_ij u_j^d_j` with the position in the cycle `u_j = ((t + tau_j) mod m_j) / m_j` and a learned exponent `d_j`, and without `r_i`. |
 | `smoother` | `"theta"` | How the level is estimated and forecast. `"theta"`: simple exponential smoothing (SES) with drift; the forecasts continue with half of the drift. `"ses"`: SES without drift; the forecasts of the level are flat. `None`: no level. The wiki describes the [other options](https://github.com/openforecast-org/twist/wiki/Smoother-options). |
 | `ridge` | `1e-6` | Ridge penalty on the head coefficients, for a standardised response. |
-| `n_restarts` | `20` | Number of starting values of the shifts `t0_j`. Not used when `harmonics` contains `"auto"`. |
+| `n_restarts` | `20` | Number of starting values of the shifts `tau_j`. Not used when `harmonics` contains `"auto"`. |
 | `seed` | `0` | Random seed of the starting values. |
 
 `harmonics="auto"` needs more than three full cycles of every period in the training sample;
@@ -197,7 +199,7 @@ y_hat_q(t) = level_q(t) + scale_q (c0_q + W_q(t) (b + delta_q))
 * `W_q(t)` is the row of the terms `sin(g_i)` and `cos(g_i) - r_i`, defined as in `TwistTS`.
 * Shared by all series: the warp shapes `k_j`, the multipliers `n_ij` and the common head
   coefficients `b`.
-* Separate for each series: `level_q(t)`, `scale_q`, the shifts `t0_j`, the intercept `c0_q` and the
+* Separate for each series: `level_q(t)`, `scale_q`, the shifts `tau_j`, the intercept `c0_q` and the
   deviation `delta_q` from the common head coefficients.
 * A ridge penalty `lambda` shrinks every `delta_q` towards zero. `fit` chooses `lambda` by generalised
   cross-validation. A large `lambda` gives all series the same seasonal shape; `lambda = 0` gives each
@@ -261,7 +263,7 @@ prediction intervals. A fitted model also has:
 | `labels_` | `TwistGlobal` | The labels of the series, in the order of the parameters of the series. |
 
 In `get_params()` of `Twist` and `TwistTS`, `c_0`, `c_1i` and `c_2i` are named `c0`, `a` and `e`. In
-`TwistTS` and `TwistGlobal`, the periods `m_j` are `m`, the shifts `t0_j` are `t0`, the warp shapes `k_j`
+`TwistTS` and `TwistGlobal`, the periods `m_j` are `m`, the shifts `tau_j` are `t0`, the warp shapes `k_j`
 are `k` (`d` with `warp="power"`) and the multipliers `n_ij` are `N`.
 
 ## Further reading

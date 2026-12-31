@@ -133,7 +133,8 @@ def _positions(t, m):
 
 
 def _clocks(theta, u, warp):
-    """Warped positions for theta = (shifts as shares of the periods, logs of the shapes). With
+    """Warped clocks in cycles, as twist.ts.SeasonalNet (u ** d, or psi' / pi with warp "tan"),
+    for theta = (shifts as shares of the periods, logs of the shapes). With
     the trend clock of smoother="twist" (u has two columns more than there are shifts: the
     frozen position on the trend clock, then the time of b) the trend clock is the column after
     the cycles: neither shifted, wrapped nor warped (d = 1, see TwistTS)."""
@@ -145,7 +146,8 @@ def _clocks(theta, u, warp):
     u = np.remainder(u + phi, 1.0)
     if warp == "power":
         return u ** shape
-    return 0.5 + np.arctan2(-shape * np.cos(math.pi * u), np.sin(math.pi * u)) / math.pi
+    psi = math.pi * (u - np.round(u))
+    return np.arctan2(shape * np.sin(psi), np.cos(psi)) / math.pi
 
 
 def _waves(clocks, N):
@@ -182,8 +184,8 @@ def _clock_slopes(phi, log_shape, u, warp):
         w = np.where(inside, np.exp(d * logs), 0.0)
         return d * np.divide(w, v, out=np.zeros_like(v), where=inside), d * w * logs
     c, s = np.cos(math.pi * v), np.sin(math.pi * v)
-    size = s ** 2 + (d * c) ** 2
-    return d / size, -d * c * s / (math.pi * size)
+    size = c ** 2 + (d * s) ** 2
+    return d / size, d * c * s / (math.pi * size)
 
 
 class Path:
@@ -232,7 +234,8 @@ class Path:
             rng = np.random.default_rng(model.seed)
             q = np.column_stack([np.arange(STARTS)] + [rng.permutation(STARTS) for _ in self.m[1:]])
             shape = math.log(0.5) if self.warp == "tan" else 0.0
-            theta = [np.r_[(r + 0.5) / STARTS, np.full(self.C, shape)] for r in q]
+            half = 0.5 if self.warp == "tan" else 0.0          # as twist.ts.start_shifts
+            theta = [np.r_[(r + 0.5) / STARTS - half, np.full(self.C, shape)] for r in q]
         else:
             theta = [theta]
         self.train(theta)

@@ -73,7 +73,7 @@ class GlobalSeasonalNet(SeasonalNet):
             self.register_buffer("ends", torch.tensor(ends, dtype=DTYPE))
 
     def hidden_values(self, prep):
-        u = torch.remainder(prep["t"][:, None] + self.t0()[prep["series"]], self.m) / self.m
+        u = self._in_cycle(prep["t"][:, None] + self.t0()[prep["series"]])
         c = self._warp(u, self.exponents())
         if self.series_trend:
             M, start = self.calendar
@@ -444,7 +444,7 @@ class TwistGlobal(_TwistBase):
             rel[i] = np.arctan2(coef[k + C:], coef[k:k + C]) * m / TWO_PI
         nets = []
         trend = None if self._trend is None else (self._trend["M"], self._trend["start"], self._trend["ends"])
-        for c in start_shifts(self.periods, STARTS, self.seed, False, t):
+        for c in start_shifts(self.periods, STARTS, self.seed, False, t, self.warp):
             net = GlobalSeasonalNet(self.periods, self.multipliers, self.n_series_, self.warp, trend)
             net.set_t0(rel + c)
             if self.warp == "tan" and self.fix_exponents is not True:      # as TwistTS._build

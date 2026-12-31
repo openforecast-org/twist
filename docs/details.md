@@ -72,22 +72,38 @@ data (default 10) with random weights, and are trained by gradients with restart
 
 ## Time-series model (`twist.TwistTS`)
 
-* `u_j = ((t + t0_j) mod m_j) / m_j`, `w_j = w(u_j)`, the warp (`warp="tan"`, the default since
-  0.36.0, below; or `warp="power"`, `w_j = u_j^d_j`, exactly 0 at `u_j = 0`), and
-  `g_i = 2 pi * sum_j n_{i,j} w_j` with fixed whole numbers `n_{i,j}`.
-* Restart `r` of `R` starts clock `j` at `t0_j = m_j * (q + 0.5) / R`, evenly spread over the
+* With `warp="tan"` (the default since 0.36.0), for cycle `j` with period `m_j`, shift `tau_j` and
+  shape `k_j > 0`:
+
+      psi_j(t)  = pi (t + tau_j) / m_j          the input rotation; one cycle is pi
+      psi'_j(t) = atan(k_j tan(psi_j(t)))       the warp, from -pi/2 to pi/2
+      g_i(t)    = 2 sum_j n_{i,j} psi'_j(t)     the phases, n_{i,j} fixed whole numbers
+
+  so harmonic `n` of a cycle is `cos(2 n psi'_j)`, `sin(2 n psi'_j)`, and a cross term takes a
+  whole-number sum of the angles `2 psi'_j`.
+* With `warp="power"`, `u_j = ((t + tau_j) mod m_j) / m_j`, `w_j = u_j^d_j` (exactly 0 at
+  `u_j = 0`) and `g_i = 2 pi sum_j n_{i,j} w_j`.
+* Restart `r` of `R` starts clock `j` at `tau_j = m_j * (q + 0.5) / R` (less `m_j / 2` with "tan",
+  so between `-m_j / 2` and `m_j / 2`), evenly spread over the
   cycle in an order shuffled independently for each clock. `off_grid=True` moves any start
   that puts a sample exactly on a cycle boundary by half a sampling step.
-* Each shift is learned as a fraction of its period, `t0_j = m_j * phi_j`
+* Each shift is learned as a fraction of its period, `tau_j = m_j * phi_j`
   (`shift_units="period"`, the default), so the optimiser moves every clock by the same share
   of its cycle; with `"time"` a yearly shift could move only about 17 hours during Adam.
-  `get_params` and `set_params` give `t0` in time units.
-* `warp="tan"` (the default; `"power"` until 0.35.1) replaces `u^d` by `w(u) = 1/2 + atan(k tan(pi (u - 1/2))) / pi`, computed as
-  `1/2 + atan2(-k cos(pi u), sin(pi u)) / pi` so that `w(0) = 0` exactly. It equals `u` at
-  `k = 1` and has slope `1/k` at both ends of the cycle (`k` in the middle), so the fit has no
-  kink at cycle boundaries; `k < 1` stretches the middle of the cycle, `k > 1` its ends.
-  `(k, t0)` and `(1/k, t0 + m/2)` give the same fit. Restarts start at `k = 1/2`: at `k = 1`
-  the warp is the identity, the head absorbs any shift, and every restart would start at the
+  `get_params` and `set_params` give `tau_j` as `t0`, in time units.
+* **The tan warp and its shift** (the form above since 0.38.0; `"power"` was the default until
+  0.35.1). The warp is computed as `atan2(k sin(psi), cos(psi))`, with whole cycles taken off `psi`,
+  so `tan` is never evaluated at its pole. It equals `psi` at `k = 1`. Its slope is `k` at `psi = 0`,
+  that is at `t = -tau` and every `m` later, and `1/k` half a period away, and it is smooth
+  everywhere, so the fit has no kink. For `k < 1` the cycle is stretched most (the warped angle
+  moves slowest) at `t = -tau`; for `k > 1` it is squeezed most there and stretched most half a
+  period away. `(k, tau)` and `(1/k, tau + m/2)` give the same fit, so of the two forms the one with
+  `k < 1` has its shift at the time of most stretching. The code holds the clocks in cycles,
+  `psi' / pi`, which is what `hidden_values()` returns first. Versions before 0.38.0 placed the
+  zero of the clock half a period away: the same function, with `tau` larger by `m/2` and the
+  opposite signs of the head coefficients of terms whose `n_{i,j}` add up to an odd number.
+  Parameters saved by them are not converted.
+* **Starting shape of the tan warp.** Restarts start at `k = 1/2`: at `k = 1` the warp is the identity, the head absorbs any shift, and every restart would start at the
   same function and follow, to first order, the same path (on simulated data all 20 restarts
   then ended at one wrong optimum, 2.4 to 4.1 times the noise variance). With `fix_exponents=True`
   the warp is held at `k = 1`, the identity. Results:
@@ -96,14 +112,14 @@ data (default 10) with random weights, and are trained by gradients with restart
   cosines of a cycle do not average to zero over it. With "tan" their mean has a closed form, and
   the head's columns are the waves less this mean, so the cycles average to zero over whole cycles
   and `c_0` is the mean level (of `y` less `level_` where a smoother is used; with
-  `smoother="twist"`, `c_0 + b t` is the trend without a part of the cycles). `exp(2 pi i w(u))`
-  is a Moebius map of `z = exp(2 pi i u)`, analytic inside the unit circle, with the value
+  `smoother="twist"`, `c_0 + b t` is the trend without a part of the cycles). `exp(2 i psi')`
+  is a Moebius map of `z = exp(2 i psi)`, analytic inside the unit circle, with the value
 
-      rho = (k - 1) / (k + 1)
+      rho = (1 - k) / (1 + k)
 
-  at `z = 0`; so `exp(2 pi i n w(u))` has the mean `rho^n`: `cos(2 pi n w)` has the mean `rho^n`
-  and `sin(2 pi n w)` the mean 0, whatever the shift (a shift only moves the start of the average
-  over the cycle). It is differentiated in training. A cross term `n_1 w_1 + n_2 w_2` has the mean
+  at `z = 0`; so `exp(2 i n psi')` has the mean `rho^n`: `cos(2 n psi')` has the mean `rho^n`
+  and `sin(2 n psi')` the mean 0, whatever the shift (a shift only moves the start of the average
+  over the cycle). It is differentiated in training. A cross term `2 (n_1 psi'_1 + n_2 psi'_2)` has the mean
   `rho_1^|n_1| rho_2^|n_2|` over independent phases of its clocks. When one period divides the
   other (24 and 168) the phases are not independent: the mean over the longer cycle is still this
   product when `n_1` and `n_2` have the same sign, but differs when the signs are opposite (by up

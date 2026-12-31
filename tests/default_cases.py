@@ -9,7 +9,9 @@ ts4, ts5) as run by 0.33.0, whose search trains with exact derivatives; gl0 and 
 which merges rows (panel._merge_rows; with TwistGlobal._merge = False they are still those of 0.28.0
 and 0.33.0). test_twist_trend.py compares the current package with it.
 The cases use warp="power", the default of those versions, except ts3 (warp="tan"), which is as run
-by 0.37.0: it centres the waves, which moved c0 and nothing else beyond rounding.
+by 0.38.0: 0.37.0 centred the waves, which moved c0 and nothing else beyond rounding, and 0.38.0
+moved the zero of the clock by half a period, which changed the signs of the coefficients of the
+odd harmonics and nothing else beyond rounding.
 Regenerate only on purpose (a change that is meant to alter these fits), and say so in NEWS:
 
     PYTHONPATH=<checkout of the reference version> python tests/default_cases.py <out.npz>"""
