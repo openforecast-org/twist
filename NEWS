@@ -3,6 +3,8 @@ twist v0.37.12 (Release date: unreleased)
 
 Changes:
 * New study only; the package is unchanged. `claimset-code/twist-interactions/` prototypes a second layer for `TwistTS` that mixes the signals of the first layer and squares the sum or raises it to a trained power (`mixing_layer.py`, `simulate_mixing.py`, `electricity_mixing.py`; `claimset-code/twist-interactions/results/square_power_layer.md`).
+* Three square nodes match all blocks of cross terms in the simulation (difference in mean RMSSE hourly -0.006, standard error 0.006, 88 series; four cycles -0.001 (0.010), 28 series) with 51 mixing weights in place of 104 products, or 63 in place of 176 with four cycles. On the exploration data of electricity the mean RMSSE is 1.558 against 1.538 for the blocks (difference 0.019 (0.088)) and 1.594 for TBATS. They are slower than the blocks, which are one linear solve, and save nothing with two cycles.
+* A trained power in place of the square is not recommended: it is no better, its exponent is not identified (often on a bound), and it takes several times longer to train.
 
 twist v0.37.11 (Release date: unreleased)
 =======
