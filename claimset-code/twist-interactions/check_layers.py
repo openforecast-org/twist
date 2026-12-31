@@ -30,7 +30,7 @@ def main():
         print(freq, what, f"{value:.3g}", flush=True)
         out.append({"variable": what, "value": float(value), "conditions": {"data": freq}})
     u = np.linspace(0, 1, 1001)[:-1]
-    far = max(np.abs(sl.moebius(np.exp(2j * np.pi * u), (k - 1) / (k + 1)) - np.exp(2j * np.pi * _warp_tan(torch.tensor(u), k).numpy())).max()
+    far = max(np.abs(sl.moebius(np.exp(2j * np.pi * u), (k - 1) / (k + 1)) - np.exp(2j * (_warp_tan(torch.tensor(np.pi * (u - 0.5)), k).numpy() + np.pi / 2))).max()
               for k in (0.1, 0.5, 1.0, 3.0, 10.0))
     put("warp as Moebius map against the package, largest difference", "all", far)
     for freq in SETUP:
@@ -47,10 +47,11 @@ def main():
         rows = x.terms + x.year + [tuple(q * (v[2] if c == v[0] else v[3] if c == v[1] else 0) for c in range(x.C))
                                    for v in nodes for q in range(1, v[4] + 1)]
         K = len(rows)
-        par = {"warp": "tan", "m": np.array(s["lags"]), "k": np.exp(x.start.s), "t0": x.start.phi * np.array(s["lags"]),
+        par = {"warp": "tan", "m": np.array(s["lags"]), "k": np.exp(x.start.s), "t0": (x.start.phi - 0.5) * np.array(s["lags"]),
                "N": np.array(rows), "c0": 0.0, "a": np.zeros(K), "e": np.zeros(K)}
         cross = TwistTS(periods=s["lags"], harmonics=1).set_params(par)
-        P = r1.base_waves(cross, t)                                         # sines, then centred cosines
+        # sines, then centred cosines; terms with an odd sum of multipliers have the other sign in the package (second_layer.py, CLOCKS)
+        P = r1.base_waves(cross, t) * np.tile((-1.0) ** np.array(rows).sum(1), 2)
         W = x.columns(plain, x.terms + x.year)
         gap = np.concatenate([W[0::2].T - P[:, :K], (W[1::2].T - P[:, K:]) - (W[1::2].T - P[:, K:]).mean(0)], axis=1)
         put("columns at shapes 1 against cross terms of the package, up to a constant", freq, np.abs(gap).max())

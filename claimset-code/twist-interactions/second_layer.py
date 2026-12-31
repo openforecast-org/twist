@@ -3,6 +3,11 @@
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
 """Prototype outside the package: a second layer of warps for TwistTS, and a season-dependent shape.
 
+CLOCKS. From 0.38.0 the package counts a clock from the other side of the cycle: psi' = atan(k tan psi),
+psi = pi (t + t0) / m. The study keeps the form of the recorded runs, w(u) = 1/2 + atan(k tan(pi (u - 1/2))) / pi with
+u = (t + shift) / m: the same function when shift = t0 + m / 2 (package_shifts below). Only terms whose multipliers
+add up to an odd number change sign, so fits, forecasts and seeds of the recorded runs stay valid.
+
 Starts from an ordinary fit of TwistTS (arm A): its clocks, terms and smoothing parameter alpha. A yearly clock
 (shift 0, k = 1) is added. e^(2 pi i w), w the tan warp of u with shape k, is the Moebius map (z + r) / (1 + r z) of
 z = e^(2 pi i u) with r = (k - 1) / (k + 1), so all waves are products of powers of unit complex numbers.
@@ -38,6 +43,11 @@ def filtered(alpha, W):
 
 def moebius(z, r):
     return (z + r) / (1 + np.conj(r) * z)
+
+
+def package_shifts(t0, m):
+    """The shifts of the clocks here, as shares of the periods, for t0 of the package (0.38.0 and later)."""
+    return np.asarray(t0) / np.asarray(m) + 0.5
 
 
 def angle_by_angle(z, r):
@@ -107,7 +117,7 @@ class Series:
         C, own = len(lags), len(params["m"])
         self.C = C
         phi, s = np.zeros(C), np.zeros(C)
-        phi[:own], s[:own] = np.asarray(params["t0"]) / np.asarray(params["m"]), np.log(params["k"])
+        phi[:own], s[:own] = package_shifts(params["t0"], params["m"]), np.log(params["k"])
         self.start = Layers(phi, s)
         self.terms = [tuple(r) + (0,) * (C - own) for r in np.asarray(params["N"]).astype(int).tolist()]
         self.year = [(0,) * (C - 1) + (m,) for m in range(1, year + 1)]
