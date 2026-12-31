@@ -1,3 +1,13 @@
+twist v0.38.1 (Release date: unreleased)
+=======
+
+Changes:
+* New study only; the package is unchanged. `claimset-code/twist-interactions/` follows the tan warp of 0.38.0 and compares rules for the square second layer of `TwistTS`: which harmonics feed it, how many nodes, how they start. Record: `results/square_layer_rules.md`.
+* As many square nodes as clocks (2 daily, 3 hourly, 4 with four cycles) are enough: one fewer is worse on every data set, one more or a search by rolling origins gains at most 0.007 in mean RMSSE.
+* The harmonics that `harmonics="auto"` selects are a poor choice for the second layer: mean RMSSE higher than with day 1 to 4, week 1 to 3, year 1 to 2 by 0.159 (standard error 0.036) on the electricity exploration data and 0.067 (0.019) on simulated hourly data. A rule by the periodogram equals the fixed harmonics on simulated hourly data and loses on electricity, where it keeps one yearly harmonic.
+* Averaging the forecasts of the four starts, or one start from the products of the full model, does not improve on the best of four. The start from the full model is repeatable, but on electricity it is less accurate (0.101 (0.029)) and more sensitive to the sample.
+* The number of nodes needed follows the number of shapes per pair of cycles, not the number of clocks: daily, one node is enough with one shape and two are needed with two.
+
 twist v0.38.0 (Release date: unreleased)
 =======
 
