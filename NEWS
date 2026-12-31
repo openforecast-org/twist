@@ -6,6 +6,7 @@ Changes:
 * `activation`: `"square"` (default), `"power"` or `"tan"`. Only `"square"` has been evaluated on forecasts.
 * `hidden_harmonics`: the harmonics that feed the layer; by default 4, 3, 2 for periods (24, 168, 8766) and 3, 2 for (7, 365.25). `hidden_starts` (4): the starts of the nodes, trained together; the forecasts are averaged over them.
 * A cycle with 0 in `harmonics` can feed the hidden layer without harmonics in layer 1, such as a year in a sample too short for `harmonics="auto"`.
+* On the electricity exploration data (121 fits, 48 hours) the mean RMSSE is 1.526, against 1.847 without the hidden layer and 1.553 for the prototype (paired difference to the prototype -0.027, standard error 0.029); on 88 simulated hourly series 0.821, 1.053 and 0.816 (+0.005 (0.004)). The nodes add 5 to 11 CPU seconds to a fit of two or three years of hourly data. Record: `claimset-code/twist-interactions/results/hidden_layer_package.md`.
 * `get_params`, `set_params`, `refit_head`, `hidden_values` and `report` cover the new layer. Not with features `X`, smoothers other than `"theta"`, `"ses"` and `None`, more than one hidden layer, or `TwistGlobal`.
 
 twist v0.38.2 (Release date: unreleased)
