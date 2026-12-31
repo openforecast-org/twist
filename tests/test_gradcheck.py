@@ -11,6 +11,7 @@ from torch.func import functional_call
 
 from helpers import (general_model, random_general_inputs, random_general_params,
                      random_seasonal_params, seasonal_model)
+from twist.hidden import NodeTraining
 
 torch.set_num_threads(1)
 
@@ -58,3 +59,30 @@ def test_gradcheck_seasonal(draw):
     prep = m._prep(t)
     prep["y"] = torch.tensor(rng.normal(size=t.size), dtype=torch.float64)
     _gradcheck(m, prep)
+
+
+class _NodeObjective(torch.autograd.Function):
+    """The objective of one start of the hidden layer of TwistTS, with the slopes of twist/hidden.py."""
+
+    @staticmethod
+    def forward(ctx, V, problem):
+        ctx.V, ctx.problem = V.detach().numpy(), problem
+        return torch.tensor(problem.state(ctx.V)["f"])
+
+    @staticmethod
+    def backward(ctx, out):
+        return out[:, None, None] * torch.tensor(ctx.problem.gradient(ctx.V)), None
+
+
+@pytest.mark.parametrize("alpha", [0.3, None])
+@pytest.mark.parametrize("activation", ["square", "power", "tan"])
+def test_gradcheck_hidden(activation, alpha):
+    """All weights and shapes of two starts with two nodes; the ridge is large enough to matter."""
+    rng = np.random.default_rng(30)
+    t = np.arange(120.0)
+    g = 2 * np.pi * np.outer(t, [1 / 12, 2 / 12, 1 / 50]) + rng.uniform(0, 6, 3)
+    waves = np.vstack([np.sin(g).T, np.cos(g).T])
+    p = NodeTraining(t, rng.normal(size=120), waves, waves, activation, 1e-2, alpha, "theta" if alpha else None)
+    V = p.act.start(rng.standard_normal((2, 2, 6)), 0)
+    V = p.act.limited(V + 0.1 * rng.standard_normal(V.shape))
+    assert torch.autograd.gradcheck(lambda v: _NodeObjective.apply(v, p), torch.tensor(V, requires_grad=True))

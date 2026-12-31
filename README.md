@@ -173,6 +173,10 @@ effect = model.feature_effect(X)                     # the effect of the feature
 | `cross_terms` | `()` | Cross terms that are always in the model, given as `{position in periods: multiplier}`, with positions counted from 0. For example, `[{0: 1, 1: 1}]` adds the phase `2 (psi'_j + psi'_l)` of the first period `j` and the second period `l`, with `psi'` the warped clock (with `warp="power"`: `2 pi (u_j^d_j + u_l^d_l)`). |
 | `warp` | `"tan"` | `"tan"`: the warp above. `"power"`: `g_i = 2 pi sum_j n_ij u_j^d_j` with the position in the cycle `u_j = ((t + tau_j) mod m_j) / m_j` and a learned exponent `d_j`, and without `r_i`. |
 | `smoother` | `"theta"` | How the level is estimated and forecast. `"theta"`: simple exponential smoothing (SES) with drift; the forecasts continue with half of the drift. `"ses"`: SES without drift; the forecasts of the level are flat. `None`: no level. The wiki describes the [other options](https://github.com/openforecast-org/twist/wiki/Smoother-options). |
+| `hidden` | `None` | A hidden layer that lets the shape of one cycle follow another, such as the daily profile through the year. `"clocks"`: as many nodes as periods. A whole number: so many nodes. Example: `TwistTS(periods=[24, 168, 8766], harmonics=["auto", "auto", 0], hidden="clocks")`. Needs at least two periods and `smoother` `"theta"`, `"ses"` or `None`. |
+| `activation` | `"square"` | What a node does to its weighted sum of sines and cosines: `"square"`, `"power"` or `"tan"`. Only `"square"` has been evaluated on forecasts. |
+| `hidden_harmonics` | `None` | Harmonics of every cycle that feed the hidden layer: a whole number or one per period. `None`: up to 4 per cycle, 2 for the longest. |
+| `hidden_starts` | `4` | Number of starting values of the hidden layer; the forecasts are averaged over them. |
 | `ridge` | `1e-6` | Ridge penalty on the head coefficients, for a standardised response. |
 | `n_restarts` | `20` | Number of starting values of the shifts `tau_j`. Not used when `harmonics` contains `"auto"`. |
 | `seed` | `0` | Random seed of the starting values. |

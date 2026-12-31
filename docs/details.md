@@ -151,6 +151,57 @@ data (default 10) with random weights, and are trained by gradients with restart
   are among its unpenalised columns. A list of only `"auto"`
   is `"auto"`, and a list of only numbers is no search; both fit exactly as before.
 
+* **Hidden layer** (`hidden`, since 0.39.0; `twist/hidden.py`; `None` by default, and then nothing changes).
+  Nodes above the waves of layer 1 let the shape of one cycle follow another:
+
+      x(t)      = (sin 2 n psi'_j(t), cos 2 n psi'_j(t))    the signals, n = 1, ..., H_j, every cycle j
+      s_q(t)    = sum_i w_{q,i} x_i(t)                      the mixture of node q
+      node_q(t) = g(s_q(t))
+      s_hat(t)  = c_0 + waves of the terms and of all signals + sum_q h_q node_q(t)
+
+  The waves in the head are centred as above, the signals inside the nodes are not. The square of a sum holds
+  the products of its parts, `4 a b = (a + b)^2 - (a - b)^2`, which is what cross terms are, so few
+  nodes can stand for many cross terms.
+  * *Activations.* `"square"`: `g(s) = s^2`, `w` of length 1, as the head takes the scale. No offset:
+    `(s + b)^2` differs from `s^2` by columns of the head. `"power"`: `g(s) = (1 + s)^d`.
+    `"tan"`: `g(s) = (2 / pi) atan(k tan(pi s / 2) + c)`, computed as
+    `atan2(k sin(a) + c cos(a), cos(a))`, `a = pi s / 2`, so that neither the value nor a slope has a pole
+    at `s = +-1` (the slope there is `1 / k`). For these two `w = p - q`, where `(p, q)` are positive and
+    add up to 1, as if every signal came with its mirror image, like the two angles of a feature in `Twist`;
+    so `s` lies in (-1, 1). Limits as in `Twist`: `d` and `k` in [0.1, 10], `p` and `q` from 1e-9; `c` in
+    [-10, 10]. At `d = 1`, and at `k = 1`, `c = 0`, a node is in the head already. The location `c` is needed:
+    without it `g` is odd and has no part in `s^2`, so no product of two signals.
+    **Only `"square"` has been evaluated on forecasts.** The other two are tested for correctness alone; in one
+    trial fit most of their starts still lowered the training objective after 200 steps.
+  * *Signals.* `hidden_harmonics` gives `H_j`. By default up to 4 per cycle and up to 2 for the longest of
+    them, never above a cap: below half the observations per cycle for the shortest cycle, half the ratio
+    to the next shorter cycle for the others, and at least 1. This gives 4, 3, 2 for (24, 168, 8766) and 3, 2 for
+    (7, 365.25), the numbers that were evaluated; the rule for other periods is untested.
+  * *Fit.* Layer 1 is fitted as without the hidden layer, then its clocks and the `alpha` of its level are held.
+    A cycle that has no harmonics there (0 in `harmonics`) is left out of that fit, and its clock is not
+    warped; so a year that repeats too few times for `"auto"` can still feed the nodes. The nodes minimise the mean
+    squared one-step error at that `alpha` plus the ridge, with the head, the starting level and the
+    drift solved for every value of the weights (with `smoother=None`: the squared error about a
+    constant). The ridge weight of a node is twice its mean square, that of a wave the mean square of its sine and
+    cosine added. Levenberg-Marquardt with exact slopes (variable projection), up to 200 steps, stops at
+    a relative gain of 1e-7. Then the level is computed again from `y` less the seasonal part.
+  * *Starts.* `hidden_starts` (4) starts are trained in one computation, all at the final number of nodes. With
+    `q` the errors of the model without nodes passed back through the filter of the level, `w' M w`,
+    `M = sum_t q_t x_t x_t'`, says how well the square of `w'x` fits these errors. Start 1 takes the eigenvectors of
+    `M` with the largest eigenvalues, start 2 those with the smallest, the others random directions. The
+    forecasts are averaged over the starts: `a`, `e` and `c0` are averages, and `get_params()["hidden"]` keeps
+    `w` (starts x nodes x signals, sines first), the shapes and `h` of every start.
+    `diagnostics_["hidden"]` has the objectives, steps, reasons to stop and heads of the starts.
+  * The weights of the nodes are not unique: other nodes can span the same space or fit nearly as well. Do not
+    read them one by one.
+  * `refit_head` solves the head again on `y` less the stored level, without the filter, so on the training
+    sample it changes a model with a hidden layer slightly.
+  * Not available: several hidden layers (`NotImplementedError`), features `X`, other smoothers, `TwistGlobal`
+    (it has no such argument).
+
+  Record of the design and its evaluation: `claimset-code/twist-interactions/results/hidden_layer_package.md`. The NumPy
+  reference (`tests/REFERENCE_SPEC.md`) does not cover this layer.
+
 * **Features** (`fit(t, y, X)`; `twist/features.py`). `y = level + cycles + features`, the features
   as units grown as in `Twist`. A smoother applied to `y` first would take slow effects, such as
   that of temperature, into the level. So `y`, the waves of the units and the waves of the cycles all

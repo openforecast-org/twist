@@ -3,6 +3,7 @@
 # Licensed under the Apache License, Version 2.0; see the LICENSE file.
 """TWIST for time series: warped calendar clocks with whole-number harmonics."""
 
+import copy
 import math
 import warnings
 from numbers import Integral
@@ -14,6 +15,7 @@ from torch import nn
 from .base import _TwistBase
 from .features import EPS, RIDGE, Joint, choose_number
 from .growth import Units
+from .hidden import HiddenLayer, NodeTraining, default_harmonics, parse_hidden, signal_rows
 from .layers import DTYPE, TWO_PI, angles, design
 from .level import (extend, fit_level, last_before, neighbours, public_level, resolve_level, ses_fit,
                     smooth, stl_window)
@@ -332,6 +334,24 @@ class TwistTS(_TwistBase):
         period, as the trend window of R's stl(s.window="periodic") for lowess (the next odd
         number of observations from 1.5 periods), and one period for supsmu and ma. Not used
         by whittaker and ses.
+    hidden : None (default), 'clocks', int or a tuple of one int
+        A hidden layer above layer 1: so many nodes g(w'x), x the sines and cosines of
+        harmonics of every cycle, next to the waves in the head. It lets the shape of one cycle follow
+        another, for example the daily profile through the year. 'clocks': as many nodes as periods.
+        Layer 1 is fitted first, as with hidden=None, and then held; so is the alpha of its level. A
+        cycle that layer 1 has no harmonics of (0 in harmonics, for a year seen fewer than four times) is
+        left out of that fit and enters the hidden layer with its clock not warped. Needs two
+        periods or more and smoother 'theta', 'ses' or None; not with features X. See
+        twist/hidden.py.
+    activation : 'square' (default), 'power' or 'tan'
+        g of the nodes. 'square': s ** 2, w of length 1. 'power': (1 + s) ** d. 'tan':
+        (2 / pi) atan(k tan(pi s / 2) + c). With the last two sum |w_i| is below 1, and d, or k
+        and c, are learned. Only 'square' has been evaluated on forecasts.
+    hidden_harmonics : None (default), int or one int per period
+        The harmonics 1, 2, ... of every cycle in x; they enter the head too. None: up to 4 per cycle,
+        2 for the longest, fewer for a cycle close to the next shorter one (twist.hidden.default_harmonics).
+    hidden_starts : int
+        The nodes are trained from so many starts, together, and the forecasts are averaged over them.
     Training parameters (ridge, lr, n_steps, clip, n_restarts, seed, lambda_exponent,
     alias_penalty, fix_exponents, lbfgs, lbfgs_iter) are as for twist.Twist. There is no
     stage 1 here: the exponents and shifts are the only trained parameters (the head is
@@ -340,7 +360,8 @@ class TwistTS(_TwistBase):
 
     def __init__(self, periods=(24,), harmonics="auto", cross_terms=(), off_grid=False,
                  shift_units="period", warp="tan", screen_steps=200, n_finish=2,
-                 smoother="theta", span=None, trend_slope="full", **train_kw):
+                 smoother="theta", span=None, trend_slope="full", hidden=None, activation="square",
+                 hidden_harmonics=None, hidden_starts=4, **train_kw):
         super().__init__(screen_steps=screen_steps, n_finish=n_finish, **train_kw)
         self._method, self.trend = resolve_level(smoother)
         self.trend_slope = trend_slope
@@ -362,6 +383,11 @@ class TwistTS(_TwistBase):
         if warp not in WARPS:
             raise ValueError(f"warp must be one of {sorted(WARPS)}")
         self.warp = warp
+        self.hidden = parse_hidden(hidden, len(self.periods), activation, hidden_harmonics, hidden_starts)
+        if self.hidden is not None and self._method not in ("ses", None):
+            raise ValueError(f"a hidden layer needs smoother 'theta', 'ses' or None, not {smoother!r}")
+        self.activation, self.hidden_harmonics, self.hidden_starts = activation, hidden_harmonics, hidden_starts
+        self.hidden_ = None                         # the fitted HiddenLayer
 
     def _trend_tuple(self):
         trend = getattr(self, "_trend", None)
@@ -407,7 +433,12 @@ class TwistTS(_TwistBase):
         twist/features.py. Forecasts then need the features at the new times.
         start : optional natural parameters (layout of get_params) to start every restart from;
         its periods and multipliers must match the model's. The features do not use it.
-        With smoother='twist': no X (ValueError); the trend clock is set from t."""
+        With smoother='twist': no X (ValueError); the trend clock is set from t.
+        With a hidden layer: no X (ValueError); start is for layer 1."""
+        if self.hidden is not None:
+            if X is not None:
+                raise ValueError("a hidden layer does not go with features X: fit without X, or with hidden=None")
+            return self._fit_hidden(t, y, start)
         if self._method == "twist" and X is not None:
             raise ValueError("smoother='twist' does not take features X: fit without X, or use another smoother")
         if start is not None and self.auto:
@@ -571,6 +602,91 @@ class TwistTS(_TwistBase):
         self.diagnostics_["search"] = record
         return self
 
+    # ------------------------------------------------------------ hidden layer
+    def _layer_one(self, N):
+        """(this model without the hidden layer and without its idle clocks, the places of the others). Idle:
+        no harmonics in N and none searched."""
+        on = [c for c, s in enumerate(self.searched) if s or any(row[c] for row in N)]
+        if not on:
+            raise ValueError("layer 1 has no harmonics: give at least one period harmonics")
+        first = copy.copy(self)
+        first.hidden, first.hidden_ = None, None
+        first.periods, first.searched = [self.periods[c] for c in on], [self.searched[c] for c in on]
+        if isinstance(self.harmonics, (list, tuple)):
+            first.harmonics = [self.harmonics[c] for c in on]
+        first.fixed_terms = [[row[c] for c in on] for row in self.fixed_terms]
+        first._set_terms(first.fixed_terms)
+        return first, on
+
+    def _fit_hidden(self, t, y, start):
+        """Layer 1 by the ordinary fit; then the nodes, from all starts together, at its clocks and
+        alpha; then the level of y less the seasonal part averaged over the starts."""
+        t, y = (np.asarray(v, dtype=float).ravel() for v in (t, y))
+        seen = np.isfinite(y)
+        t, y = t[seen], y[seen]
+        if start is not None:                       # its terms of layer 1, without those added for the nodes
+            N = np.asarray(start["N"]).astype(int)
+            N = N[:start["hidden"]["own"]] if "hidden" in start else N
+            if list(map(float, start["m"])) != self.periods or not self.auto and N.tolist() != self.fixed_terms:
+                raise ValueError("start must have the model's periods and multipliers")
+        first, on = self._layer_one(self.fixed_terms if start is None else N.tolist())
+        if start is not None:
+            start = {**start, "N": N[:, on], **{k: np.asarray(start[k])[on] for k in ("m", "t0", self._shape_key(self.warp))}}
+        first.fit(t, y, start=start)
+        for name in ("runs_", "best_restart_", "y_mean_", "y_sd_", "features_", "diagnostics_", "level_", "_start"):
+            setattr(self, name, getattr(first, name))
+
+        own = [[row[on.index(c)] if c in on else 0 for c in range(len(self.periods))] for row in first.multipliers]
+        H = self.hidden_harmonics
+        if H is None:
+            H = default_harmonics(self.periods, float(np.median(np.diff(np.unique(t)))))
+        rows = signal_rows([H] * len(self.periods) if isinstance(H, Integral) else H)
+        self._set_terms(own + [row for row in rows if row not in own])
+        self.net_ = SeasonalNet(self.periods, self.multipliers, self.shift_units, self.warp)   # idle clocks: not warped
+        with torch.no_grad():
+            self.net_.phi[on], self.net_.delta[on] = first.net_.phi, first.net_.delta
+        self._prep_train = prep = self._prep(t)
+
+        signals = [self.multipliers.index(row) for row in rows]
+        phases = self.net_(prep).detach().numpy()
+        alpha = None if self._method is None else self.level_["alpha"]
+        problem = NodeTraining(t, y, self._waves(t).T, HiddenLayer.inputs(phases, signals), self.activation, self.ridge,
+                               alpha, self.trend)
+        fits = problem.train(problem.starts(self.hidden_starts, self.hidden, self.seed))
+        act, V, K = problem.act, fits["V"], len(problem.head)
+        self.hidden_ = HiddenLayer(self.activation, signals, len(own), act.weights(V), act.natural(V), fits["c"][:, K:])
+        c0 = problem.intercepts(fits) if alpha is None else np.zeros(len(V))     # with a level: in the level
+        self.coef_ = torch.tensor(np.r_[c0.mean(), fits["c"][:, :K].mean(0)], dtype=DTYPE)
+        fitted = self._predict_prepared(prep)
+        level = 0.0
+        if alpha is not None:
+            times, values, record = ses_fit(t, y - fitted, self.trend, alpha=alpha)
+            self.level_ = {**self.level_, "t": times, "values": values, **record}
+            level = np.interp(t, times, values)
+        self.diagnostics_ = {**self.diagnostics_, "mse": float(np.mean((y - level - fitted) ** 2)), "hidden": {
+            "harmonics": [sum(row[c] != 0 for row in rows) for c in range(len(self.periods))],
+            "objective": fits["f"].tolist(), "steps": fits["steps"].tolist(), "stop": fits["stop"],
+            "c0": c0, "a": fits["c"][:, :K // 2].copy(), "e": fits["c"][:, K // 2:K].copy()}}
+        return self
+
+    def _predict_prepared(self, prep):
+        fitted = super()._predict_prepared(prep)
+        if self.hidden_ is None:
+            return fitted
+        with torch.no_grad():
+            return fitted + self.hidden_.effect(self.net_(prep).numpy())
+
+    def _refit_hidden(self, t, rest):
+        """The head of every start for given nodes, on rest."""
+        layer, phases = self.hidden_, self.phases(t)
+        problem = NodeTraining(t, rest, self._waves(t).T, layer.inputs(phases, layer.signals), layer.activation, self.ridge)
+        act, K = problem.act, len(problem.head)
+        shape = np.concatenate([np.zeros((*layer.h.shape, 0)), *act.free_shape(layer.shape)], axis=-1)
+        fits = problem.state(act.free(layer.w, shape))
+        layer.h = fits["c"][:, K:].copy()
+        self.coef_ = torch.tensor(np.r_[problem.intercepts(fits).mean(), fits["c"][:, :K].mean(0)], dtype=DTYPE)
+        return self
+
     # ------------------------------------------------------------ level
     def _default_span(self, t, y):
         return default_span(self._method, self.periods, t)
@@ -682,6 +798,8 @@ class TwistTS(_TwistBase):
         seen = np.isfinite(y)
         X = None if X is None else self._columns(X, t)[seen]
         t, rest = t[seen], self._less_level(t[seen], y[seen])
+        if self.hidden_ is not None:
+            return self._refit_hidden(t, rest)
         if self._feature_waves(t, X) is None:
             return self._refit_head_prepared(self._prep(t), rest)
         F = self.features_
@@ -694,12 +812,14 @@ class TwistTS(_TwistBase):
         return self
 
     def hidden_values(self, t=None):
+        """The warped clocks and the phases; with a hidden layer then its nodes (times x starts x nodes)."""
         prep = self._prep_train if t is None else self._prep(t)
         with torch.no_grad():
-            return [h.numpy() for h in self.net_.hidden_values(prep)]
+            out = [h.numpy() for h in self.net_.hidden_values(prep)]
+        return out if self.hidden_ is None else out + [np.moveaxis(self.hidden_.nodes(out[1]), 2, 0)]
 
     def phases(self, t=None):
-        return self.hidden_values(t)[-1]
+        return self.hidden_values(t)[1]
 
     def get_params(self):
         net = self.net_
@@ -710,6 +830,8 @@ class TwistTS(_TwistBase):
         out.update(self._level_params())
         if self.features_ is not None:
             out["features"] = dict(self.features_)
+        if self.hidden_ is not None:
+            out["hidden"] = self.hidden_.params()
         return out
 
     def set_params(self, params):
@@ -723,6 +845,14 @@ class TwistTS(_TwistBase):
         self._set_level(params)
         self._set_head(params)
         self.features_ = params.get("features")
+        self.hidden, self.hidden_ = None, None
+        if params.get("hidden") is not None:
+            self.hidden_ = HiddenLayer.from_params(params["hidden"])
+            self.activation, (self.hidden_starts, self.hidden) = self.hidden_.activation, self.hidden_.h.shape
+            rows = N[self.hidden_.signals]
+            self.hidden_harmonics = [int((rows[:, c] != 0).sum()) for c in range(len(self.periods))]
+            self.fixed_terms = self.multipliers[:self.hidden_.own]
+            self.searched = [False] * len(self.periods)
         return self
 
     @staticmethod
@@ -756,4 +886,22 @@ class TwistTS(_TwistBase):
         out = self.get_params()
         out.update({"periods": self.periods, "exponents": out[self._shape_key(self.warp)], "terms": self.term_labels,
                     "diagnostics": getattr(self, "diagnostics_", None)})
+        if self.hidden_ is not None:
+            out["architecture"] = self._architecture()
         return out
+
+    def _architecture(self):
+        """The layers in words."""
+        layer, key = self.hidden_, self._shape_key(self.warp)
+        (R, J), own, signals = layer.h.shape, layer.own, len(layer.signals)
+        form = {"square": "s ** 2, w of length 1", "power": "(1 + s) ** d, sum |w| < 1",
+                "tan": "(2 / pi) atan(k tan(pi s / 2) + c), sum |w| < 1"}[layer.activation]
+        return {"layer 1": f"{len(self.periods)} clocks with periods {', '.join(f'{m:g}' for m in self.periods)}, "
+                           f"warp {self.warp!r} ({key} = 1: not warped)",
+                "expansion": f"{own} terms of layer 1 and {len(self.multipliers) - own} harmonics added for the hidden "
+                             f"layer; {signals} of them, {2 * signals} sines and cosines, are its signals x",
+                "hidden layer": f"{J} nodes, activation {layer.activation!r}: {form}, s = w'x",
+                "head": f"c0, {2 * len(self.multipliers)} sines and cosines and {J} nodes, by ridge least squares",
+                "starts": f"{R}; the forecasts are their average (a, e and c0 are averages, h holds every start)",
+                "note": "the weights of the nodes are not unique: other weights can give the same or nearly the "
+                        "same fit, so do not read them one by one"}
