@@ -18,6 +18,15 @@ Added for the second warp layer (simulate_layers.py), short: day or, in daily da
           of what differs from its average profile, s is found from it
   amp     every harmonic of the shortest cycle (hourly 1 to 4, daily 1 to 3) has a yearly wave of its own as amplitude
 
+Added for the test of two shapes (simulate_rules.py). P, Q, Y: one profile each of the day (harmonics 1 to 4), the
+week (1 to 3) and the year (1, 2), unit variance; in daily data the week (1 to 3) takes the place of the day:
+  one shape   P Y + P Q + Q Y (daily: P Y), parts of equal variance: every cycle has one profile, so the table of the
+              products of the profiles has an empty diagonal and rank 3 (daily 2), the number of clocks
+  two shapes  the same and P' Y2, of the variance of each other part. P' (unit variance) is the derivative of P, the
+              first-order change when the peak moves; Y2 is another yearly curve, made orthogonal to Y. Y changes the
+              amplitude of P, Y2 its timing. The table has rank 5 (daily 4), the number of clocks + 2
+All curves lie in the harmonics given to the layers. The same seed gives both families the same curves, level and noise.
+
 Traps, no interaction of two cycles:
   mult    the short cycles (day and week) are multiplied by a trend, 0.7 to 1.3 over the training sample and
           rising on, which is also in the level
@@ -37,6 +46,12 @@ TRAPS = ("mult", "warp", "drift")
 def curve(rng, u, orders, decay=1.0):
     """Random harmonics of the position u in the cycle, amplitudes about h ** -decay."""
     return sum(rng.uniform(0.5, 1.5) * h ** -decay * np.cos(2 * np.pi * h * u + rng.uniform(0, 2 * np.pi)) for h in orders)
+
+
+def profile(rng, u, orders, decay=1.0):
+    """(a curve as above, its derivative by the position, up to a factor)."""
+    parts = [(h, rng.uniform(0.5, 1.5) * h ** -decay, 2 * np.pi * h * u + rng.uniform(0, 2 * np.pi)) for h in orders]
+    return sum(a * np.cos(x) for _, a, x in parts), -sum(h * a * np.sin(x) for h, a, x in parts)
 
 
 def warp(r, k):
@@ -104,6 +119,16 @@ def simulate(freq, kind, size, phi, noise, seed):
     elif kind == "amp":
         X = sum(rng.uniform(0.5, 1.5) / h * np.cos(2 * np.pi * (h * u[0] + rng.uniform())) * np.cos(2 * np.pi * (u[-1] + rng.uniform()))
                 for h in ((1, 2, 3, 4) if freq == "hourly" else (1, 2, 3)))
+    elif kind in ("one shape", "two shapes"):
+        P, move = map(unit, profile(rng, u[0], (1, 2, 3, 4) if freq == "hourly" else (1, 2, 3)))
+        Y, Y2 = (unit(curve(rng, u[-1], (1, 2), 1.5)) for _ in range(2))
+        Y2 = unit(Y2 - (Y[:n] @ Y2[:n]) / (Y[:n] @ Y[:n]) * Y)
+        X = unit(P * Y)
+        if freq == "hourly":
+            Q = unit(curve(rng, u[1], (1, 2, 3)))
+            X = X + unit(P * Q) + unit(Q * Y)
+        if kind == "two shapes":
+            X = X + unit(move * Y2)
     else:
         X = None
     if X is not None:

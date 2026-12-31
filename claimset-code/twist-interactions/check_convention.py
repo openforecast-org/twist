@@ -25,9 +25,11 @@ COUNT = {"hourly": 3, "daily": 6, "hourly short": 2, "daily short": 4, "four": 1
 ARMS = ("Basic", "Basic+", "Full", "Square 1", "Square 2", "Square 3", "Square-auto")
 
 
+whole = sm.study
+sm.study = lambda *a: whole(*a[:10], lambda times: (sm.MOST, 1), *a[11:])      # three square nodes, one power node
+
+
 def again(rec):
-    whole = sm.study
-    sm.study = lambda *a: whole(*a[:12], lambda times: (sm.MOST, 1), *a[13:])
     if rec["data"] != "electricity":
         return rec, sm.one((rec["data"], (rec["kind"], rec["size"], rec["phi"], rec["noise"]), rec["rep"], 20261231, (1,)))[0]
     data = r1.ad.read_data()

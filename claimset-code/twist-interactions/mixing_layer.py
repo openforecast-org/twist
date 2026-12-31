@@ -226,10 +226,10 @@ class Training:
         return v[:, -1], v[:, 0]
 
 
-def grow(model, kind, most, limit, rng):
+def grow(model, kind, most, limit, rng, four=3):
     """([runs with 1 node, with 2, ...], CPU seconds of each). Four starts for each number: the best model so far and a
-    new node at either eigenvector or at a random direction; and all nodes at random directions. Above three nodes (a
-    diagnostic) only the first two. The exponents start at 2 (eigenvectors) and 1/2 (random): at 1 every node is in the
+    new node at either eigenvector or at a random direction; and all nodes at random directions. Above `four` nodes only
+    the first two. The exponents start at 2 (eigenvectors) and 1/2 (random): at 1 every node is in the
     head. sum |w_i| starts at 1/2."""
     problem, best, out, seconds = Training(model), model.start(kind), [], []
 
@@ -241,7 +241,7 @@ def grow(model, kind, most, limit, rng):
         R = rng.standard_normal((k + 1, model.p))
         starts = [np.vstack([best.V, row(w, d)]) for w, d in ((up, 2.0), (down, 2.0), (R[0], 0.5))]
         starts.append(np.array([row(w, 0.5) for w in R[1:]]))
-        runs = [problem.descend(Layer(kind, V, best.phi, best.s), limit) for V in (starts if k <= 3 else starts[:2])]
+        runs = [problem.descend(Layer(kind, V, best.phi, best.s), limit) for V in (starts if k <= four else starts[:2])]
         out.append(runs)
         seconds.append(time.process_time() - tic)
         best = min(runs, key=lambda r: r["f"])["th"]
