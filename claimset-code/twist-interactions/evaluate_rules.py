@@ -161,7 +161,7 @@ def main():
         for rule in RULES if mine and kind is None else RULES[:1]:
             if not mine:
                 continue
-            T = np.array([r["table"][rule] for r in mine])
+            T = np.array([(q := r["table"][rule])[:-1] + [0.0] * (13 - len(q)) + q[-1:] for r in mine])     # fewer than 12 signals: zeros
             v = T[:, :-1] / T[:, :1]
             held = [int(np.argmax(np.cumsum(t[:-1] ** 2) >= 0.95 * t[-1])) + 1 if (np.cumsum(t[:-1] ** 2) >= 0.95 * t[-1]).any() else 13 for t in T]
             big, cond = (v > 0.1).sum(1), {"data": data, "kind": kind, "size": size, "rule": rule}

@@ -37,3 +37,14 @@ The rules set only x. The head always has the terms of Basic, all x and the node
 P' is the derivative of P, the first-order effect of moving its peak; Y2 is a yearly curve orthogonal to Y. So Y sets the amplitude of the daily profile and Y2 its timing. All parts have the same variance, and the total share is the same in both families (0.06 or 0.2). Series come in pairs from the same seed. Prediction, agreed before: Square S matches Full with one shape and falls clearly short with two, where S + 1 or S + 2 recovers.
 
 A doubt recorded before the pilot (NT20): the nodes also hold products within a cycle, so the diagonal is free where these cost nothing (squares of yearly waves are followed by the level; squares of weekly harmonics 1 to 3 in daily data are weekly harmonics that the head has). For week and year alone, the number of squares needed is then the rank of the block, 1 and 2, and S = 2 can be enough with two shapes. In hourly data the squares of the day and week add harmonics the truth lacks, so the diagonal is only partly free.
+
+## Grid, fixed before the main runs
+
+* **Limits on training steps:** 4 times the default for every arm and for Basic, one limit only: in the last run the default limit moved the mean RMSSE of the squares by at most 0.002.
+* **Electricity:** the 121 exploration fits (11 series, 11 origins, 48 hours), random starts of the last run, so Square J [fixed] should repeat its numbers; TBATS from the cache. Square 1 to 5.
+* **Simulation:** the cells of the last run: hourly 88 series, daily 512, 1.5 years hourly 40, 1.5 years daily 128, four cycles 28. Square 1 to S + 1. New seed 20270101.
+* **Two families:** share 0.06 or 0.2, AR 0 or 0.9, noise 0.02 or 0.2; hourly 5 replications (40 pairs of series), daily 32 (256 pairs). Square 1 to S + 2, start from Full for S to S + 2, fixed harmonics only (they are the true ones).
+* **Four starts for every number of nodes** (the last run had two above three nodes).
+* **Other rules (auto, spectrum):** Basic+, Full, Full+, Square S with all three ways to start. The number of nodes and the spreads *seeds* and *week* are studied with the fixed harmonics only.
+* **Test:** 12 origins 31 days apart, 48 hours or 14 days, as before.
+* **Pilot** (RN30, seed 20270100, 4 series of every data set): used for run time only. Nothing was cut and no rule was changed after it.
