@@ -1,3 +1,9 @@
+twist v0.38.2 (Release date: unreleased)
+=======
+
+Changes:
+* Documentation only. `README.md` gives the phase of a cross term in the notation of the tan warp of 0.38.0, and `docs/details.md` says that `TwistGlobal` holds the head fixed in the gradient.
+
 twist v0.38.1 (Release date: unreleased)
 =======
 

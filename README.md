@@ -170,7 +170,7 @@ effect = model.feature_effect(X)                     # the effect of the feature
 |---|---|---|
 | `periods` | `(24,)` | Periods of the cycles, in the units of `t`. |
 | `harmonics` | `"auto"` | `"auto"`: `fit` chooses the harmonics and cross terms by their forecasts from four rolling origins inside the training sample. A whole number `K`: harmonics 1 to `K` of every cycle. A list: one entry per period, each a whole number, a list of harmonics or `"auto"`. |
-| `cross_terms` | `()` | Cross terms that are always in the model, given as `{position in periods: multiplier}`, with positions counted from 0. For example, `[{0: 1, 1: 1}]` adds the phase `2 pi (w_j + w_l)` of the first period `j` and the second period `l`. |
+| `cross_terms` | `()` | Cross terms that are always in the model, given as `{position in periods: multiplier}`, with positions counted from 0. For example, `[{0: 1, 1: 1}]` adds the phase `2 (psi'_j + psi'_l)` of the first period `j` and the second period `l`, with `psi'` the warped clock (with `warp="power"`: `2 pi (u_j^d_j + u_l^d_l)`). |
 | `warp` | `"tan"` | `"tan"`: the warp above. `"power"`: `g_i = 2 pi sum_j n_ij u_j^d_j` with the position in the cycle `u_j = ((t + tau_j) mod m_j) / m_j` and a learned exponent `d_j`, and without `r_i`. |
 | `smoother` | `"theta"` | How the level is estimated and forecast. `"theta"`: simple exponential smoothing (SES) with drift; the forecasts continue with half of the drift. `"ses"`: SES without drift; the forecasts of the level are flat. `None`: no level. The wiki describes the [other options](https://github.com/openforecast-org/twist/wiki/Smoother-options). |
 | `ridge` | `1e-6` | Ridge penalty on the head coefficients, for a standardised response. |

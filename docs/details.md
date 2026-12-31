@@ -352,7 +352,8 @@ The decisions where the design was silent are in `verification/global_plan.md`
 * **Head.** Each phase enters as a sine and cosine pair. The coefficients are solved by ridge
   least squares (`ridge`, default `1e-4` in `Twist` and `1e-6`
   in `TwistTS`) at every step, and training differentiates through
-  the solve. The intercept is not penalised.
+  the solve. `TwistGlobal` holds the head fixed in the gradient instead, which gives the same
+  slopes at the optimum. The intercept is not penalised.
 * **Loss.** Mean squared error on standardised `y`, plus optional penalties: a ridge on every
   log-exponent (`lambda_exponent`, default 0), the layer ridges above, and an aliasing penalty
   (`alias_penalty`, in `TwistTS`). Because `y` is standardised, penalty weights do not depend on its units.
